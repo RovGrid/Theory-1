@@ -1,0 +1,69 @@
+# ROVGRID
+## A unified mathematical framework of binary affine closure and geometric invariants
+**Amit Mike Rov — independent researcher**
+
+### Abstract
+We specify a binary affine evaluation family, impose self-duality under its standard dot product, and select a positive scale by one geometric shell-balance condition. The unique admissible pair is (A,k)=(3,2). This yields a partition of 1024 into 136 and 888. Explicit constructions of an exceptional lattice Gram form, Boolean functions, Euler totient invariants and finite Hopf projectors provide additional exact results. The normalized projector rank polynomial is (320x−73)²=1. Physical identifications are proposed as falsifiable extensions, not as consequences of arithmetic alone. The central mathematical statements and auxiliary certificates have been checked by Lean 4, with Z3 and SymLean checks.
+
+## I. Minimal stated core
+
+The primitive alphabet is the field F₂, with 0≠1. For a natural number A, let X_A=F₂^A, V_A be the vector space of F₂-valued functions on X_A, and C_A the subspace of affine functions c₀+Σ cᵢxᵢ. Use the dot product obtained by summing pointwise products over X_A.
+
+There are two structural selection conditions in this formulation:
+1. C_A=C_A⊥ (affine self-duality).
+2. For positive rational k, S_A(Ak)+H_A(k)=V(A,k), with the following prescribed shell family.
+
+For A≥2 define:
+- S_A(n)=((n+1)^(A+1)−(n−1)^(A+1))/(A−1).
+- H_A(k)=S_A((A−1)k)/(A−1).
+- V(A,k)=(A−1)((A+1)k)^A.
+
+Here V(A,k) denotes a scalar count, not the vector space V_A. The Lean definition uses natural subtraction and totalized division; the unique self-dual dimension is in the nondegenerate range A≥2.
+
+These are explicit construction and selection rules, not axioms claimed to follow from 0≠1. “Minimal” refers to the stated core after removing redundant equivalent scale rules, not a proved global minimum of logical assumptions.
+
+### Theorem (fundamental closure)
+In the specified family there exists exactly one admissible ordered pair (A,k), namely (3,2).
+
+Proof: affine evaluation is injective, so dim C_A=A+1, while dim V_A=2^A. Nondegeneracy and self-duality imply 2(A+1)=2^A, whose only natural solution is 3. Conversely the affine code at A=3 is self-orthogonal and has half the ambient dimension, hence is self-dual. Substitution into the shell family gives S₃(n)=4n³+4n, H₃(k)=16k³+4k and V(3,k)=128k³. Thus the balance residual equals −4k(k−2)(k+2). Positivity gives k=2, which satisfies the original condition. This proves existence and uniqueness.
+
+At this point V(3,2)=1024, H₃(2)=136 and S₃(6)=888.
+**1024 = 136 + 888.**
+
+Formal source: [Foundation2](ROVGRID_Foundation2.lean), especially self_dual_iff_three, admissible_iff and unique_admissible.
+
+### Equivalent formulations, not extra axioms
+For k>0, each of the following selects exactly k=2: 128k³=256k²; 16k³+4k=32k²+4k; the shell-balance equation above. The equalities compare dimensionless counts. They are equivalent, not three independent empirical confirmations. For two distinct affine coordinate generators their overlap count is 2^(A−2) when A≥2; it is even iff A≥3. Exact generator-product enumeration for A=1 through 8 confirms the first self-orthogonal affine dimension is 3, whereas A=4 is self-orthogonal but not self-dual. The general overlap arithmetic is formally verified; the general identification of all generator products with that arithmetic is not asserted to have a separate Lean proof. Neither minimality nor a scale rule follows from bare distinction. [Necessity search](ROVGRID_NecessitySearch.md).
+
+## II. Exact mathematical extensions
+The following are specified constructions within the research framework, with additional definitions indicated. A conjunction of exact results or equality of counts is not by itself a canonical map or a derivation of every construction rule from the core.
+
+### A. Exceptional lattice and Boolean geometry
+The binary affine code RM(1,3) has length 8, dimension 4, and weight distribution 1,14,1 at weights 0,4,8. It is doubly even and self-dual. The explicit Construction A Gram certificate is integral, even, positive definite and unimodular, using the verified inverse and positive LDL certificates. Identification with E8 uses the standard classification of positive definite even unimodular lattices of rank eight; the classification theorem is not claimed as a new formal proof. See [AffineCubeE8](ROVGRID_AffineCubeE8.lean) and [MinimalAffineClosure](ROVGRID_MinimalAffineClosure.lean).
+
+The explicit mod-2 Gram quadratic form is isometric to the hyperbolic form consisting of four binary pair products. The zero count is (4⁴+2⁴)/2=136, with 120 nonzero-value states. Introduce two gate bits and select the zero form only when both gate bits are zero. The resulting Boolean function on ten variables has weight 136 and complement 888. Its minimum polynomial degree is 4: an explicit degree-four polynomial attains this weight and the general cubic exclusion is formally proved. The gate choice is an additional construction; unrestricted binary functions are not forced to have this weight. See [ParityLock](ROVGRID_ParityLock.lean), [BooleanDistinction](ROVGRID_BooleanDistinction.lean) and [BooleanLowerBound](ROVGRID_BooleanLowerBound.lean).
+
+### B. Arithmetic and codon graph
+Euler's totient function gives φ(136)=64, φ(888)=288 and φ(1024)=512, hence deficit 160. For the independently defined four-symbol length-three Hamming graph there are 64 vertices and 288 unordered single-symbol-substitution edges, since each vertex has nine neighbors. These counts describe the codon graph, not biological selection, dynamics or causality. The totient split is not unique: the split (160,864) also has totients (64,288). See [EulerTotient](ROVGRID_Euler_Totient.lean).
+
+### C. Discrete geometry and projectors
+Construct the radius-three boundary of the four-dimensional integer cube, quotient by antipodal pairs, and use the specified finite Hopf key and orbit grouping. This gives 1776 boundary points, 888 projective representatives, 358 base keys, and a 160-row sector consisting of 40 fibers of size four. Averaging over fibers, orbit groups and the total sector gives the verified projectors F,G,J; P=F−G, Q=P+J have ranks 36 and 37. The normalized rank polynomial is
+
+(160x−36)(160x−37)=0 ⇔ (320x−73)²=1.
+
+Its roots are 36/160 and 37/160, with separation 1/160. This is a polynomial of normalized ranks, not a claim about the eigenvalues of P and Q. See [HopfEnumeration](ROVGRID_HopfEnumeration.lean), [Hopf160Concrete](ROVGRID_Hopf160Concrete.lean) and [Foundation2](ROVGRID_Foundation2.lean). The equality of the Euler deficit with the row count is an exact numerical bridge, not a canonical identification of the underlying sets.
+
+### D. Phase, geometry and dynamics
+[Phase](ROVGRID_Phase.lean), [E8Phase](ROVGRID_E8Phase.lean), [E8FoldBridge](ROVGRID_E8FoldBridge.lean), [E8Fingerprint](ROVGRID_E8Fingerprint.lean), [GeometryExtension](ROVGRID_GeometryExtension.lean) and [DynamicsAudit](ROVGRID_DynamicsAudit.lean) contain the explicit phase, finite orbit, geometric and dynamical constructions. Their own definitions and hypotheses govern their scope. The finite orbit correspondence alone is not a metric or additive isomorphism. Phase symmetry alone cannot fix physical masses, couplings or mixing, as shown by [IdentifiabilityAudit](ROVGRID_IdentifiabilityAudit.lean).
+
+## III. Physical extensions and experimental protocol
+The primary quantitative conjecture is sin²θW(MZ, MSbar)−|Vus|=1/160. The stronger pair of conjectures identifies the individual parameters with 37/160 and 36/160. A test of the difference does not by itself test both individual values. Specify observable conventions and full covariance in advance. For estimates W,V, the variance of W−V is Var(W)+Var(V)−2Cov(W,V). Under a justified Gaussian approximation, a residual of at least five standard deviations is a proposed strong rejection criterion. The targets were developed with knowledge of prior measurements. Future independent data are the prospective test; a precise match is evidence for the tested relation, not proof of a unique physical ontology. See [independent review and experimental protocol](ROVGRID_FoundationalIdentity.md).
+
+The rational expression 137+36/1000−1/(24×37³)=20823853399/151959000 is an additional inverse fine-structure-constant candidate, with a verified arithmetic comparison to the reference value embedded in the source. Its identification with a measured constant is not derived from the core. See [Alpha](ROVGRID_Alpha.lean) and [GoldenBridge](ROVGRID_GoldenBridge.lean). No complete derivation of the Standard Model, gravity or all natural laws is claimed.
+
+## IV. Verification and open problems
+Reproduce the pinned workflows and inspect theorem dependencies. [Unified verification record](ROVGRID_VERIFICATION.md). The foundational audit comprises 17 theorem reports; the necessity extension adds five. These 22 reports contain only propext, Classical.choice, Quot.sound and no sorryAx. Some other historical certificates use different proof mechanisms; consult the individual reports. No peer review or experimental confirmation is claimed.
+
+Open questions: derive or independently motivate the affine family, self-duality and shell balance from a more primitive principle; establish canonical maps wherever structural identity rather than matching counts is proposed; derive physical dynamics and observable identifications. Bare distinction has models of different cardinalities. That obstruction is explicitly formalized and retained.
+
+Foundational research hypothesis: Nature did not choose its architecture. Nature is its architecture. This is a research objective subject to mathematical and experimental scrutiny, not a proved conclusion.
