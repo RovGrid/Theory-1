@@ -1,0 +1,34 @@
+name: ROVGRID discovery (SymLean)
+on:
+  push:
+    paths:
+      - 'discovery/symlean/**'
+      - '.github/workflows/symlean.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  symbolic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lean
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build isolated symbolic project
+        run: |
+          cd discovery/symlean
+          printf '%s\n' 'leanprover/lean4:v4.36.0' > lean-toolchain
+          cat > lakefile.lean <<'EOF'
+          import Lake
+          open Lake DSL
+          package rovgridDiscovery
+          require SymLean from git "https://github.com/lean-dojo/SymLean.git" @ "27d1ee4cf3ecfca6255ab19679a7850be10caa10"
+          lean_lib Discovery
+          EOF
+          lake update
+          lake exe cache get
+          lake build Discovery

@@ -1,0 +1,47 @@
+name: Lean verification
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean toolchain
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Initialize dependencies
+        run: |
+          lean --version
+          lake update
+          lake exe cache get
+      - name: Build and verify proofs
+        run: |
+          lake build
+          lake env lean -DwarningAsError=true LeanLab.lean
+          lake env lean -DwarningAsError=true ROVGRID_LastProof.lean
+          lake env lean -DwarningAsError=true ROVGRID_Phase.lean
+          lake env lean -DwarningAsError=true ROVGRID_Complete.lean
+          lake env lean -DwarningAsError=true ROVGRID_GeometryExtension.lean
+          lake env lean -DwarningAsError=true ROVGRID_Alpha.lean
+          lake env lean -DwarningAsError=true ROVGRID_GoldenBridge.lean
+          lake env lean -DwarningAsError=true ROVGRID_IdentifiabilityAudit.lean
+          lake env lean -DwarningAsError=true ROVGRID_DynamicsAudit.lean
+          lake env lean -DwarningAsError=true ROVGRID_Hopf160.lean
+          lake env lean -DwarningAsError=true ROVGRID_Hopf160Concrete.lean
+          lake env lean -DwarningAsError=true ROVGRID_MinimalKernel.lean
+          mkdir -p .lake/build/lib/lean
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_Hopf160Concrete.olean ROVGRID_Hopf160Concrete.lean
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_MinimalKernel.olean ROVGRID_MinimalKernel.lean
+          lake env lean -DwarningAsError=true ROVGRID_HopfEnumeration.lean
+          lake env lean -DwarningAsError=true ROVGRID_E8Phase.lean
+          lake env lean -DwarningAsError=true ROVGRID_E8FoldBridge.lean
+          lake env lean -DwarningAsError=true ROVGRID_E8Fingerprint.lean
+          lake env lean -DwarningAsError=true ROVGRID_AffineCubeE8.lean
+          lake env lean -DwarningAsError=true ROVGRID_MinimalAffineClosure.lean
