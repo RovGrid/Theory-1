@@ -44,7 +44,7 @@ theorem W_weight (f : Cube → ZMod 2) : W f=1024-2*weight f := by
   unfold W weight
   simp_rw [h]
   rw [Finset.sum_sub_distrib, ← Finset.mul_sum]
-  simp [card_cube]
+  simp
 
 theorem W_square (f : Cube → ZMod 2) :
     W f*W f = ∑ a : Cube, W (D f a) := by
@@ -78,11 +78,11 @@ theorem affine_W (f : Cube → ZMod 2)
     W f = 1024 ∨ W f = 0 ∨ W f = -1024 := by
   by_cases hc : ∀ x, f x = f 0
   · have he : W f = 1024 * sgn (f 0) := by
-      simp [W,hc,card_cube]
+      simp [W,hc]
     rcases sgn_cases (f 0) with h1|h1
     · left; rw [he,h1]; norm_num
     · right; right; rw [he,h1]; norm_num
-  · push_neg at hc
+  · push Not at hc
     obtain ⟨a,ha⟩ := hc
     have h1 : f a+f 0=1 :=
       (show ∀ u v : ZMod 2, u ≠ v → u+v=1 by decide) _ _ ha
@@ -103,7 +103,7 @@ theorem even_period_sum (h : Cube → ℤ) (a : Cube) (ha : a≠0)
     ∃ k : ℤ, (∑ x : Cube, h x)=2*k := by
   have ex : ∃ i : Fin 10, a i ≠ 0 := by
     by_contra hn
-    push_neg at hn
+    push Not at hn
     apply ha
     funext i
     exact hn i
@@ -182,7 +182,7 @@ theorem no_cubic_weight_136 (f : Cube → ZMod 2)
         funext x
         simpa [D] using (show ∀ z : ZMod 2,z+z=0 by decide) (f x)
       right
-      simp [hd,W,sgn,card_cube]
+      simp [hd,W,sgn]
     · have hp (x : Cube) : D f a (x+a)=D f a x := by
         simp only [D,add_assoc,self_add,add_zero]
         exact add_comm _ _
@@ -215,13 +215,17 @@ abbrev Term := Option (Fin 10) × Option (Fin 10) × Option (Fin 10)
 def cubicPoly (coeff : Term → ZMod 2) (x : Cube) : ZMod 2 :=
   ∑ t : Term, coeff t * coord t.1 x * coord t.2.1 x * coord t.2.2 x
 
+set_option linter.unusedSimpArgs false in
 theorem cubicPoly_is_cubic (coeff : Term → ZMod 2) : Cubic (cubicPoly coeff) := by
   intro a b c d x
   simp only [D,cubicPoly,← Finset.sum_add_distrib]
   apply Finset.sum_eq_zero
   intro t _
   rcases t with ⟨i,j,k⟩
-  cases i <;> cases j <;> cases k <;> simp [coord,Pi.add_apply] <;> ring
+  cases i <;> cases j <;> cases k <;> simp [coord,Pi.add_apply] <;> ring_nf <;>
+    simp only [show (16 : ZMod 2) = 0 by decide, show (8 : ZMod 2) = 0 by decide,
+      show (4 : ZMod 2) = 0 by decide, show (2 : ZMod 2) = 0 by decide,
+      mul_zero, zero_mul, add_zero, zero_add]
 
 theorem no_degree_three_polynomial (coeff : Term → ZMod 2) :
     weight (cubicPoly coeff) ≠ 136 := by
