@@ -2,6 +2,8 @@ name: ROVGRID discovery (Z3)
 on:
   push:
     paths:
+      - 'ROVGRID_SingleClosure.lean'
+      - 'ROVGRID.md'
       - 'rovgrid_discovery_z3.py'
       - 'rovgrid_e8_phase_z3.py'
       - 'rovgrid_foundation_z3.py'

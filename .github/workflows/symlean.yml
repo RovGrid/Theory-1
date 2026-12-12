@@ -2,6 +2,8 @@ name: ROVGRID discovery (SymLean)
 on:
   push:
     paths:
+      - 'ROVGRID_SingleClosure.lean'
+      - 'ROVGRID.md'
       - 'discovery/symlean/**'
       - '.github/workflows/symlean.yml'
   workflow_dispatch:

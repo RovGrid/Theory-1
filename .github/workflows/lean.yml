@@ -55,4 +55,7 @@ jobs:
           lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_HopfEnumeration.olean ROVGRID_HopfEnumeration.lean
           lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_Foundation2.olean ROVGRID_Foundation2.lean
           lake env lean -DwarningAsError=true ROVGRID_NecessitySearch.lean
-          lake env lean -DwarningAsError=true ROVGRID_SingleClosure.lean
+          set -o pipefail
+          lake env lean -DwarningAsError=true ROVGRID_SingleClosure.lean | tee /tmp/single-closure-audit.log
+          if grep -q 'sorryAx' /tmp/single-closure-audit.log; then exit 1; fi
+          test "$(grep -c 'ROVGRID.SingleClosure.* depends on axioms:' /tmp/single-closure-audit.log)" -eq 10
