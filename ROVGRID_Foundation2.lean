@@ -29,7 +29,7 @@ def affineEval (A : ℕ) : Coeff A →ₗ[K] Ambient A where
   map_add' := by
     intro c d
     funext x
-    simp [eval,Pi.add_apply,add_mul,Finset.sum_add_distrib] <;> abel
+    simp [eval,Pi.add_apply,add_mul,Finset.sum_add_distrib]; abel
   map_smul' := by
     intro r c
     funext x
@@ -138,6 +138,79 @@ theorem foundation2 (A : ℕ) (k : ℚ) (h : SelfDualAffine A)
   exact ⟨ha,hk2,hv,hh,hs,hp,hq,ROVGRID.BooleanLowerBound.no_degree_three_polynomial,
     hcod,hmut,hsector,ROVGRID.Hopf160Concrete.rank_P,
     ROVGRID.Hopf160Concrete.rank_Q,rank_polynomial⟩
+
+-- Verify existence as well as necessity, in the same evaluation family.
+theorem affine_three_orthogonal :
+    ∀ c d : Coeff 3, (∑ x : Cube 3, eval 3 c x * eval 3 d x) = 0 := by
+  decide +kernel
+
+theorem self_dual_three : SelfDualAffine 3 := by
+  unfold SelfDualAffine
+  have hle : affineCode 3 ≤ (dotForm 3).orthogonal (affineCode 3) := by
+    intro x hx
+    rw [LinearMap.BilinForm.mem_orthogonal_iff]
+    intro y hy
+    obtain ⟨c,rfl⟩ := hx
+    obtain ⟨d,rfl⟩ := hy
+    change dotForm 3 (eval 3 d) (eval 3 c) = 0
+    rw [dotForm,Matrix.toBilin'_apply',Matrix.one_mulVec]
+    exact affine_three_orthogonal d c
+  apply Submodule.eq_of_le_of_finrank_le hle
+  rw [LinearMap.BilinForm.finrank_orthogonal (dot_nondegenerate 3),
+    ambient_dimension,affine_dimension]
+  norm_num
+
+theorem self_dual_iff_three (A : ℕ) : SelfDualAffine A ↔ A=3 := by
+  constructor
+  · exact self_duality_selects_three A
+  · rintro rfl
+    exact self_dual_three
+
+def Admissible (A : ℕ) (k : ℚ) : Prop :=
+  SelfDualAffine A ∧ 0 < k ∧
+    ROVGRID.FoundationAudit.shellA A ((A:ℚ)*k)+
+      ROVGRID.FoundationAudit.halfA A k=ROVGRID.FoundationAudit.volumeA A k
+
+theorem admissible_iff (A : ℕ) (k : ℚ) :
+    Admissible A k ↔ A=3 ∧ k=2 := by
+  constructor
+  · rintro ⟨hd,hk,hc⟩
+    exact ⟨(self_dual_shell_closure A k hd hk hc).1,
+      (self_dual_shell_closure A k hd hk hc).2.1⟩
+  · rintro ⟨rfl,rfl⟩
+    refine ⟨self_dual_three,by norm_num,?_⟩
+    norm_num [ROVGRID.FoundationAudit.shellA,ROVGRID.FoundationAudit.halfA,
+      ROVGRID.FoundationAudit.volumeA]
+
+theorem unique_admissible : ∃! p : ℕ × ℚ, Admissible p.1 p.2 := by
+  refine ⟨(3,2),(admissible_iff 3 2).mpr ⟨rfl,rfl⟩,?_⟩
+  intro p hp
+  obtain ⟨ha,hk⟩ := (admissible_iff p.1 p.2).mp hp
+  exact Prod.ext ha hk
+
+-- A precise obstruction to deriving uniqueness of all binary structures
+-- merely from a distinguished zero and one.
+theorem distinction_not_unique :
+    (false ≠ true) ∧ ((0 : K) ≠ 1) ∧
+    Fintype.card Bool ≠ Fintype.card (Bool × Bool) := by
+  decide
+
+-- A physical identification is a hypothesis, not an output of a
+-- purely arithmetic proof. No empirical parameter is built into Lean.
+theorem conditional_gap (weak cabibbo : ℚ)
+    (hw : weak=(ROVGRID.Hopf160Concrete.Q.rank:ℚ)/160)
+    (hc : cabibbo=(ROVGRID.Hopf160Concrete.P.rank:ℚ)/160) :
+    weak-cabibbo=1/160 := by
+  rw [hw,hc,ROVGRID.Hopf160Concrete.rank_Q,ROVGRID.Hopf160Concrete.rank_P]
+  norm_num
+
+#print axioms affine_three_orthogonal
+#print axioms self_dual_three
+#print axioms self_dual_iff_three
+#print axioms admissible_iff
+#print axioms unique_admissible
+#print axioms distinction_not_unique
+#print axioms conditional_gap
 
 #print axioms affine_eval_injective
 #print axioms affine_dimension
