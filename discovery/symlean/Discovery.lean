@@ -39,3 +39,27 @@ example : ((4:ℝ)^4-2^4)/2=120 := by norm_num
 -- Closure factor, independent of its geometric interpretation.
 #cas [factor] (-4*k^3+16*k)
 example (k : ℝ) : -4*k^3+16*k = -4*k*(k-2)*(k+2) := by ring
+
+
+-- Alternative selection principles in the existing scale family.
+-- No target 136, 888 or 1024 is imposed in these equations.
+#cas [factor] (128*k^3-256*k^2)
+#cas [factor] ((16*k^3+4*k)-(32*k^2+4*k))
+#cas [factor] (4*(3*k)^3+4*(3*k)+16*k^3+4*k-128*k^3)
+example (k : ℝ) : 128*k^3-256*k^2=128*k^2*(k-2) := by ring
+example (k : ℝ) : (16*k^3+4*k)-(32*k^2+4*k)=16*k^2*(k-2) := by ring
+example (k : ℝ) : 4*(3*k)^3+4*(3*k)+16*k^3+4*k-128*k^3 =
+    -4*k*(k-2)*(k+2) := by ring
+-- All three constraints are equivalent on positive scales. This does
+-- not prove any of them from binary distinction.
+example (k : ℝ) (hk : 0 < k) :
+    128*k^3=256*k^2 ↔ k=2 := by
+  constructor
+  · intro h
+    have hz : 128*k^2*(k-2)=0 := by linarith [show 128*k^3-256*k^2=128*k^2*(k-2) by ring]
+    rcases mul_eq_zero.mp hz with h0|h0
+    · have hh : 0 < 128*k^2 := by positivity
+      linarith
+    · linarith
+  · rintro rfl
+    norm_num

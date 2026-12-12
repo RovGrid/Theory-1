@@ -53,4 +53,5 @@ jobs:
           lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_ParityLock.olean ROVGRID_ParityLock.lean
           lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_BooleanLowerBound.olean ROVGRID_BooleanLowerBound.lean
           lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_HopfEnumeration.olean ROVGRID_HopfEnumeration.lean
-          lake env lean -DwarningAsError=true ROVGRID_Foundation2.lean
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_Foundation2.olean ROVGRID_Foundation2.lean
+          lake env lean -DwarningAsError=true ROVGRID_NecessitySearch.lean

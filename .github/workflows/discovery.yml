@@ -6,6 +6,7 @@ on:
       - 'rovgrid_e8_phase_z3.py'
       - 'rovgrid_foundation_z3.py'
       - 'rovgrid_parity_lock_z3.py'
+      - 'rovgrid_necessity_z3.py'
       - '.github/workflows/discovery.yml'
   workflow_dispatch:
 permissions:
@@ -23,3 +24,4 @@ jobs:
       - run: python rovgrid_e8_phase_z3.py
       - run: python rovgrid_foundation_z3.py
       - run: python rovgrid_parity_lock_z3.py
+      - run: python rovgrid_necessity_z3.py
