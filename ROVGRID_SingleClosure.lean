@@ -25,7 +25,7 @@ theorem power_gap (x y : ℚ) (hy : 0 ≤ y) (hyx : y ≤ x) (n : ℕ) :
       _ ≤ (x-y)*x^(n+1)+y*((↑(n+1):ℚ)*(x-y)*x^n) :=
         add_le_add_left hmul _
       _ ≤ (x-y)*x^(n+1)+x*((↑(n+1):ℚ)*(x-y)*x^n) :=
-        add_le_add_left hp _
+        add_le_add_right hp _
       _ = (↑(n+1+1):ℚ)*(x-y)*x^(n+1) := by
         push_cast
         rw [pow_succ]
@@ -37,7 +37,6 @@ theorem shell_gap_bound (A : ℕ) (n R : ℚ) (hn : 1 ≤ n)
   have h := power_gap (n+1) (n-1) (by linarith) (by linarith) A
   have hp : (n+1)^A ≤ R^A := by
     gcongr
-    linarith
   calc
     (n+1)^(A+1)-(n-1)^(A+1) ≤
         (↑(A+1):ℚ)*((n+1)-(n-1))*(n+1)^A := h
@@ -53,7 +52,9 @@ theorem large_no_balance (A : ℕ) (hA : 5 ≤ A) (k : ℚ) (hk : 1 ≤ k) :
   let R : ℚ := (a+1)*k
   let D1 : ℚ := (a*k+1)^(A+1)-(a*k-1)^(A+1)
   let D2 : ℚ := (d*k+1)^(A+1)-(d*k-1)^(A+1)
-  have ha : 5 ≤ a := by exact_mod_cast hA
+  have ha : 5 ≤ a := by
+    dsimp [a]
+    exact_mod_cast hA
   have hd : 0 < d := by dsimp [d]; linarith
   have hd1 : 1 ≤ d := by dsimp [d]; linarith
   have hn1 : 1 ≤ a*k := by nlinarith [mul_nonneg (show 0 ≤ a-1 by linarith) (show 0 ≤ k-1 by linarith)]
@@ -71,7 +72,7 @@ theorem large_no_balance (A : ℕ) (hA : 5 ≤ A) (k : ℚ) (hk : 1 ≤ k) :
     rw [Nat.cast_sub (by omega : 1 ≤ A)]
     norm_num
   have hcast2 : (↑(A+1):ℚ) = a+1 := by push_cast; rfl
-  unfold shellA halfA volumeA at hc
+  unfold halfA volumeA shellA at hc
   rw [hcast,hcast2] at hc
   change D1/d+(D2/d)/d=d*R^A at hc
   have hscaled : d*D1+D2=d^3*R^A := by
@@ -150,4 +151,41 @@ theorem single_core_unique :
 #print axioms single_closure
 #print axioms duality_from_shell
 #print axioms single_core_unique
+
+-- Bidirectional preservation of exactly the old admissible parameter set.
+def SingleAdmissible (A : ℕ) (k : ℚ) : Prop :=
+  2 ≤ A ∧ 1 ≤ k ∧ shellA A ((A:ℚ)*k)+halfA A k=volumeA A k
+
+theorem equivalent_admissibility (A : ℕ) (k : ℚ) :
+    SingleAdmissible A k ↔ ROVGRID.Foundation2.Admissible A k := by
+  constructor
+  · rintro ⟨ha,hk,hc⟩
+    exact ⟨duality_from_shell A k ha hk hc,by linarith,hc⟩
+  · intro h
+    obtain ⟨ha,hk⟩ := (ROVGRID.Foundation2.admissible_iff A k).mp h
+    subst A
+    subst k
+    norm_num [SingleAdmissible,shellA,halfA,volumeA]
+
+-- Exact regression of the entire original aggregate theorem, without assuming self-duality.
+theorem foundation_single (A : ℕ) (k : ℚ) (hA : 2 ≤ A) (hk : 1 ≤ k)
+    (hc : shellA A ((A:ℚ)*k)+halfA A k=volumeA A k) :
+    A=3 ∧ k=2 ∧ ROVGRID.FoundationAudit.volumeA A k=1024 ∧
+    ROVGRID.FoundationAudit.halfA A k=136 ∧
+    ROVGRID.FoundationAudit.shellA A ((A:ℚ)*k)=888 ∧
+    ((List.range 1024).filter (ROVGRID.ParityLock.gated ROVGRID.ParityLock.gramQ)).length=136 ∧
+    ((List.range 1024).filter (fun x => !(ROVGRID.ParityLock.gated ROVGRID.ParityLock.gramQ x))).length=888 ∧
+    (∀ c : ROVGRID.BooleanLowerBound.Term → ZMod 2,
+       ROVGRID.BooleanLowerBound.weight (ROVGRID.BooleanLowerBound.cubicPoly c) ≠ 136) ∧
+    Nat.totient 136=Fintype.card ROVGRID.EulerTotient.Codon ∧
+    Nat.totient 888=ROVGRID.EulerTotient.mutationEdges.card ∧
+    Nat.totient 1024-Nat.totient 136-Nat.totient 888=ROVGRID.HopfEnumeration.rows.length ∧
+    ROVGRID.Hopf160Concrete.P.rank=36 ∧ ROVGRID.Hopf160Concrete.Q.rank=37 ∧
+    (∀ x : ℚ, (160*x-(ROVGRID.Hopf160Concrete.P.rank:ℚ))*
+      (160*x-(ROVGRID.Hopf160Concrete.Q.rank:ℚ))=0 ↔ (320*x-73)^2=1) :=
+  ROVGRID.Foundation2.foundation2 A k (duality_from_shell A k hA hk hc) (by linarith) hc
+
+#print axioms equivalent_admissibility
+#print axioms foundation_single
+
 end ROVGRID.SingleClosure
