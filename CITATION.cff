@@ -1,9 +1,10 @@
 cff-version: 1.2.0
 message: "If you use this research framework or its verification code, please cite it using this metadata."
-title: "ROVGRID 1.0: Discrete Geometry, Affine Closure and Exceptional Lattice Structures"
+title: "ROVGRID Foundation 2.0: Binary Affine Self-Duality and Geometric Closure"
 authors:
   - family-names: Rov
     given-names: Amit Mike
-version: "1.0"
+version: "2.0"
 type: software
 repository-code: "https://github.com/RovGrid/Theory-1"
+commit: "dd07f856302e7249508a0e8cbf3742f6178fd280"

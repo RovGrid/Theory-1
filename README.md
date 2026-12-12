@@ -1,39 +1,34 @@
-# ROVGRID 1.0
+# ROVGRID Foundation 2.0
 
-**Discrete geometry, affine closure and exceptional lattice structures**
+**Binary affine self-duality, geometric closure and exact mathematical invariants**
 
 Author: **Amit Mike Rov**  
-Version: 1.0 — release candidate  
+Version: 2.0 — mathematically verified foundation  
 Planned public announcement: 13 December 2026
 
-This repository is the independent scientific distribution of the ROVGRID mathematical research programme. It contains formal proofs, computational checks and reproducibility workflows.
+## Fundamental closure theorem
 
-## Results
+Within the specified binary affine evaluation family, self-duality holds if and only if A = 3. Under the specified positive shell-balance condition, the unique admissible pair is (A,k) = (3,2).
 
-- Unique positive common intersection at k = 2 for the specified polynomial constructions, yielding 1024 = 136 + 888.
-- Four-dimensional projective shell with 888 states and a finite Hopf stratification into 358 base points.
-- A 160-state sector with orthogonal projector ranks 36 and 37, yielding (320x - 73)^2 = 1.
-- Construction of the binary affine code RM(1,3), self-duality from its minimal linear closure, and a Gram certificate for the classical Construction A realization of E8.
-- Exact finite phase and quadratic-form certificates, and a rational representation close to the measured inverse fine-structure constant.
+The constructed affine code RM(1,3) is doubly even and self-dual. Its integral Gram construction realizes the classical E8 lattice structure, and the explicit binary Gram isometry yields 136 isotropic elements among 256 states. The two-gate extension gives 1024 = 136 + 888. The minimum Boolean polynomial degree for weight 136 on ten binary coordinates is four.
 
-The construction rules are explicit mathematical assumptions. Their necessity from the primitives alone is open. The proposed physical identifications, including the mixing gap 1/160, are hypotheses rather than verified physical laws. Agreement with existing measurements is not independent experimental confirmation. This work is not represented as peer reviewed.
+Euler totient identities give 512 − 64 − 288 = 160, and the finite Hopf projector construction yields ranks 36 and 37. The normalized rank polynomial is (320x − 73)^2 = 1. Its root separation is exactly 1/160.
+
+The central theorem is [ROVGRID_Foundation2.lean](ROVGRID_Foundation2.lean). See [formal verification record](ROVGRID_v2.0_CERTIFICATE.md) and [independent review protocol](ROVGRID_FoundationalIdentity.md).
+
+## Scope and physical conjecture
+
+The mathematical uniqueness theorem is relative to the specified affine family, self-duality and geometric shell-balance rules. Bare distinction 0 ≠ 1 does not imply these selection rules or the uniqueness of all mathematical structures. The code includes counterexamples to unrestricted uniqueness and physical identifiability. Equality of numerical invariants is not by itself an isomorphism or a physical law.
+
+The proposed physical relation is sin²θW(MZ, MSbar) − |Vus| = 1/160, with compatible definitions for the CKM observable. The physical identification is a falsifiable conjecture, not a theorem about nature. The targets were developed with knowledge of existing measurements; independent future measurements are needed. The ontological identity of logical structure and nature is a foundational hypothesis. This work is not represented as peer reviewed.
 
 ## Reproduce
 
-Install the pinned Lean toolchain (see `lean-toolchain`) using elan. Run:
+Install the pinned Lean toolchain (see lean-toolchain) using elan. Run lake update, lake exe cache get, and the ordered commands in [Lean verification](.github/workflows/lean.yml). Independent computational and symbolic checks are in [Z3](.github/workflows/discovery.yml) and [SymLean](.github/workflows/symlean.yml).
 
-```sh
-lake update
-lake exe cache get
-lake build
-```
+## Versions and citation
 
-The complete ordered verification commands are in [Lean verification](.github/workflows/lean.yml). The Z3 and SymLean checks are specified in their respective workflows. See [Actions](https://github.com/RovGrid/Theory-1/actions) for results in this repository.
+- [Foundation 1.0 — preserved release](https://github.com/RovGrid/Theory-1/tree/release/rovgrid-1.0)
+- [Foundation 2.0 — verified proof revision](https://github.com/RovGrid/Theory-1/commit/dd07f856302e7249508a0e8cbf3742f6178fd280)
 
-## Scope and provenance
-
-The proof sources and workflows are copied byte-for-byte from the frozen, previously verified source revision. The original Git history is not imported. See [verification record](ROVGRID_v1.0_CERTIFICATE.md) for the source revision and the limits of the verification.
-
-## Citation
-
-See [CITATION.cff](CITATION.cff). No DOI has yet been assigned. No additional software license is granted by this README.
+See CITATION.cff. No DOI has been assigned. No additional software license is granted by this README.
