@@ -22,3 +22,20 @@ example (t : ℝ) :
 example (a b c d : ℝ) :
     (2*(a*c+b*d))^2+(2*(a*d-b*c))^2+
     (a^2+b^2-c^2-d^2)^2 = (a^2+b^2+c^2+d^2)^2 := by ring
+
+
+-- A hyperbolic binary pair contributes three zero products and one unit.
+-- E and O denote the numbers of even and odd product parities.
+#cas [factor] ((3*e+o)+(e+3*o))
+#cas [factor] ((3*e+o)-(e+3*o))
+example (e o : ℝ) : (3*e+o)+(e+3*o)=4*(e+o) := by ring
+example (e o : ℝ) : (3*e+o)-(e+3*o)=2*(e-o) := by ring
+-- Consequently E_m+O_m=4^m and E_m-O_m=2^m,
+-- with initial (E_0,O_0)=(1,0). The following are the recurrence certificates.
+example (u v : ℝ) : 3*((u+v)/2)+(u-v)/2 = (4*u+2*v)/2 := by ring
+example (u v : ℝ) : (u+v)/2+3*((u-v)/2) = (4*u-2*v)/2 := by ring
+example : ((4:ℝ)^4+2^4)/2=136 := by norm_num
+example : ((4:ℝ)^4-2^4)/2=120 := by norm_num
+-- Closure factor, independent of its geometric interpretation.
+#cas [factor] (-4*k^3+16*k)
+example (k : ℝ) : -4*k^3+16*k = -4*k*(k-2)*(k+2) := by ring
