@@ -38,7 +38,7 @@ theorem conditional_closure (A : ℕ) (k : ℚ)
   have hk2 : k=2 := by
     simpa [ROVGRID.MinimalKernel.binary,ROVGRID.MinimalKernel.arity,
       ROVGRID.MinimalKernel.source] using h2
-  subst k
+  rw [hk2]
   norm_num [shellA,halfA,volumeA]
 
 -- The same binary alphabet permits arbitrary numbers of coordinates.
