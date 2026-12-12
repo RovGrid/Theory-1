@@ -23,7 +23,7 @@ theorem power_gap (x y : ℚ) (hy : 0 ≤ y) (hyx : y ≤ x) (n : ℕ) :
           (x-y)*x^(n+1)+y*(x^(n+1)-y^(n+1)) := by
             simp only [pow_succ]; ring
       _ ≤ (x-y)*x^(n+1)+y*((↑(n+1):ℚ)*(x-y)*x^n) :=
-        add_le_add_left hmul _
+        add_le_add_right hmul _
       _ ≤ (x-y)*x^(n+1)+x*((↑(n+1):ℚ)*(x-y)*x^n) :=
         add_le_add_right hp _
       _ = (↑(n+1+1):ℚ)*(x-y)*x^(n+1) := by
@@ -79,7 +79,6 @@ theorem large_no_balance (A : ℕ) (hA : 5 ≤ A) (k : ℚ) (hk : 1 ≤ k) :
     calc
       d*D1+D2 = (D1/d+(D2/d)/d)*d^2 := by
         field_simp [ne_of_gt hd]
-        <;> ring
       _ = d^3*R^A := by rw [hc]; ring
   have hsum : d*D1+D2 ≤ 2*(a+1)*a*R^A := by
     calc
