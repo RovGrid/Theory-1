@@ -45,3 +45,5 @@ jobs:
           lake env lean -DwarningAsError=true ROVGRID_E8Fingerprint.lean
           lake env lean -DwarningAsError=true ROVGRID_AffineCubeE8.lean
           lake env lean -DwarningAsError=true ROVGRID_MinimalAffineClosure.lean
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_AffineCubeE8.olean ROVGRID_AffineCubeE8.lean
+          lake env lean -DwarningAsError=true ROVGRID_ParityLock.lean
