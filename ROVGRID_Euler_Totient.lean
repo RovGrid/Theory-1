@@ -65,7 +65,8 @@ theorem mutation_totient_bridge : Nat.totient 888 = mutationEdges.card := by
 def splits : List ℕ :=
   (List.range 1024).filter (fun a =>
     decide (0 < a ∧ Nat.totient a = 64 ∧ Nat.totient (1024-a) = 288))
-theorem double_euler_closure : splits = [136,160] := by native_decide
+-- Attempt direct kernel reduction of the entire finite enumeration.
+theorem double_euler_closure : splits = [136,160] := by decide +kernel
 theorem split_unique (a b : ℕ) (ha : 0 < a) (hb : 0 < b)
     (hs : a+b=1024) (hp : Nat.totient a=64) (hq : Nat.totient b=288) :
     (a=136 ∧ b=888) ∨ (a=160 ∧ b=864) := by
