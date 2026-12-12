@@ -1,6 +1,16 @@
 # ROVGRID — unified verification record
 
-The unified public manuscript is a documentation consolidation of the verified mathematical source revision 678fea492e5c4d6c1bdfed6ee84683d2e04cb17d. Its parent proof corpus is 5bed6530de10c35cd5479d953c6dd32f6e190a80.
+The previous unified manuscript was a documentation consolidation of the verified mathematical source revision 678fea492e5c4d6c1bdfed6ee84683d2e04cb17d. Its parent proof corpus is 5bed6530de10c35cd5479d953c6dd32f6e190a80.
+
+## Single Closure — selected launch source
+
+The mathematical source revision 0ac452a1997ee1bd09472fa4b356d08b0597ecb1 passed the complete Lean workflow (run 49021587995) on 12 December 2026 UTC / 13 December in Thailand. Z3 run 49021587984 also succeeded; SymLean run 49021588051 is an auxiliary discovery check and is not required for the Lean proof.
+
+- [Lean 49021587995](https://github.com/RovGrid/Theory-1/actions/runs/49021587995) — completed, success; 31 ordered Lean commands (30 retained, one added), build succeeded (18,252 jobs including dependencies).
+- [Z3 49021587984](https://github.com/RovGrid/Theory-1/actions/runs/49021587984) — completed, success.
+- [SymLean 49021588051](https://github.com/RovGrid/Theory-1/actions/runs/49021588051) — auxiliary discovery workflow; consult its live status separately.
+
+Ten SingleClosure reports: power_gap, shell_gap_bound, large_no_balance, two_no_balance, four_no_balance, single_closure, duality_from_shell, single_core_unique, equivalent_admissibility, foundation_single. All use only propext, Classical.choice and Quot.sound as applicable; CI enforces ten reports and absence of sorryAx in this audit. The full log has 345 axiom reports for 250 distinct named statements, none reporting sorryAx. Five E8Fingerprint statements have additional native bv_decide dependencies; this is not a claim of zero axioms across the entire corpus. The 14-conjunct aggregate theorem retains the former aggregate conclusion under the new shell/domain hypotheses. The equivalence theorem proves exactly the same admissible parameter set in both directions. No previous proof file or verification command was removed. Subsequent documentation-only commits reference this exact verified source rather than claiming new proof execution.
 
 ## Full proof corpus plus necessity extension
 All three workflows completed successfully at 678fea492e5c4d6c1bdfed6ee84683d2e04cb17d:
