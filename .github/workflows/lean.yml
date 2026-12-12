@@ -46,3 +46,4 @@ jobs:
           lake env lean -DwarningAsError=true ROVGRID_AffineCubeE8.lean
           lake env lean -DwarningAsError=true ROVGRID_MinimalAffineClosure.lean
           lake env lean -DwarningAsError=true ROVGRID_BooleanDistinction.lean
+          lake env lean -DwarningAsError=true ROVGRID_BooleanLowerBound.lean
