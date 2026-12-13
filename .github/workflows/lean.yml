@@ -67,3 +67,9 @@ jobs:
           lake env lean -DwarningAsError=true ROVGRID_LatticeGap.lean | tee /tmp/lattice-gap-audit.log
           if grep -q 'sorryAx' /tmp/lattice-gap-audit.log; then exit 1; fi
           test "$(grep -Ec 'ROVGRID.LatticeGap.* (depends on axioms:|does not depend on any axioms)' /tmp/lattice-gap-audit.log)" -eq 26
+          lake env lean -DwarningAsError=true ROVGRID_TraceUniqueness.lean | tee /tmp/trace-uniqueness-audit.log
+          if grep -q 'sorryAx' /tmp/trace-uniqueness-audit.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.TraceUniqueness.* (depends on axioms:|does not depend on any axioms)' /tmp/trace-uniqueness-audit.log)" -eq 9
+          lake env lean -DwarningAsError=true ROVGRID_TrigonometricEquivalence.lean | tee /tmp/trigonometric-audit.log
+          if grep -q 'sorryAx' /tmp/trigonometric-audit.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.TrigonometricEquivalence.* (depends on axioms:|does not depend on any axioms)' /tmp/trigonometric-audit.log)" -eq 10
