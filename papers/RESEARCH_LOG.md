@@ -12,3 +12,7 @@
 - Release integration commit eda2d1c304604736d4bcb6f0e4d450e96f277ab3 combines verified lattice, trace and binary-order modules with the existing main corpus. Combined run status must be checked before promotion.
 
 All run IDs resolve under https://github.com/RovGrid/Theory-1/actions/runs/ID. This is a selected explanatory log, not a substitute for full original CI records. No failed run has been deleted.
+
+- Runs 79 and 80: combined 71 named reports, successful.
+- Run 82: 75 reports, failed solely on an unused simp argument under warningAsError.
+- Run 83: clean integrated success, 75 distinct reports; verified source 0069dcf796026b29b54115be67eb3cbdb5ef85bf.

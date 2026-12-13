@@ -1,34 +1,121 @@
-# ROVGRID — unified verification record
+# ROVGRID 1.0 — Integrated verification record
 
-## Rational Integral Closure — final release source
+Successful run: [49104890823](https://github.com/RovGrid/Theory-1/actions/runs/49104890823) (run 83).
+Verified source commit: `0069dcf796026b29b54115be67eb3cbdb5ef85bf`.
+75 distinct named reports in six audit groups; no sorryAx or custom axioms in these reports. The workflow succeeded with warningAsError=true. Standard Lean dependencies: propext, Classical.choice, Quot.sound. The count is scoped to these six groups, not all repository declarations. The original full CI log is linked above. Below is the exact extracted audit transcript, not a fabricated fresh run.
 
-Source revision `bdd92dc3b78fd41d623dca1df669c989775c0c52` passed [Lean run 44](https://github.com/RovGrid/Theory-1/actions/runs/49074150869) on 13 December 2026. The full workflow succeeded. The 16 reports for RationalIntegralClosure are integral_B, integral_C, integral_F, integral_bridge, all_solutions, unique_index, solution_ratio, Q_eval, Q_strict, Q_le, pi_cutoff, selected_value, maximal_below_pi, source_from_selected_core, index_from_selected_core, residual_not_forced. Each lists only propext, Classical.choice, Quot.sound as applicable. No sorryAx or custom axiom appears in these 16 reports. The standard Lean axioms and declared mathematical definitions/conditions are not being removed. Publication documentation is separate from the checked source. General-A classification and empirical interpretations are not certified by this run.
+```text
+2026-12-13T11:45:40.2016606Z 'ROVGRID.SingleClosure.power_gap' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:40.2017137Z 'ROVGRID.SingleClosure.shell_gap_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:40.2017878Z 'ROVGRID.SingleClosure.large_no_balance' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:40.2018390Z 'ROVGRID.SingleClosure.two_no_balance' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:40.2018772Z 'ROVGRID.SingleClosure.four_no_balance' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:40.2019146Z 'ROVGRID.SingleClosure.single_closure' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:40.2019527Z 'ROVGRID.SingleClosure.duality_from_shell' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:40.2019915Z 'ROVGRID.SingleClosure.single_core_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:40.2020320Z 'ROVGRID.SingleClosure.equivalent_admissibility' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:40.2020734Z 'ROVGRID.SingleClosure.foundation_single' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:44.9580183Z 'ROVGRID.SingleClosure.power_gap' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:44.9581026Z 'ROVGRID.SingleClosure.shell_gap_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:44.9581825Z 'ROVGRID.SingleClosure.large_no_balance' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:44.9582515Z 'ROVGRID.SingleClosure.two_no_balance' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:44.9583197Z 'ROVGRID.SingleClosure.four_no_balance' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:44.9583903Z 'ROVGRID.SingleClosure.single_closure' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:44.9584610Z 'ROVGRID.SingleClosure.duality_from_shell' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:44.9585451Z 'ROVGRID.SingleClosure.single_core_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:44.9586214Z 'ROVGRID.SingleClosure.equivalent_admissibility' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:44.9586948Z 'ROVGRID.SingleClosure.foundation_single' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:48.6872076Z 'ROVGRID.RationalIntegralClosure.integral_B' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:48.6906370Z 'ROVGRID.RationalIntegralClosure.integral_C' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:48.6908239Z 'ROVGRID.RationalIntegralClosure.integral_F' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:48.6908948Z 'ROVGRID.RationalIntegralClosure.integral_bridge' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:48.6909572Z 'ROVGRID.RationalIntegralClosure.all_solutions' depends on axioms: [propext, Quot.sound]
+2026-12-13T11:45:48.6910140Z 'ROVGRID.RationalIntegralClosure.unique_index' depends on axioms: [propext, Quot.sound]
+2026-12-13T11:45:48.6910806Z 'ROVGRID.RationalIntegralClosure.solution_ratio' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:48.6911257Z 'ROVGRID.RationalIntegralClosure.Q_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:48.6911665Z 'ROVGRID.RationalIntegralClosure.Q_strict' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:48.6912060Z 'ROVGRID.RationalIntegralClosure.Q_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:48.6912457Z 'ROVGRID.RationalIntegralClosure.pi_cutoff' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:48.6912885Z 'ROVGRID.RationalIntegralClosure.selected_value' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:48.6913335Z 'ROVGRID.RationalIntegralClosure.maximal_below_pi' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:48.6913788Z 'ROVGRID.RationalIntegralClosure.source_from_selected_core' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:48.6914824Z 'ROVGRID.RationalIntegralClosure.index_from_selected_core' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:48.6915883Z 'ROVGRID.RationalIntegralClosure.residual_not_forced' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3033754Z 'ROVGRID.LatticeGap.source_identity' depends on axioms: [propext]
+2026-12-13T11:45:56.3055850Z 'ROVGRID.LatticeGap.gcd_period' depends on axioms: [propext, Quot.sound]
+2026-12-13T11:45:56.3056263Z 'ROVGRID.LatticeGap.invariant' depends on axioms: [propext]
+2026-12-13T11:45:56.3056662Z 'ROVGRID.LatticeGap.period' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3057023Z 'ROVGRID.LatticeGap.preservation_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3057437Z 'ROVGRID.LatticeGap.strictly_increasing' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3057821Z 'ROVGRID.LatticeGap.below_crossing' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3058167Z 'ROVGRID.LatticeGap.crossing_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3058511Z 'ROVGRID.LatticeGap.cutoff_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3058811Z 'ROVGRID.LatticeGap.maximal_multiple' depends on axioms: [propext]
+2026-12-13T11:45:56.3059098Z 'ROVGRID.LatticeGap.gap' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3059434Z 'ROVGRID.LatticeGap.general_gap' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3059777Z 'ROVGRID.LatticeGap.selected_pi' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3060126Z 'ROVGRID.LatticeGap.pi_cutoff_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3060433Z 'ROVGRID.LatticeGap.selected_gap' depends on axioms: [propext]
+2026-12-13T11:45:56.3060727Z 'ROVGRID.LatticeGap.parity_at_pi' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3061088Z 'ROVGRID.LatticeGap.primitive_index_even' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3061459Z 'ROVGRID.LatticeGap.primitive_gap_even' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3061823Z 'ROVGRID.LatticeGap.odd_gap_possible' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3062181Z 'ROVGRID.LatticeGap.even_perfect_factor' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3062545Z 'ROVGRID.LatticeGap.double_perfect_lock' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3062902Z 'ROVGRID.LatticeGap.perfect_values' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3063264Z 'ROVGRID.LatticeGap.perfect_lock_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3063623Z 'ROVGRID.LatticeGap.pi_double_perfect' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3064000Z 'ROVGRID.LatticeGap.foundation_lattice_joint' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:45:56.3064416Z 'ROVGRID.LatticeGap.distinction_duality_not_sufficient' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:00.2112195Z 'ROVGRID.TraceUniqueness.unit_mul' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:00.2112891Z 'ROVGRID.TraceUniqueness.diag_sum' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:00.2113582Z 'ROVGRID.TraceUniqueness.expansion' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:00.2114165Z 'ROVGRID.TraceUniqueness.offdiag_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:00.2117416Z 'ROVGRID.TraceUniqueness.diag_equal' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:00.2118396Z 'ROVGRID.TraceUniqueness.normalized_trace_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:00.2118996Z 'ROVGRID.TraceUniqueness.hopf_trace_closure' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:00.2119595Z 'ROVGRID.TraceUniqueness.coupling_equivalence' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:00.2120194Z 'ROVGRID.TraceUniqueness.coupling_not_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:03.8983257Z 'ROVGRID.TrigonometricEquivalence.tail_pivot' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:03.8996109Z 'ROVGRID.TrigonometricEquivalence.pivot_involutive' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:03.8996788Z 'ROVGRID.TrigonometricEquivalence.pivot_is_dot' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:03.8997468Z 'ROVGRID.TrigonometricEquivalence.pairEquiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:03.8998122Z 'ROVGRID.TrigonometricEquivalence.highest_pivot_order' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:03.8998775Z 'ROVGRID.TrigonometricEquivalence.zero_case' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:03.8999382Z 'ROVGRID.TrigonometricEquivalence.integral_T' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:03.8999996Z 'ROVGRID.TrigonometricEquivalence.partition' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:03.9000607Z 'ROVGRID.TrigonometricEquivalence.growth' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:03.9001228Z 'ROVGRID.TrigonometricEquivalence.selected_values' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2944258Z 'ROVGRID.LatticeGap.source_identity' depends on axioms: [propext]
+2026-12-13T11:46:08.2944825Z 'ROVGRID.LatticeGap.gcd_period' depends on axioms: [propext, Quot.sound]
+2026-12-13T11:46:08.2945504Z 'ROVGRID.LatticeGap.invariant' depends on axioms: [propext]
+2026-12-13T11:46:08.2946069Z 'ROVGRID.LatticeGap.period' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2946625Z 'ROVGRID.LatticeGap.preservation_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2947085Z 'ROVGRID.LatticeGap.strictly_increasing' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2947466Z 'ROVGRID.LatticeGap.below_crossing' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2947821Z 'ROVGRID.LatticeGap.crossing_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2948172Z 'ROVGRID.LatticeGap.cutoff_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2948483Z 'ROVGRID.LatticeGap.maximal_multiple' depends on axioms: [propext]
+2026-12-13T11:46:08.2948792Z 'ROVGRID.LatticeGap.gap' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2949124Z 'ROVGRID.LatticeGap.general_gap' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2949471Z 'ROVGRID.LatticeGap.selected_pi' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2949831Z 'ROVGRID.LatticeGap.pi_cutoff_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2950152Z 'ROVGRID.LatticeGap.selected_gap' depends on axioms: [propext]
+2026-12-13T11:46:08.2950463Z 'ROVGRID.LatticeGap.parity_at_pi' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2950849Z 'ROVGRID.LatticeGap.primitive_index_even' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2951236Z 'ROVGRID.LatticeGap.primitive_gap_even' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2951998Z 'ROVGRID.LatticeGap.odd_gap_possible' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2952474Z 'ROVGRID.LatticeGap.even_perfect_factor' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2952864Z 'ROVGRID.LatticeGap.double_perfect_lock' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2953243Z 'ROVGRID.LatticeGap.perfect_values' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2953605Z 'ROVGRID.LatticeGap.perfect_lock_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2953969Z 'ROVGRID.LatticeGap.pi_double_perfect' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2954352Z 'ROVGRID.LatticeGap.foundation_lattice_joint' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:08.2954771Z 'ROVGRID.LatticeGap.distinction_duality_not_sufficient' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:11.9796998Z 'ROVGRID.CombinatorialPairs.gcd_odd' depends on axioms: [propext, Quot.sound]
+2026-12-13T11:46:11.9797716Z 'ROVGRID.CombinatorialPairs.pair_numerator_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:11.9798602Z 'ROVGRID.CombinatorialPairs.pair_identity_odd' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-13T11:46:11.9799672Z 'ROVGRID.CombinatorialPairs.selected_231' depends on axioms: [propext]
+```
 
-
-The previous unified manuscript was a documentation consolidation of the verified mathematical source revision 678fea492e5c4d6c1bdfed6ee84683d2e04cb17d. Its parent proof corpus is 5bed6530de10c35cd5479d953c6dd32f6e190a80.
-
-## Single Closure — selected launch source
-
-The mathematical source revision 0ac452a1997ee1bd09472fa4b356d08b0597ecb1 passed the complete Lean workflow (run 49021587995) on 12 December 2026 UTC / 13 December in Thailand. Z3 run 49021587984 also succeeded; SymLean run 49021588051 is an auxiliary discovery check and is not required for the Lean proof.
-
-- [Lean 49021587995](https://github.com/RovGrid/Theory-1/actions/runs/49021587995) — completed, success; 31 ordered Lean commands (30 retained, one added), build succeeded (18,252 jobs including dependencies).
-- [Z3 49021587984](https://github.com/RovGrid/Theory-1/actions/runs/49021587984) — completed, success.
-- [SymLean 49021588051](https://github.com/RovGrid/Theory-1/actions/runs/49021588051) — auxiliary discovery workflow; consult its live status separately.
-
-Ten SingleClosure reports: power_gap, shell_gap_bound, large_no_balance, two_no_balance, four_no_balance, single_closure, duality_from_shell, single_core_unique, equivalent_admissibility, foundation_single. All use only propext, Classical.choice and Quot.sound as applicable; CI enforces ten reports and absence of sorryAx in this audit. The full log has 345 axiom reports for 250 distinct named statements, none reporting sorryAx. Five E8Fingerprint statements have additional native bv_decide dependencies; this is not a claim of zero axioms across the entire corpus. The 14-conjunct aggregate theorem retains the former aggregate conclusion under the new shell/domain hypotheses. The equivalence theorem proves exactly the same admissible parameter set in both directions. No previous proof file or verification command was removed. Subsequent documentation-only commits reference this exact verified source rather than claiming new proof execution.
-
-## Full proof corpus plus necessity extension
-All three workflows completed successfully at 678fea492e5c4d6c1bdfed6ee84683d2e04cb17d:
-- [Lean 48978433952](https://github.com/RovGrid/Theory-1/actions/runs/48978433952)
-- [Z3 48978433934](https://github.com/RovGrid/Theory-1/actions/runs/48978433934)
-- [SymLean 48978433937](https://github.com/RovGrid/Theory-1/actions/runs/48978433937)
-
-Five additional Lean audit entries: overlap_even_iff, least_even_overlap, square_scale, triangle_scale, equivalent_scale_rules. All list only propext, Classical.choice, Quot.sound; no sorryAx was found in the inspected log. Z3 confirms unique positive roots k=2 for three equivalent rules and explicitly reports the countermodel k=3 when no scale rule is imposed. SymLean checks the factorization identities.
-
-## Foundation proof corpus
-At 5bed6530de10c35cd5479d953c6dd32f6e190a80:
-- [Lean 48977591243](https://github.com/RovGrid/Theory-1/actions/runs/48977591243) — success
-- [Z3 48977591264](https://github.com/RovGrid/Theory-1/actions/runs/48977591264) — success
-- [SymLean 48977591248](https://github.com/RovGrid/Theory-1/actions/runs/48977591248) — success
-
-The 17 Foundation2 audit entries are documented in [the original proof certificate](ROVGRID_v2.0_CERTIFICATE.md). The five necessity entries supplement them; 22 audited statements is not a count of every theorem in the repository. Verification is of the formal statements and explicit hypotheses, not of the physical identifications or every prose claim. Historical verification records are retained unchanged.
+Original development and prior verification records are preserved in Git history and [historical notes](papers/RESEARCH_LOG.md).
