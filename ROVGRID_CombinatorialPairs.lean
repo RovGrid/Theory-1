@@ -15,7 +15,7 @@ theorem gcd_odd (a : ℕ) (ha : Odd a) : g a = 2 := by
 
 theorem pair_numerator_identity (a : ℕ) :
     C a * (B a * (2*a)) = 2 * (C a * (C a - 1)) := by
-  have h : C a - 1 = a * B a := by simp [C, Nat.add_comm]
+  have h : C a - 1 = a * B a := by simp [C]
   rw [h]
   ring
 
