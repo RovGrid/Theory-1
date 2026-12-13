@@ -66,4 +66,4 @@ jobs:
           lake build Archive.Wiedijk100Theorems.PerfectNumbers
           lake env lean -DwarningAsError=true ROVGRID_LatticeGap.lean | tee /tmp/lattice-gap-audit.log
           if grep -q 'sorryAx' /tmp/lattice-gap-audit.log; then exit 1; fi
-          test "$(grep -Ec 'ROVGRID.LatticeGap.* (depends on axioms:|does not depend on any axioms)' /tmp/lattice-gap-audit.log)" -eq 24
+          test "$(grep -Ec 'ROVGRID.LatticeGap.* (depends on axioms:|does not depend on any axioms)' /tmp/lattice-gap-audit.log)" -eq 26
