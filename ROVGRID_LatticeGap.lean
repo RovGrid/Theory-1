@@ -1,5 +1,6 @@
 import Mathlib
 import Archive.Wiedijk100Theorems.PerfectNumbers
+import ROVGRID_SingleClosure
 
 namespace ROVGRID.LatticeGap
 set_option linter.unusedSimpArgs false
@@ -298,6 +299,55 @@ theorem pi_double_perfect : Nat.Perfect (2*3) ∧
   rw [pi_cutoff_exact]
   decide
 
+-- The fixed pi crossing produces both perfect numbers without assuming perfection.
+theorem foundation_lattice_joint (a : ℕ) (scale : ℚ)
+    (ha : 2 ≤ a) (hk : 1 ≤ scale)
+    (hc : ROVGRID.FoundationAudit.shellA a ((a:ℚ)*scale) +
+          ROVGRID.FoundationAudit.halfA a scale =
+          ROVGRID.FoundationAudit.volumeA a scale) :
+    a=3 ∧ scale=2 ∧ ROVGRID.Foundation2.SelfDualAffine a ∧
+    ROVGRID.FoundationAudit.volumeA a scale=1024 ∧
+    ROVGRID.FoundationAudit.halfA a scale=136 ∧
+    ROVGRID.FoundationAudit.shellA a ((a:ℚ)*scale)=888 ∧
+    2*a=6 ∧ cutoff a Real.pi=670 ∧
+    retained a (cutoff a Real.pi)=666 ∧
+    cutoff a Real.pi % L a=4 ∧
+    D a (cutoff a Real.pi)-D a (retained a (cutoff a Real.pi))=28 ∧
+    N a (cutoff a Real.pi)-N a (retained a (cutoff a Real.pi))=88 ∧
+    Even (cutoff a Real.pi % L a) ∧
+    Nat.Perfect (2*a) ∧
+    Nat.Perfect (D a (cutoff a Real.pi)-D a (retained a (cutoff a Real.pi))) := by
+  have hd := ROVGRID.SingleClosure.duality_from_shell a scale ha hk hc
+  obtain ⟨ha3,hk2⟩ := (ROVGRID.SingleClosure.single_closure a scale ha hk).mp hc
+  subst a
+  subst scale
+  have hv : ROVGRID.FoundationAudit.volumeA 3 2=1024 := by
+    norm_num [ROVGRID.FoundationAudit.volumeA]
+  have hh : ROVGRID.FoundationAudit.halfA 3 2=136 := by
+    norm_num [ROVGRID.FoundationAudit.halfA, ROVGRID.FoundationAudit.shellA]
+  have hs : ROVGRID.FoundationAudit.shellA 3 ((3:ℚ)*2)=888 := by
+    norm_num [ROVGRID.FoundationAudit.shellA]
+  have hp : retained 3 (cutoff 3 Real.pi)=666 := by rw [pi_cutoff_exact]; decide
+  have hr : cutoff 3 Real.pi % L 3=4 := by rw [pi_cutoff_exact]; decide
+  have hD : D 3 (cutoff 3 Real.pi)-D 3 (retained 3 (cutoff 3 Real.pi))=28 := by
+    rw [pi_cutoff_exact]
+    decide
+  have hN : N 3 (cutoff 3 Real.pi)-N 3 (retained 3 (cutoff 3 Real.pi))=88 := by
+    rw [pi_cutoff_exact]
+    decide
+  exact ⟨rfl,rfl,hd,hv,hh,hs,rfl,pi_cutoff_exact,hp,hr,hD,hN,parity_at_pi,
+    pi_double_perfect.1,pi_double_perfect.2⟩
+
+-- A concrete countermodel to deriving shell balance from distinction and
+-- self-duality alone: scale one satisfies both, but not shell balance.
+theorem distinction_duality_not_sufficient :
+    (0:ℚ) ≠ 1 ∧ ROVGRID.Foundation2.SelfDualAffine 3 ∧
+    ROVGRID.FoundationAudit.shellA 3 ((3:ℚ)*1) +
+    ROVGRID.FoundationAudit.halfA 3 1 ≠ ROVGRID.FoundationAudit.volumeA 3 1 := by
+  refine ⟨by norm_num, ROVGRID.Foundation2.self_dual_three, ?_⟩
+  norm_num [ROVGRID.FoundationAudit.shellA, ROVGRID.FoundationAudit.halfA,
+    ROVGRID.FoundationAudit.volumeA]
+
 #print axioms source_identity
 #print axioms gcd_period
 #print axioms invariant
@@ -322,5 +372,7 @@ theorem pi_double_perfect : Nat.Perfect (2*3) ∧
 #print axioms perfect_values
 #print axioms perfect_lock_iff
 #print axioms pi_double_perfect
+#print axioms foundation_lattice_joint
+#print axioms distinction_duality_not_sufficient
 end
 end ROVGRID.LatticeGap
