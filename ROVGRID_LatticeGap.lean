@@ -16,6 +16,18 @@ theorem source_identity (a : ℕ) : F a+2*a=B a*C a := by
   unfold F B C
   ring
 
+theorem gcd_period (a : ℕ) : Nat.gcd (F a) (C a) = Nat.gcd (a+1) 2 := by
+  have h1 : 2*a ≤ B a*C a := by rw [← source_identity]; omega
+  have hf : F a=B a*C a-2*a := by rw [← source_identity]; omega
+  rw [hf, Nat.gcd_sub_mul_right_right h1]
+  have hc : C a=2*a*a+(a+1) := by unfold C B; ring
+  rw [hc, Nat.gcd_add_left_right_of_dvd (2*a) (dvd_mul_right (2*a) a)]
+  rw [Nat.gcd_comm (2*a) (a+1)]
+  have h2 : 2 ≤ 2*(a+1) := by omega
+  have ha : 2*a=2*(a+1)-2 := by omega
+  rw [ha, Nat.gcd_comm (a+1) (2*(a+1)-2), Nat.gcd_sub_mul_right_right h2]
+  exact Nat.gcd_comm _ _
+
 theorem invariant (a t : ℕ) : C a*D a t=B a*N a t+B a*(2*a) := by
   unfold C D B N F
   ring
@@ -23,8 +35,7 @@ theorem invariant (a t : ℕ) : C a*D a t=B a*N a t+B a*(2*a) := by
 theorem period (a : ℕ) : 0 < L a := by
   have hf : 0 < F a := by unfold F; positivity
   unfold L
-  exact (Nat.one_le_div_iff (Nat.gcd_pos_of_pos_left _ hf)).2
-    (Nat.gcd_le_left _ hf)
+  exact Nat.div_gcd_pos_of_pos_left _ hf
 
 theorem preservation_iff (a t : ℕ) : F a ∣ N a t ↔ L a ∣ t := by
   let g := Nat.gcd (F a) (C a)
@@ -43,6 +54,26 @@ theorem preservation_iff (a t : ℕ) : F a ∣ N a t ↔ L a ∣ t := by
   exact hc.dvd_mul_left
 
 def Q (a t : ℕ) : ℝ := (N a t : ℝ)/(D a t : ℝ)
+theorem strictly_increasing (a u v : ℕ) (ha : 0 < a) (huv : u < v) :
+    Q a u < Q a v := by
+  have hdu : 0 < (D a u : ℝ) := by unfold D B; positivity
+  have hdv : 0 < (D a v : ℝ) := by unfold D B; positivity
+  have hs : (F a : ℝ)+2*(a:ℝ)=(B a : ℝ)*(C a : ℝ) := by
+    exact_mod_cast source_identity a
+  have hv : 0 < (v:ℝ)-(u:ℝ) := by exact sub_pos.mpr (by exact_mod_cast huv)
+  have hb : 0 < (B a : ℝ) := by unfold B; positivity
+  have haa : 0 < (a : ℝ) := by exact_mod_cast ha
+  have he : (N a v : ℝ)*(D a u : ℝ)-(N a u : ℝ)*(D a v : ℝ) =
+      (B a : ℝ)*((B a : ℝ)*(C a : ℝ)-F a)*((v:ℝ)-(u:ℝ)) := by
+    unfold N D
+    push_cast
+    ring
+  have hh : 0 < (B a : ℝ)*(C a : ℝ)-F a := by linarith
+  have hp := mul_pos (mul_pos hb hh) hv
+  rw [← he] at hp
+  unfold Q
+  exact (div_lt_div_iff₀ hdu hdv).2 (by linarith)
+
 def crossing (a : ℕ) (tau : ℝ) : ℝ :=
   ((B a : ℝ)^2*tau-F a)/(C a-(B a : ℝ)*tau)
 def cutoff (a : ℕ) (tau : ℝ) : ℕ := ⌈crossing a tau⌉₊-1
@@ -57,7 +88,6 @@ theorem below_crossing (a t : ℕ) (tau : ℝ)
     nlinarith
   unfold Q crossing
   rw [div_lt_iff₀ hd, lt_div_iff₀ hh]
-  push_cast
   unfold N D
   push_cast
   constructor <;> intro h <;> nlinarith
@@ -99,10 +129,10 @@ theorem gap (a r : ℕ) :
   have hr : retained a r+r%L a=r := h
   have hd : D a (retained a r)+B a*(r%L a)=D a r := by
     unfold D
-    rw [← Nat.mul_add,hr]
+    rw [Nat.add_assoc,← Nat.mul_add,hr]
   have hn : N a (retained a r)+C a*(r%L a)=N a r := by
     unfold N
-    rw [← Nat.mul_add,hr]
+    rw [Nat.add_assoc,← Nat.mul_add,hr]
   omega
 
 theorem general_gap (a : ℕ) (tau : ℝ)
@@ -139,9 +169,11 @@ theorem selected_gap : L 3=74 ∧ retained 3 670=666 ∧
     D 3 670-D 3 666=28 ∧ N 3 670-N 3 666=88 := by decide
 
 #print axioms source_identity
+#print axioms gcd_period
 #print axioms invariant
 #print axioms period
 #print axioms preservation_iff
+#print axioms strictly_increasing
 #print axioms below_crossing
 #print axioms crossing_pos
 #print axioms cutoff_iff
