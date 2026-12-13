@@ -112,7 +112,7 @@ theorem hopf_trace_closure (T : Mat 160 →ₗ[ℚ] ℚ)
   exact ⟨hp, hq, hj, by linarith⟩
 
 -- The electroweak identification is equivalent to an additional coupling constraint.
-theorem coupling_equivalence (g h : ℚ) (hg : 0 < g) :
+theorem coupling_equivalence (g h : ℝ) (hg : 0 < g) :
     h^2 / (g^2+h^2) = 37/160 ↔ h^2/g^2 = 37/123 := by
   have hg2 : 0 < g^2 := by positivity
   have hs : 0 < g^2+h^2 := by positivity
