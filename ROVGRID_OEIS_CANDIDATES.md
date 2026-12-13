@@ -27,3 +27,7 @@ Since 148=4*37 and 518n+49 is odd and congruent to 12 modulo 37, gcd(148,518n+49
 The separate sequence n^2+n+1 already corresponds to OEIS A002061 with an index shift; do not propose it as new.
 
 [OEIS contribution instructions](https://oeis.org/SubmitN.html) and [AI policy](https://oeis.org/wiki/Use_of_AI_for_OEIS_Submissions): human review, attribution, independent duplicate check and author understanding are required; do not paste AI-generated comments or perform bulk automated submissions.
+
+## Formal companion
+
+[Lean run 44](https://github.com/RovGrid/Theory-1/actions/runs/49074150869) verified the underlying rational family, complete integer solution parameterization and unique cutoff below pi. The reduced-sequence gcd formula above is an accompanying arithmetic proof, not a separate Lean theorem in run 44. No OEIS entry has been submitted.
