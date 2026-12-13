@@ -192,6 +192,11 @@ theorem primitive_index_even (t : ℕ) (h : Nat.Coprime (N 3 t) (D 3 t)) :
     Even t := by
   change Nat.gcd (148+22*t) (49+7*t)=1 at h
   by_contra he
+  have hodd : t % 2 = 1 := by
+    by_contra hn
+    apply he
+    refine ⟨t / 2, ?_⟩
+    omega
   have hnd : 2 ∣ 148+22*t := by omega
   have hdd : 2 ∣ 49+7*t := by omega
   have hg := Nat.dvd_gcd hnd hdd
@@ -202,6 +207,8 @@ theorem primitive_gap_even (t : ℕ) (h : Nat.Coprime (N 3 t) (D 3 t)) :
     Even (t % L 3) := by
   have ht := primitive_index_even t h
   change Even (t % 74)
+  obtain ⟨j, hj⟩ := ht
+  refine ⟨(t % 74) / 2, ?_⟩
   omega
 
 theorem odd_gap_possible : 1 % L 3=1 ∧ ¬ Even (1 % L 3) := by decide
