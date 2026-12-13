@@ -39,7 +39,7 @@ theorem pivot_involutive {r : ℕ} (x : Bits r) (p : Fin r) :
     Function.Involutive (fun y : Bits r => pivot x y p) := by
   intro y
   funext i
-  change pivot x (pivot x y p) i = y i
+  change pivot x (pivot x y p) p i = y i
   by_cases h : i = p
   · subst i
     rw [pivot_at, tail_pivot, pivot_at, add_assoc, twice_zero, add_zero]
@@ -138,14 +138,13 @@ theorem zero_case {r : ℕ} (y : Bits r) :
 noncomputable def T (m : ℝ) := (m^2+m)/2
 noncomputable def R (m : ℝ) := (7*m^2-m)/2
 
-set_option linter.unnecessarySeqFocus false in
 theorem integral_T (m : ℝ) : (∫ x in (0:ℝ)..m, x+1/2) = T m := by
   have h1 : IntervalIntegrable (fun x : ℝ => x) volume 0 m :=
     continuous_id.intervalIntegrable _ _
   have h2 : IntervalIntegrable (fun _ : ℝ => (1:ℝ)/2) volume 0 m :=
     continuous_const.intervalIntegrable _ _
   rw [intervalIntegral.integral_add h1 h2, integral_id, intervalIntegral.integral_const]
-  simp [T, smul_eq_mul] <;> ring
+  simp [T, smul_eq_mul]; ring
 
 theorem partition (m : ℝ) : T m + R m = 4*m^2 := by
   unfold T R
