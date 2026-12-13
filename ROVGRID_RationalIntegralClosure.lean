@@ -30,6 +30,7 @@ theorem integral_C (a : ℝ) : iC a = 1+a*(2*a+1) := by
     continuous_const.intervalIntegrable _ _
   rw [intervalIntegral.integral_add h1 h2, integral_id, intervalIntegral.integral_const]
   simp [smul_eq_mul]
+  ring
 
 theorem integral_F (a : ℝ) : iF a = (1+2*a)*(1+a*(2*a+1))-2*a := by
   simp only [iF, intervalIntegral.integral_const, sub_zero, smul_eq_mul, mul_one,
@@ -85,6 +86,7 @@ theorem solution_ratio (S J n : ℤ) (h : indexCondition 3 S J n) :
 theorem Q_eval (n : ℤ) :
     Q n = (1628*(n:ℝ)+148)/(518*(n:ℝ)+49) := by
   norm_num [Q,stepS,stepJ,fZ,cZ,bZ,sZ]
+  congr 1 <;> ring
 
 theorem Q_strict (m n : ℤ) (hm : 0 ≤ m) (h : m < n) : Q m < Q n := by
   have hm' : (0:ℝ) ≤ (m:ℝ) := by exact_mod_cast hm
