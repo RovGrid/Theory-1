@@ -4,7 +4,7 @@ title: "ROVGRID: A Unified Mathematical Framework of Binary Affine Closure and G
 authors:
   - family-names: Rov
     given-names: Amit Mike
-version: "2.1"
+version: "2.2"
 type: software
 repository-code: "https://github.com/RovGrid/Theory-1"
-commit: "0ac452a1997ee1bd09472fa4b356d08b0597ecb1"
+commit: "bdd92dc3b78fd41d623dca1df669c989775c0c52"
