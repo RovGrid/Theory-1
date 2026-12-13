@@ -1,4 +1,5 @@
 import Mathlib
+import Archive.Wiedijk100Theorems.PerfectNumbers
 
 namespace ROVGRID.LatticeGap
 set_option linter.unusedSimpArgs false
@@ -182,6 +183,114 @@ theorem selected_gap : L 3=74 ∧ retained 3 670=666 ∧
     N 3 670=14888 ∧ D 3 670=4739 ∧ N 3 666=14800 ∧ D 3 666=4711 ∧
     D 3 670-D 3 666=28 ∧ N 3 670-N 3 666=88 := by decide
 
+-- Evenness of the actual pi gap is a conclusion, not a hypothesis.
+theorem parity_at_pi : Even (cutoff 3 Real.pi % L 3) := by
+  rw [pi_cutoff_exact]
+  decide
+
+theorem primitive_index_even (t : ℕ) (h : Nat.Coprime (N 3 t) (D 3 t)) :
+    Even t := by
+  change Nat.gcd (148+22*t) (49+7*t)=1 at h
+  by_contra he
+  have hnd : 2 ∣ 148+22*t := by omega
+  have hdd : 2 ∣ 49+7*t := by omega
+  have hg := Nat.dvd_gcd hnd hdd
+  rw [h] at hg
+  norm_num at hg
+
+theorem primitive_gap_even (t : ℕ) (h : Nat.Coprime (N 3 t) (D 3 t)) :
+    Even (t % L 3) := by
+  have ht := primitive_index_even t h
+  change Even (t % 74)
+  omega
+
+theorem odd_gap_possible : 1 % L 3=1 ∧ ¬ Even (1 % L 3) := by decide
+
+-- Euclid-Euler implies that the odd factor B > 1 is the Mersenne prime.
+theorem even_perfect_factor (a k : ℕ) (ha : 0 < a) (hk : Even k)
+    (hp : Nat.Perfect (B a*k)) :
+    ∃ q : ℕ, 0 < q ∧ (mersenne (q+1)).Prime ∧
+      B a=mersenne (q+1) ∧ k=2^q := by
+  have he : Even (B a*k) := by
+    obtain ⟨j,hj⟩ := hk
+    exact ⟨B a*j, by rw [hj]; ring⟩
+  obtain ⟨q,hq,heq⟩ :=
+    Theorems100.Nat.eq_two_pow_mul_prime_mersenne_of_even_perfect he hp
+  have hq0 : 0 < q := Nat.pos_of_ne_zero
+    (Theorems100.Nat.ne_zero_of_prime_mersenne q hq)
+  have hodd : Odd (B a) := ⟨a,by simp [B]⟩
+  have hc : Nat.Coprime (B a) (2^q) := hodd.coprime_two_right.pow_right q
+  have hd : B a ∣ 2^q*mersenne (q+1) := by
+    rw [← heq]
+    exact dvd_mul_right _ _
+  have hd' := hc.dvd_of_dvd_mul_left hd
+  rcases (Nat.dvd_prime hq).mp hd' with h1|h1
+  · simp [B] at h1
+    omega
+  · refine ⟨q,hq0,hq,h1,?_⟩
+    have hpos : 0 < B a := by simp [B]
+    apply Nat.eq_of_mul_eq_mul_left hpos
+    calc
+      B a*k = 2^q*mersenne (q+1) := heq
+      _ = B a*2^q := by rw [← h1, Nat.mul_comm]
+
+theorem double_perfect_lock (a k : ℕ) (ha : 0 < a) (hk : Even k)
+    (hs : Nat.Perfect (2*a)) (hd : Nat.Perfect (B a*k)) :
+    a=3 ∧ k=4 := by
+  obtain ⟨q,hq0,_,hb,hkq⟩ := even_perfect_factor a k ha hk hd
+  have hpower : 0 < (2:ℕ)^(q+1) := by positivity
+  have hsum : B a+1=2^(q+1) := by
+    rw [hb]
+    unfold mersenne
+    omega
+  have hdiv : 4 ∣ (2:ℕ)^(q+1) := by
+    change 2^2 ∣ (2:ℕ)^(q+1)
+    exact pow_dvd_pow 2 (by omega)
+  have hao : 2*a%4=2 := by
+    rw [← hsum] at hdiv
+    simp only [B] at hdiv
+    omega
+  have hse : Even (2*a) := ⟨a,by omega⟩
+  obtain ⟨p,hp,hsp⟩ :=
+    Theorems100.Nat.eq_two_pow_mul_prime_mersenne_of_even_perfect hse hs
+  have hp0 : 0 < p := Nat.pos_of_ne_zero
+    (Theorems100.Nat.ne_zero_of_prime_mersenne p hp)
+  have hp1 : p=1 := by
+    by_contra hne
+    have h4 : 4 ∣ (2:ℕ)^p := by
+      change 2^2 ∣ (2:ℕ)^p
+      exact pow_dvd_pow 2 (by omega)
+    have h4s : 4 ∣ 2*a := by
+      rw [hsp]
+      exact dvd_mul_of_dvd_left h4 _
+    omega
+  have ha3 : a=3 := by
+    rw [hp1] at hsp
+    norm_num [mersenne] at hsp
+    omega
+  subst a
+  have hq2 : q+1=3 := by
+    apply Nat.pow_right_injective (by decide : 2 ≤ (2:ℕ))
+    simpa [B] using hsum.symm
+  have hq' : q=2 := by omega
+  exact ⟨rfl,by rw [hkq,hq']; norm_num⟩
+
+theorem perfect_values : Nat.Perfect 6 ∧ Nat.Perfect 28 := by decide
+
+theorem perfect_lock_iff (a k : ℕ) (ha : 0 < a) :
+    (Even k ∧ Nat.Perfect (2*a) ∧ Nat.Perfect (B a*k)) ↔
+      a=3 ∧ k=4 := by
+  constructor
+  · rintro ⟨he,hs,hd⟩
+    exact double_perfect_lock a k ha he hs hd
+  · rintro ⟨rfl,rfl⟩
+    decide
+
+theorem pi_double_perfect : Nat.Perfect (2*3) ∧
+    Nat.Perfect (D 3 (cutoff 3 Real.pi)-D 3 (retained 3 (cutoff 3 Real.pi))) := by
+  rw [pi_cutoff_exact]
+  decide
+
 #print axioms source_identity
 #print axioms gcd_period
 #print axioms invariant
@@ -197,5 +306,14 @@ theorem selected_gap : L 3=74 ∧ retained 3 670=666 ∧
 #print axioms selected_pi
 #print axioms pi_cutoff_exact
 #print axioms selected_gap
+#print axioms parity_at_pi
+#print axioms primitive_index_even
+#print axioms primitive_gap_even
+#print axioms odd_gap_possible
+#print axioms even_perfect_factor
+#print axioms double_perfect_lock
+#print axioms perfect_values
+#print axioms perfect_lock_iff
+#print axioms pi_double_perfect
 end
 end ROVGRID.LatticeGap
