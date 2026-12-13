@@ -13,23 +13,22 @@ def N (a t : ℕ) := F a+C a*t
 def D (a t : ℕ) := B a^2+B a*t
 
 theorem source_identity (a : ℕ) : F a+2*a=B a*C a := by
-  unfold F B C
+  simp only [F,C,B]
   ring
 
 theorem gcd_period (a : ℕ) : Nat.gcd (F a) (C a) = Nat.gcd (a+1) 2 := by
   have h1 : 2*a ≤ B a*C a := by rw [← source_identity]; omega
   have hf : F a=B a*C a-2*a := by rw [← source_identity]; omega
-  rw [hf, Nat.gcd_sub_mul_right_right h1]
-  have hc : C a=2*a*a+(a+1) := by unfold C B; ring
+  rw [hf, Nat.gcd_comm (B a*C a-2*a) (C a), Nat.gcd_mul_right_sub_right h1, Nat.gcd_comm (C a) (2*a)]
+  have hc : C a=2*a*a+(a+1) := by simp only [C,B]; ring
   rw [hc, Nat.gcd_add_left_right_of_dvd (a+1) (dvd_mul_right (2*a) a)]
   rw [Nat.gcd_comm (2*a) (a+1)]
   have h2 : 2 ≤ 2*(a+1) := by omega
   have ha : 2*a=2*(a+1)-2 := by omega
-  rw [ha, Nat.gcd_comm (a+1) (2*(a+1)-2), Nat.gcd_sub_mul_right_right h2]
-  exact Nat.gcd_comm _ _
+  rw [ha, Nat.gcd_mul_right_sub_right h2]
 
 theorem invariant (a t : ℕ) : C a*D a t=B a*N a t+B a*(2*a) := by
-  unfold C D B N F
+  simp only [C,D,B,N,F]
   ring
 
 theorem period (a : ℕ) : 0 < L a := by
