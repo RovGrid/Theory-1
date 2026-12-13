@@ -59,3 +59,7 @@ jobs:
           lake env lean -DwarningAsError=true ROVGRID_SingleClosure.lean | tee /tmp/single-closure-audit.log
           if grep -q 'sorryAx' /tmp/single-closure-audit.log; then exit 1; fi
           test "$(grep -c 'ROVGRID.SingleClosure.* depends on axioms:' /tmp/single-closure-audit.log)" -eq 10
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_SingleClosure.olean ROVGRID_SingleClosure.lean
+          lake env lean -DwarningAsError=true ROVGRID_RationalIntegralClosure.lean | tee /tmp/rational-integral-audit.log
+          if grep -q 'sorryAx' /tmp/rational-integral-audit.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.RationalIntegralClosure.* (depends on axioms:|does not depend on any axioms)' /tmp/rational-integral-audit.log)" -eq 16
