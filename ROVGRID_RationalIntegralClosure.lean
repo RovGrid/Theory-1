@@ -14,10 +14,10 @@ def bZ (a : ℤ) : ℤ := 1+sZ a
 def cZ (a : ℤ) : ℤ := 1+a*bZ a
 def fZ (a : ℤ) : ℤ := bZ a*cZ a-sZ a
 
-def iB (a : ℝ) : ℝ := 1+∫ x in (0:ℝ)..(2*a), (1:ℝ)
+def iB (a : ℝ) : ℝ := 1+∫ _x in (0:ℝ)..(2*a), (1:ℝ)
 def iC (a : ℝ) : ℝ := 1+∫ x in (0:ℝ)..(2*a), x+1/2
 def iF (a : ℝ) : ℝ :=
-  (∫ x in (0:ℝ)..iB a, iC a)-(∫ x in (0:ℝ)..(2*a), (1:ℝ))
+  (∫ _x in (0:ℝ)..iB a, iC a)-(∫ _x in (0:ℝ)..(2*a), (1:ℝ))
 
 theorem integral_B (a : ℝ) : iB a = 1+2*a := by
   simp [iB, intervalIntegral.integral_const, smul_eq_mul]
@@ -30,7 +30,6 @@ theorem integral_C (a : ℝ) : iC a = 1+a*(2*a+1) := by
     continuous_const.intervalIntegrable _ _
   rw [intervalIntegral.integral_add h1 h2, integral_id, intervalIntegral.integral_const]
   simp [smul_eq_mul]
-  all_goals ring
 
 theorem integral_F (a : ℝ) : iF a = (1+2*a)*(1+a*(2*a+1))-2*a := by
   simp only [iF, intervalIntegral.integral_const, sub_zero, smul_eq_mul, mul_one,
@@ -40,7 +39,7 @@ theorem integral_bridge (a : ℤ) :
     iB (a:ℝ) = (bZ a:ℝ) ∧ iC (a:ℝ) = (cZ a:ℝ) ∧
     iF (a:ℝ) = (fZ a:ℝ) := by
   rw [integral_B, integral_C, integral_F]
-  refine ⟨?_,?_,?_⟩ <;> simp [bZ,cZ,fZ,sZ] <;> ring
+  refine ⟨?_,?_,?_⟩ <;> simp only [bZ,cZ,fZ,sZ,Int.cast_add,Int.cast_sub,Int.cast_mul,Int.cast_one,Int.cast_ofNat] <;> ring
 
 -- The residual condition is stated openly, not inferred from bare distinction.
 def Source (a S J : ℤ) : Prop :=
@@ -86,7 +85,6 @@ theorem solution_ratio (S J n : ℤ) (h : indexCondition 3 S J n) :
 theorem Q_eval (n : ℤ) :
     Q n = (1628*(n:ℝ)+148)/(518*(n:ℝ)+49) := by
   norm_num [Q,stepS,stepJ,fZ,cZ,bZ,sZ]
-  all_goals ring
 
 theorem Q_strict (m n : ℤ) (hm : 0 ≤ m) (h : m < n) : Q m < Q n := by
   have hm' : (0:ℝ) ≤ (m:ℝ) := by exact_mod_cast hm
