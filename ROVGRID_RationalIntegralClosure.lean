@@ -4,6 +4,8 @@ import ROVGRID_SingleClosure
 namespace ROVGRID.RationalIntegralClosure
 
 open MeasureTheory intervalIntegral
+set_option linter.unusedSimpArgs false
+set_option linter.unnecessarySeqFocus false
 noncomputable section
 
 -- Primitive unit and the dimension selected by the existing SingleClosure theorem.
@@ -12,10 +14,10 @@ def bZ (a : ℤ) : ℤ := 1+sZ a
 def cZ (a : ℤ) : ℤ := 1+a*bZ a
 def fZ (a : ℤ) : ℤ := bZ a*cZ a-sZ a
 
-def iB (a : ℝ) : ℝ := 1+∫ x in (0:ℝ)..2*a, (1:ℝ)
-def iC (a : ℝ) : ℝ := 1+∫ x in (0:ℝ)..2*a, x+1/2
+def iB (a : ℝ) : ℝ := 1+∫ x in (0:ℝ)..(2*a), (1:ℝ)
+def iC (a : ℝ) : ℝ := 1+∫ x in (0:ℝ)..(2*a), x+1/2
 def iF (a : ℝ) : ℝ :=
-  (∫ x in (0:ℝ)..iB a, iC a)-(∫ x in (0:ℝ)..2*a, (1:ℝ))
+  (∫ x in (0:ℝ)..iB a, iC a)-(∫ x in (0:ℝ)..(2*a), (1:ℝ))
 
 theorem integral_B (a : ℝ) : iB a = 1+2*a := by
   simp [iB, intervalIntegral.integral_const, smul_eq_mul]
@@ -38,8 +40,7 @@ theorem integral_bridge (a : ℤ) :
     iB (a:ℝ) = (bZ a:ℝ) ∧ iC (a:ℝ) = (cZ a:ℝ) ∧
     iF (a:ℝ) = (fZ a:ℝ) := by
   rw [integral_B, integral_C, integral_F]
-  norm_num [bZ, cZ, fZ, sZ]
-  all_goals constructor <;> ring
+  refine ⟨?_,?_,?_⟩ <;> simp [bZ,cZ,fZ,sZ] <;> ring
 
 -- The residual condition is stated openly, not inferred from bare distinction.
 def Source (a S J : ℤ) : Prop :=
@@ -74,6 +75,13 @@ theorem unique_index (S J : ℤ) (h : Source 3 S J) :
 def Q (n : ℤ) : ℝ :=
   ((fZ 3:ℝ)*((stepS 3:ℝ)*(n:ℝ)+1)) /
     ((bZ 3:ℝ)*((stepJ 3:ℝ)*(n:ℝ)+(bZ 3:ℝ)))
+
+theorem solution_ratio (S J n : ℤ) (h : indexCondition 3 S J n) :
+    ((fZ 3:ℝ)*(S:ℝ))/((bZ 3:ℝ)*(J:ℝ)) = Q n := by
+  rcases h with ⟨_,hs,hj⟩
+  subst S
+  subst J
+  simp [Q]
 
 theorem Q_eval (n : ℤ) :
     Q n = (1628*(n:ℝ)+148)/(518*(n:ℝ)+49) := by
@@ -160,6 +168,7 @@ theorem residual_not_forced :
 #print axioms integral_bridge
 #print axioms all_solutions
 #print axioms unique_index
+#print axioms solution_ratio
 #print axioms Q_eval
 #print axioms Q_strict
 #print axioms Q_le
