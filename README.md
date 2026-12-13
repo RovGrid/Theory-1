@@ -19,6 +19,10 @@ The main theory separates core assumptions, derived results, additional mathemat
 
 The unified document supersedes the separate historical descriptions as the public entry point. Older proof files retain their original namespaces and provenance for reproducibility. The previous release is preserved in the archive branch release/rovgrid-1.0, not presented as a competing theory.
 
+## Rational integral closure
+
+The exhaustive integer solution family and unique tenth-term cutoff below pi are verified: **Q(9)=14800/4711**. [Rational integral closure manuscript](ROVGRID_RationalIntegralClosure.md) · [Lean source](ROVGRID_RationalIntegralClosure.lean) · [Successful run 44](https://github.com/RovGrid/Theory-1/actions/runs/49074150869). The release source is `bdd92dc3b78fd41d623dca1df669c989775c0c52`. The conservation condition is explicit. No unverified generalization is included in the formal claims.
+
 ## Reproduce
 
 Use the pinned Lean toolchain and ordered [Lean workflow](.github/workflows/lean.yml), [Z3 workflow](.github/workflows/discovery.yml), and [SymLean workflow](.github/workflows/symlean.yml). See the verification record for exact checked commits and run links. This work is not represented as peer reviewed or experimentally confirmed.
