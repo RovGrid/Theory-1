@@ -21,7 +21,7 @@ theorem gcd_period (a : ℕ) : Nat.gcd (F a) (C a) = Nat.gcd (a+1) 2 := by
   have hf : F a=B a*C a-2*a := by rw [← source_identity]; omega
   rw [hf, Nat.gcd_sub_mul_right_right h1]
   have hc : C a=2*a*a+(a+1) := by unfold C B; ring
-  rw [hc, Nat.gcd_add_left_right_of_dvd (2*a) (dvd_mul_right (2*a) a)]
+  rw [hc, Nat.gcd_add_left_right_of_dvd (a+1) (dvd_mul_right (2*a) a)]
   rw [Nat.gcd_comm (2*a) (a+1)]
   have h2 : 2 ≤ 2*(a+1) := by omega
   have ha : 2*a=2*(a+1)-2 := by omega
@@ -164,6 +164,21 @@ theorem selected_pi : Q 3 670 < Real.pi ∧ Real.pi < Q 3 671 := by
     norm_num [Q,N,D,B,C,F]
     linarith
 
+theorem pi_cutoff_exact : cutoff 3 Real.pi=670 := by
+  have hlo : (F 3 : ℝ)/(B 3 : ℝ)^2 < Real.pi := by
+    have hp := Real.pi_gt_d20
+    norm_num [F,B]
+    linarith
+  have hhi : Real.pi < (C 3 : ℝ)/B 3 := by
+    have hp := Real.pi_lt_d20
+    norm_num [C,B]
+    linarith
+  have h1 := (cutoff_iff 3 670 Real.pi hlo hhi).1 selected_pi.1
+  have h2 : ¬671 ≤ cutoff 3 Real.pi := by
+    intro h
+    exact (not_lt_of_ge selected_pi.2.le) ((cutoff_iff 3 671 Real.pi hlo hhi).2 h)
+  omega
+
 theorem selected_gap : L 3=74 ∧ retained 3 670=666 ∧
     N 3 670=14888 ∧ D 3 670=4739 ∧ N 3 666=14800 ∧ D 3 666=4711 ∧
     D 3 670-D 3 666=28 ∧ N 3 670-N 3 666=88 := by decide
@@ -181,6 +196,7 @@ theorem selected_gap : L 3=74 ∧ retained 3 670=666 ∧
 #print axioms gap
 #print axioms general_gap
 #print axioms selected_pi
+#print axioms pi_cutoff_exact
 #print axioms selected_gap
 end
 end ROVGRID.LatticeGap
