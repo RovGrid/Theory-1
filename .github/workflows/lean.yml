@@ -73,3 +73,7 @@ jobs:
           lake env lean -DwarningAsError=true ROVGRID_TrigonometricEquivalence.lean | tee /tmp/trigonometric-audit.log
           if grep -q 'sorryAx' /tmp/trigonometric-audit.log; then exit 1; fi
           test "$(grep -Ec 'ROVGRID.TrigonometricEquivalence.* (depends on axioms:|does not depend on any axioms)' /tmp/trigonometric-audit.log)" -eq 10
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_LatticeGap.olean ROVGRID_LatticeGap.lean
+          lake env lean -DwarningAsError=true ROVGRID_CombinatorialPairs.lean | tee /tmp/combinatorial-pairs-audit.log
+          if grep -q 'sorryAx' /tmp/combinatorial-pairs-audit.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.CombinatorialPairs.* (depends on axioms:|does not depend on any axioms)' /tmp/combinatorial-pairs-audit.log)" -eq 4
