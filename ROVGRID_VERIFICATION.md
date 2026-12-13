@@ -1,5 +1,10 @@
 # ROVGRID — unified verification record
 
+## Rational Integral Closure — final release source
+
+Source revision `bdd92dc3b78fd41d623dca1df669c989775c0c52` passed [Lean run 44](https://github.com/RovGrid/Theory-1/actions/runs/49074150869) on 13 December 2026. The full workflow succeeded. The 16 reports for RationalIntegralClosure are integral_B, integral_C, integral_F, integral_bridge, all_solutions, unique_index, solution_ratio, Q_eval, Q_strict, Q_le, pi_cutoff, selected_value, maximal_below_pi, source_from_selected_core, index_from_selected_core, residual_not_forced. Each lists only propext, Classical.choice, Quot.sound as applicable. No sorryAx or custom axiom appears in these 16 reports. The standard Lean axioms and declared mathematical definitions/conditions are not being removed. Publication documentation is separate from the checked source. General-A classification and empirical interpretations are not certified by this run.
+
+
 The previous unified manuscript was a documentation consolidation of the verified mathematical source revision 678fea492e5c4d6c1bdfed6ee84683d2e04cb17d. Its parent proof corpus is 5bed6530de10c35cd5479d953c6dd32f6e190a80.
 
 ## Single Closure — selected launch source
