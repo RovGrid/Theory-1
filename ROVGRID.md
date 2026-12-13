@@ -65,3 +65,7 @@ Reproduce the pinned workflows and inspect theorem dependencies. [Unified verifi
 Open questions: derive or independently motivate the affine family, shell balance and unit-scale domain from a more primitive principle; establish canonical maps wherever structural identity rather than matching counts is proposed; derive physical dynamics and observable identifications. Bare distinction has models of different cardinalities. That obstruction is explicitly formalized and retained.
 
 Foundational research hypothesis: Nature did not choose its architecture. Nature is its architecture. This is a research objective subject to mathematical and experimental scrutiny, not a proved conclusion.
+
+## V. Rational integral closure — verified extension
+
+The dimension selected by the shell theorem also supplies A=3 to the explicitly defined integral construction B=1+2A, C=1+A(2A+1), F=BC−2A. Under the conservation condition CJ−FS=2A, positive integer solutions at A=3 are exactly S=11n+1, J=74n+7 for n≥0. Their ratios Q=FS/(BJ) increase strictly toward 22/7, and Q(n)<pi iff n≤9. The unique maximal term below pi is 14800/4711. The integral definitions and conservation condition remain explicit, not consequences of bare distinction. [Full manuscript](ROVGRID_RationalIntegralClosure.md); [verified source](ROVGRID_RationalIntegralClosure.lean). Lean run 44 succeeded at bdd92dc3b78fd41d623dca1df669c989775c0c52; see verification record.
