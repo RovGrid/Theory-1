@@ -1,4 +1,6 @@
-# ROVGRID — Unified launch | 13 December 2026
+# ROVGRID — The Single Closure Theory
+
+*A Unified Mathematical Framework of Binary Affine Closure and Geometric Invariants*
 
 **Amit Mike Rov — independent researcher**
 
