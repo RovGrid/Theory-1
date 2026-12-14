@@ -62,15 +62,13 @@ theorem gcd_formula (n : ℕ) :
 theorem numerator_formula (n : ℕ) :
     rawNum n / Nat.gcd (rawNum n) (rawDen n) =
       148 * (11 * n + 1) / Nat.gcd (11 * n + 1) 21 := by
-  rw [gcd_formula]
-  unfold rawNum factor
-  congr 1 <;> ring
+  have h : 1628 * n + 148 = 148 * (11 * n + 1) := by ring
+  simp only [gcd_formula, rawNum, factor, h]
 
 theorem denominator_formula (n : ℕ) :
     rawDen n / Nat.gcd (rawNum n) (rawDen n) =
       (518 * n + 49) / Nat.gcd (11 * n + 1) 21 := by
-  rw [gcd_formula]
-  rfl
+  simp only [gcd_formula, rawDen, factor]
 
 theorem factor_pos (n : ℕ) : 0 < factor n := by
   unfold factor
