@@ -22,7 +22,8 @@ theorem rational_identity (n : ℕ) :
     (1628 * (n : ℚ) + 148) / (518 * (n : ℚ) + 49) =
       22 / 7 - 6 / (518 * (n : ℚ) + 49) := by
   have h : (518 * (n : ℚ) + 49) ≠ 0 := by positivity
-  field_simp [h] <;> ring
+  field_simp [h]
+  ring
 
 -- The two pairs have precisely the same common divisors.
 theorem common_divisors (n d : ℕ) :
@@ -36,17 +37,32 @@ theorem common_divisors (n d : ℕ) :
         (Nat.dvd_mul_left_of_dvd hN 7)
       have he : 22 * (518 * n + 49) - 7 * (1628 * n + 148) = 42 := by omega
       rwa [he] at h
-    have hd : d ≤ 42 := Nat.le_of_dvd (by decide) h42
-    interval_cases d <;> norm_num at h42
-    all_goals
-      simp only [Nat.dvd_iff_mod_eq_zero] at hN hD ⊢
-      omega
+    have h21 : d ∣ 21 := by
+      have h := Nat.dvd_sub (Nat.dvd_mul_left_of_dvd hD 21)
+        (Nat.dvd_mul_left_of_dvd h42 (259 * n + 24))
+      have he : 21 * (518 * n + 49) - (259 * n + 24) * 42 = 21 := by omega
+      rwa [he] at h
+    have hX : d ∣ 11 * n + 1 := by
+      have h := Nat.dvd_sub hN
+        (Nat.dvd_mul_left_of_dvd h21 (7 * (11 * n + 1)))
+      have he : (1628 * n + 148) - (7 * (11 * n + 1)) * 21 = 11 * n + 1 := by omega
+      rwa [he] at h
+    exact ⟨hX, h21⟩
   · rintro ⟨hX, h21⟩
-    have hd : d ≤ 21 := Nat.le_of_dvd (by decide) h21
-    interval_cases d <;> norm_num at h21
-    all_goals
-      simp only [Nat.dvd_iff_mod_eq_zero] at hX ⊢
-      omega
+    have hN : d ∣ 1628 * n + 148 := by
+      have h := Nat.dvd_mul_left_of_dvd hX 148
+      have he : 148 * (11 * n + 1) = 1628 * n + 148 := by ring
+      rwa [he] at h
+    have h11D : d ∣ 11 * (518 * n + 49) := by
+      have h := Nat.dvd_add (Nat.dvd_mul_left_of_dvd hX 518) h21
+      have he : 518 * (11 * n + 1) + 21 = 11 * (518 * n + 49) := by ring
+      rwa [he] at h
+    have hD : d ∣ 518 * n + 49 := by
+      have h := Nat.dvd_sub (Nat.dvd_mul_left_of_dvd h11D 2)
+        (Nat.dvd_mul_left_of_dvd h21 (518 * n + 49))
+      have he : 2 * (11 * (518 * n + 49)) - (518 * n + 49) * 21 = 518 * n + 49 := by omega
+      rwa [he] at h
+    exact ⟨hN, hD⟩
 
 theorem gcd_formula (n : ℕ) :
     Nat.gcd (rawNum n) (rawDen n) = factor n := by
@@ -63,12 +79,14 @@ theorem numerator_formula (n : ℕ) :
     rawNum n / Nat.gcd (rawNum n) (rawDen n) =
       148 * (11 * n + 1) / Nat.gcd (11 * n + 1) 21 := by
   have h : 1628 * n + 148 = 148 * (11 * n + 1) := by ring
-  simp only [gcd_formula, rawNum, factor, h]
+  rw [gcd_formula]
+  change (1628 * n + 148) / Nat.gcd (11 * n + 1) 21 = _
+  rw [h]
 
 theorem denominator_formula (n : ℕ) :
     rawDen n / Nat.gcd (rawNum n) (rawDen n) =
       (518 * n + 49) / Nat.gcd (11 * n + 1) 21 := by
-  simp only [gcd_formula, rawDen, factor]
+  rw [gcd_formula]
 
 theorem factor_pos (n : ℕ) : 0 < factor n := by
   unfold factor
