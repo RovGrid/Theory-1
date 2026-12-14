@@ -1,0 +1,29 @@
+name: OEIS reduced sequence audit
+on:
+  push:
+    branches: [research/oeis-reduced-sequences]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-oeis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Initialize Mathlib
+        run: |
+          lean --version
+          lake update
+          lake exe cache get
+      - name: Check all 13 theorems and their axioms
+        run: |
+          set -o pipefail
+          lake env lean -DwarningAsError=true ROVGRID_OEIS_Reduced.lean | tee /tmp/oeis-audit.log
+          if grep -q 'sorryAx' /tmp/oeis-audit.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.OEIS.* (depends on axioms:|does not depend on any axioms)' /tmp/oeis-audit.log)" -eq 13
