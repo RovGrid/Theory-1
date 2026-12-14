@@ -70,7 +70,7 @@ theorem absolute_scale_countermodel :
 -- after clearing denominators a reduced rational zero is impossible.
 theorem dimension_four_residual (k : ℚ) :
     3*((4*k+1)^5-(4*k-1)^5)+((3*k+1)^5-(3*k-1)^5)-
-      27*(5*k)^4 = -3*(8385*k^4-1140*k^2-8) := by
+      27*(5*k)^4 = -(8385*k^4-1140*k^2-8) := by
   ring
 
 theorem mod9_obstruction :
@@ -83,9 +83,12 @@ theorem no_reduced_fraction_four (p q : ℕ) (hc : Nat.Coprime p q) :
   intro he
   have he' : (8385 : ZMod 9)*(p:ZMod 9)^4 =
       1140*(p:ZMod 9)^2*(q:ZMod 9)^2+8*(q:ZMod 9)^4 := by
-    exact_mod_cast he
+    have hcast := congrArg (fun x : ℕ => (x : ZMod 9)) he
+    push_cast at hcast
+    exact hcast
   have hm := mod9_obstruction (p:ZMod 9) (q:ZMod 9) he'
   simp only [ZMod.val_natCast] at hm
+  obtain ⟨hp0,hq0⟩ := hm
   have hp : 3 ∣ p := by omega
   have hq : 3 ∣ q := by omega
   have hd := Nat.dvd_gcd hp hq
