@@ -51,11 +51,11 @@ theorem unique_folding (p q k : ℚ)
       · exfalso
         linarith
     · exfalso
-      exact no_prime_den_square (11/5) k 5 (by decide) (by decide) (by linarith)
+      exact no_prime_den_square (11/5) k 5 (by rw [Rat.div_def']; decide) (by decide) (by linarith)
     · exfalso
-      exact no_prime_den_square (1/3) k 3 (by decide) (by decide) (by linarith)
+      exact no_prime_den_square (1/3) k 3 (by rw [Rat.div_def']; decide) (by decide) (by linarith)
     · exfalso
-      exact no_prime_den_square (5/29) k 29 (by decide) (by decide) (by linarith)
+      exact no_prime_den_square (5/29) k 29 (by rw [Rat.div_def']; decide) (by decide) (by linarith)
   · rintro ⟨rfl,rfl,rfl⟩
     norm_num [D]
 
@@ -70,5 +70,96 @@ theorem closure_values (p q k : ℚ)
 #print axioms shell_expansion
 #print axioms unique_folding
 #print axioms closure_values
+
+/-- Exhaustion of all positive integer fold orders at A=3.
+    The scale lower bound follows for the centered integral lattice
+    from positive even scale. No maximum fold order is imposed. -/
+theorem all_integer_folds (p q : ℕ) (k : ℚ)
+    (hp : 0 < p) (hq : 0 < q) (hk : 2 ≤ k) :
+    (D (3*k)/(p:ℚ) + D (2*k)/(q:ℚ) = 128*k^3) ↔
+      p=2 ∧ q=4 ∧ k=2 := by
+  constructor
+  · intro h
+    have hkpos : 0 < k := by linarith
+    have hs : 4 ≤ k^2 := by nlinarith [sq_nonneg (k-2)]
+    let X : ℚ := 216*k^2+24
+    let Y : ℚ := 64*k^2+16
+    have hx : 0 < X := by dsimp [X]; positivity
+    have hy : 0 < Y := by dsimp [Y]; positivity
+    have hp' : 0 < (p:ℚ) := by exact_mod_cast hp
+    have hq' : 0 < (q:ℚ) := by exact_mod_cast hq
+    have hn : X/(p:ℚ)+Y/(q:ℚ)=128*k^2 := by
+      have hf : k*(X/(p:ℚ)+Y/(q:ℚ)-128*k^2)=0 := by
+        calc
+          _ = D (3*k)/(p:ℚ)+D (2*k)/(q:ℚ)-128*k^3 := by
+            rw [shell_expansion, shell_expansion]
+            dsimp [X,Y]
+            ring
+          _ = 0 := sub_eq_zero.mpr h
+      exact sub_eq_zero.mp ((mul_eq_zero.mp hf).resolve_left (ne_of_gt hkpos))
+    have upper (a b : ℕ) (ha : 0 < a) (hb : 0 < b)
+        (hap : a ≤ p) (hbq : b ≤ q) :
+        128*k^2 ≤ X/(a:ℚ)+Y/(b:ℚ) := by
+      rw [← hn]
+      have ha' : 0 < (a:ℚ) := by exact_mod_cast ha
+      have hb' : 0 < (b:ℚ) := by exact_mod_cast hb
+      have hap' : (a:ℚ) ≤ (p:ℚ) := by exact_mod_cast hap
+      have hbq' : (b:ℚ) ≤ (q:ℚ) := by exact_mod_cast hbq
+      exact add_le_add (div_le_div_of_nonneg_left hx.le ha' hap')
+        (div_le_div_of_nonneg_left hy.le hb' hbq')
+    have lower (a b : ℕ) (hap : p ≤ a) (hbq : q ≤ b) :
+        X/(a:ℚ)+Y/(b:ℚ) ≤ 128*k^2 := by
+      rw [← hn]
+      have hap' : (p:ℚ) ≤ (a:ℚ) := by exact_mod_cast hap
+      have hbq' : (q:ℚ) ≤ (b:ℚ) := by exact_mod_cast hbq
+      exact add_le_add (div_le_div_of_nonneg_left hx.le hp' hap')
+        (div_le_div_of_nonneg_left hy.le hq' hbq')
+    have hp2 : 2 ≤ p := by
+      by_contra hh
+      have hp1 : p=1 := by omega
+      subst p
+      have hyq : 0 < Y/(q:ℚ) := div_pos hy hq'
+      norm_num at hn
+      dsimp [X] at hn
+      linarith
+    have hp3 : p ≤ 3 := by
+      by_contra hh
+      have hbad := upper 4 1 (by decide) (by decide) (by omega) (by omega)
+      norm_num [X,Y] at hbad
+      linarith
+    have hpEq : p=2 := by
+      by_contra hh
+      have he : p=3 := by omega
+      subst p
+      by_cases hq1 : q=1
+      · subst q
+        norm_num [X,Y] at hn
+        linarith
+      · have hbad := upper 3 2 (by decide) (by decide) (by decide) (by omega)
+        norm_num [X,Y] at hbad
+        linarith
+    subst p
+    have hq4 : 4 ≤ q := by
+      by_contra hh
+      have hbad := lower 2 3 (by decide) (by omega)
+      norm_num [X,Y] at hbad
+      linarith
+    have hqEq : q=4 := by
+      by_contra hh
+      have hbad := upper 2 5 (by decide) (by decide) (by decide) (by omega)
+      norm_num [X,Y] at hbad
+      linarith
+    subst q
+    norm_num [X,Y] at hn
+    have hsq : k^2=4 := by linarith
+    have hz : (k-2)*(k+2)=0 := by nlinarith only [hsq]
+    rcases mul_eq_zero.mp hz with h1 | h2
+    · exact ⟨rfl,rfl,by linarith⟩
+    · exfalso
+      linarith
+  · rintro ⟨rfl,rfl,rfl⟩
+    norm_num [D]
+
+#print axioms all_integer_folds
 
 end ROVGRID.FoldingClosure
