@@ -1,4 +1,4 @@
-# ROVGRID 1.0 — Unified Closure Theory
+# ROVGRID 1.1 — Unified Closure Theory (verification candidate)
 
 **Amit Mike Rov | Independent research | 13 December 2026 | Research preprint**
 
@@ -29,6 +29,18 @@ At this point V(3,2)=1024, H₃(2)=136 and S₃(6)=888.
 **1024 = 136 + 888.**
 
 Formal verified source: [SingleClosure](ROVGRID_SingleClosure.lean). The theorem equivalent_admissibility proves equivalence with the original admissible parameter set, and foundation_single restates the complete original aggregate certificate with the new hypotheses. See the single integrated verification record below.
+
+### Theorem 2 (unique folding closure — v1.1 extension)
+
+Set D(n)=(n+1)^4−(n−1)^4=8n³+8n (the integral of 4x³ from n−1 to n+1). In the fixed four-dimensional shell family, for rational k>0 and p,q ∈ {1,2,4},
+
+D(3k)/p + D(2k)/q = 128k³  iff  (p,q,k)=(2,4,2).
+
+Proof: cancel k>0. Then (128−216/p−64/q)k²=24/p+16/q. The five nonpositive-coefficient cases are impossible; the four remaining squared scales are respectively 4, 11/5, 1/3 and 5/29. The last three have prime reduced denominators, whereas a rational square has a square reduced denominator. Thus k=2, p=2, q=4, and direct substitution proves the converse. The resulting counts are 888, 136 and 1024; the unweighted raw shell sum is 2320. ∎
+
+The allowed orders are the subgroup orders of the cyclic quarter-turn action J(a,b,c,d)=(-b,a,-d,c), free on nonzero lattice points. The count identity concerns the specified rational shell formula; the integer lattice interpretation applies at the selected integral scale. The four-dimensional shell family, centers 3k and 2k, ambient 128k³ and allowed group are retained assumptions. This theorem does not establish simultaneous uniqueness over arbitrary dimensions and groups, or physical energy conservation.
+
+Lean source: [ROVGRID_FoldingClosure.lean](ROVGRID_FoldingClosure.lean). **New verification pending CI; the existing 1.0 audit remains historical.**
 
 ### Equivalent formulations, not extra axioms
 For k>0, each of the following selects exactly k=2: 128k³=256k²; 16k³+4k=32k²+4k; the shell-balance equation above. The equalities compare dimensionless counts. They are equivalent, not three independent empirical confirmations. For two distinct affine coordinate generators their overlap count is 2^(A−2) when A≥2; it is even iff A≥3. Exact generator-product enumeration for A=1 through 8 confirms the first self-orthogonal affine dimension is 3, whereas A=4 is self-orthogonal but not self-dual. The general overlap arithmetic is formally verified; the general identification of all generator products with that arithmetic is not asserted to have a separate Lean proof. Neither the unit-scale restriction nor the shell family follows from bare distinction. A real-valued subunit solution exists for A=4; this is not a rational countermodel. [Necessity search](ROVGRID_NecessitySearch.md).

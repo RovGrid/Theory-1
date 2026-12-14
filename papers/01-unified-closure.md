@@ -20,6 +20,18 @@ Proof: For A=2 or 4 the expanded polynomial equality is impossible for k≥1. Fo
 
 At the selected solution S_3(6)=888, H_3(2)=136, V_3(2)=1024.
 
+### Theorem 2 (unique folding closure — v1.1 extension)
+
+Set D(n)=(n+1)^4−(n−1)^4=8n³+8n (the integral of 4x³ from n−1 to n+1). In the fixed four-dimensional shell family, for rational k>0 and p,q ∈ {1,2,4},
+
+D(3k)/p + D(2k)/q = 128k³  iff  (p,q,k)=(2,4,2).
+
+Proof: cancel k>0. Then (128−216/p−64/q)k²=24/p+16/q. The five nonpositive-coefficient cases are impossible; the four remaining squared scales are respectively 4, 11/5, 1/3 and 5/29. The last three have prime reduced denominators, whereas a rational square has a square reduced denominator. Thus k=2, p=2, q=4, and direct substitution proves the converse. The resulting counts are 888, 136 and 1024; the unweighted raw shell sum is 2320. ∎
+
+The allowed orders are the subgroup orders of the cyclic quarter-turn action J(a,b,c,d)=(-b,a,-d,c), free on nonzero lattice points. The count identity concerns the specified rational shell formula; the integer lattice interpretation applies at the selected integral scale. The four-dimensional shell family, centers 3k and 2k, ambient 128k³ and allowed group are retained assumptions. This theorem does not establish simultaneous uniqueness over arbitrary dimensions and groups, or physical energy conservation.
+
+Lean source: [ROVGRID_FoldingClosure.lean](../ROVGRID_FoldingClosure.lean). **New verification pending CI; the existing 1.0 audit remains historical.**
+
 ## 2. Affine self-duality
 
 Let C_A=RM(1,A), the evaluation code of affine binary functions on F₂^A. Its length is 2^A and its dimension is A+1. For A≥3 all products of affine basis functions have even evaluation weight, so C_A is self-orthogonal. Self-duality requires 2(A+1)=2^A; this equation has the unique positive integer solution A=3. Conversely at A=3 self-orthogonality and equal dimensions imply self-duality. The shell balance therefore selects a self-dual affine code.
