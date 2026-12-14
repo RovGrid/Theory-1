@@ -34,4 +34,27 @@ theorem full_cutoff_bounds :
 #print axioms lattice_identity
 #print axioms parameter_solution
 #print axioms full_cutoff_bounds
+
+-- Correct ratio: C/B - s/D, where D = B*J.
+theorem ratio_identity (D N : ℝ) (B C S : ℝ)
+    (hb : B ≠ 0) (hd : D ≠ 0) (h : C*D-B*N=B*S) :
+    N/D=C/B-S/D := by
+  apply (div_eq_iff hd).2
+  field_simp [hb, hd]
+  nlinarith [h]
+theorem gcd_determinant (B C D N S : ℤ)
+    (h : C*D-B*N=B*S) (g : ℤ) (hd : g ∣ D) (hn : g ∣ N) :
+    g ∣ B*S := by
+  rw [← h]
+  exact dvd_sub (dvd_mul_of_dvd_right hd C) (dvd_mul_of_dvd_right hn B)
+theorem base_solution (a : ℤ) : c a*b a-f a=s a := by
+  unfold f
+  ring
+theorem coprime_bridge (a : ℤ) : c a-a*b a=1 := by
+  unfold c
+  ring
+#print axioms ratio_identity
+#print axioms gcd_determinant
+#print axioms base_solution
+#print axioms coprime_bridge
 end ROVGRID.GeneralRationalClosure
