@@ -63,3 +63,6 @@ jobs:
           lake env lean -DwarningAsError=true ROVGRID_RationalIntegralClosure.lean | tee /tmp/rational-integral-audit.log
           if grep -q 'sorryAx' /tmp/rational-integral-audit.log; then exit 1; fi
           test "$(grep -Ec 'ROVGRID.RationalIntegralClosure.* (depends on axioms:|does not depend on any axioms)' /tmp/rational-integral-audit.log)" -eq 16
+          lake env lean -DwarningAsError=true ROVGRID_SuperClosureCandidate.lean | tee /tmp/super-closure-audit.log
+          test "$(grep -Ec 'ROVGRID.SuperClosureCandidate.* (depends on axioms:|does not depend on any axioms)' /tmp/super-closure-audit.log)" -eq 3
+          python3 -c 'import re; s=open("/tmp/super-closure-audit.log").read(); assert "sorryAx" not in s; assert all(set(a.strip() for a in x.split(",") if a.strip()) <= {"propext","Classical.choice","Quot.sound"} for x in re.findall(r"depends on axioms: \[([^\]]*)\]",s))'
