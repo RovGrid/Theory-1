@@ -83,3 +83,12 @@ jobs:
           lake env lean -DwarningAsError=true ROVGRID_GeneticSelection.lean | tee /tmp/genetic-selection-audit.log
           if grep -q 'sorryAx' /tmp/genetic-selection-audit.log; then exit 1; fi
           test "$(grep -Ec 'ROVGRID.GeneticSelection.* (depends on axioms:|does not depend on any axioms)' /tmp/genetic-selection-audit.log)" -eq 8
+          lake env lean -DwarningAsError=true ROVGRID_DynamicClosure.lean | tee /tmp/dynamic-closure-audit.log
+          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/dynamic-closure-audit.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.DynamicClosure.* (depends on axioms:|does not depend on any axioms)' /tmp/dynamic-closure-audit.log)" -eq 10
+          lake env lean -DwarningAsError=true ROVGRID_BinduNecessity.lean | tee /tmp/bindu-necessity-audit.log
+          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/bindu-necessity-audit.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.BinduNecessity.* (depends on axioms:|does not depend on any axioms)' /tmp/bindu-necessity-audit.log)" -eq 4
+          lake env lean -DwarningAsError=true ROVGRID_BinduIncidence.lean | tee /tmp/bindu-incidence-audit.log
+          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/bindu-incidence-audit.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.BinduIncidence.* (depends on axioms:|does not depend on any axioms)' /tmp/bindu-incidence-audit.log)" -eq 5
