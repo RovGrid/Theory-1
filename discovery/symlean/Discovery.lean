@@ -123,6 +123,8 @@ end ROVGRID.SingleClosureChain
 -- biological assumptions are separate from these algebraic certificates.
 namespace ROVGRID.ICRSpectrum
 
+noncomputable section
+
 def full (x : ℝ) : ℝ := (1+3*x)^5
 def retained (x : ℝ) : ℝ := ((1+3*x)^4+(1+3*x^2)^2)/2
 def residual (x : ℝ) : ℝ := full x-retained x
@@ -240,4 +242,5 @@ theorem anisotropic_split (x y z : ℝ) :
 #print axioms anisotropic_diagonal
 #print axioms anisotropic_split
 
+end
 end ROVGRID.ICRSpectrum
