@@ -109,3 +109,135 @@ theorem rational_parameters :
 #print axioms rational_parameters
 
 end ROVGRID.SingleClosureChain
+
+
+-- ICR-SPECTRUM: exact generating-function certificates for a specified
+-- Hamming mutation model, not a claim about measured biological rates.
+-- The retained subspace is the reverse-complement invariant space on
+-- 2m coordinates tensored with the constant mode on the extra coordinate.
+-- On each local four-state space the Laplacian eigenvalues are 0,4;
+-- multiplicities 1,3. On a reversed pair, the trace of the signed
+-- interchange on the graded tensor space is 1+3*x^2.
+-- Thus the retained multiplicity polynomial is half the sum of
+-- (1+3*x)^(2m) and (1+3*x^2)^m. The matrix-level identification and
+-- biological assumptions are separate from these algebraic certificates.
+namespace ROVGRID.ICRSpectrum
+
+def full (x : ℝ) : ℝ := (1+3*x)^5
+def retained (x : ℝ) : ℝ := ((1+3*x)^4+(1+3*x^2)^2)/2
+def residual (x : ℝ) : ℝ := full x-retained x
+def residualFamily (m : ℕ) (x : ℝ) : ℝ :=
+  (1+3*x)*((1+3*x)^2)^m -
+    (((1+3*x)^2)^m+(1+3*x^2)^m)/2
+
+#cas [factor] (9*x+60*x^2+216*x^3+360*x^4+243*x^5)
+#cas [factor] ((1+3*x)^4-(1+3*x^2)^2)
+
+theorem retained_expansion (x : ℝ) :
+    retained x = 1+6*x+30*x^2+54*x^3+45*x^4 := by
+  unfold retained
+  ring
+
+theorem residual_expansion (x : ℝ) :
+    residual x = 9*x+60*x^2+216*x^3+360*x^4+243*x^5 := by
+  unfold residual full retained
+  ring
+
+theorem residual_split (x : ℝ) :
+    residual x = 3*x*(1+3*x)^4+6*x*(1+x)*(6*x^2+3*x+1) := by
+  unfold residual full retained
+  ring
+
+theorem family_at_two (x : ℝ) : residualFamily 2 x = residual x := by
+  unfold residualFamily residual full retained
+  ring
+
+theorem family_recurrence (m : ℕ) (x : ℝ) :
+    residualFamily (m+1) x =
+      (1+3*x)^2*residualFamily m x+3*x*(1+x)*(1+3*x^2)^m := by
+  simp only [residualFamily, pow_succ]
+  ring
+
+theorem dimension_recurrence (m : ℕ) :
+    residualFamily (m+1) 1 = 16*residualFamily m 1+6*(4:ℝ)^m := by
+  rw [family_recurrence]
+  norm_num
+
+theorem family_dimensions :
+    residualFamily 1 1 = 54 ∧ residualFamily 2 1 = 888 ∧
+    residualFamily 3 1 = 14304 ∧ residualFamily 4 1 = 229248 := by
+  norm_num [residualFamily]
+
+theorem seven_base_spectrum (x : ℝ) :
+    residualFamily 3 x =
+      12*x+117*x^2+675*x^3+2214*x^4+4374*x^5+4725*x^6+2187*x^7 := by
+  unfold residualFamily
+  ring
+
+theorem nine_base_spectrum (x : ℝ) :
+    residualFamily 4 x =
+      15*x+192*x^2+1512*x^3+7344*x^4+23814*x^5+50976*x^6+
+      69984*x^7+55728*x^8+19683*x^9 := by
+  unfold residualFamily
+  ring
+
+-- Independent exact integer matrix check: P8=8P, L=15I-Adj.
+-- P8^2=8P8, P8^T=P8, P8 L=L P8 (zero nonzero entries in differences).
+-- Trace moments from direct sparse integer multiplication agree with
+-- the following multiplicity-weighted arithmetic.
+theorem residual_moments :
+    (9:ℝ)*4+60*8+216*12+360*16+243*20 = 13728 ∧
+    (9:ℝ)*4^2+60*8^2+216*12^2+360*16^2+243*20^2 = 224448 ∧
+    (9:ℝ)*4^3+60*8^3+216*12^3+360*16^3+243*20^3 = 3823104 ∧
+    (9:ℝ)*4^4+60*8^4+216*12^4+360*16^4+243*20^4 = 67200000 := by
+  norm_num
+
+theorem trace_partition :
+    (15360:ℕ) = 1632+13728 ∧ 245760 = 21312+224448 ∧
+    4116480 = 293376+3823104 ∧ 71393280 = 4193280+67200000 := by
+  norm_num
+
+theorem rate_statistics :
+    (13728:ℚ)/888 = 572/37 ∧
+    (224448:ℚ)/888-((13728:ℚ)/888)^2 = 18840/1369 := by
+  norm_num
+
+-- Integral of the heat trace for positive eigenvalues: sum m_k/lambda_k.
+theorem inverse_moments :
+    (9:ℚ)/4+60/8+216/12+360/16+243/20 = 312/5 ∧
+    (9:ℚ)/4^2+60/8^2+216/12^2+360/16^2+243/20^2 = 4011/800 := by
+  norm_num
+
+-- Anisotropic paired rates: x,y for reversed pairs, z for extra site.
+def anisotropic (x y z : ℝ) : ℝ :=
+  (1+3*z)*(1+3*x)^2*(1+3*y)^2 -
+    ((1+3*x)^2*(1+3*y)^2+(1+3*x^2)*(1+3*y^2))/2
+
+theorem anisotropic_diagonal (x : ℝ) : anisotropic x x x = residual x := by
+  unfold anisotropic residual full retained
+  ring
+
+theorem anisotropic_split (x y z : ℝ) :
+    anisotropic x y z =
+      3*z*(1+3*x)^2*(1+3*y)^2+
+      3*x*(1+x)*(1+3*y)^2+3*y*(1+y)*(1+3*x^2) := by
+  unfold anisotropic
+  ring
+
+#print axioms retained_expansion
+#print axioms residual_expansion
+#print axioms residual_split
+#print axioms family_at_two
+#print axioms family_recurrence
+#print axioms dimension_recurrence
+#print axioms family_dimensions
+#print axioms seven_base_spectrum
+#print axioms nine_base_spectrum
+#print axioms residual_moments
+#print axioms trace_partition
+#print axioms rate_statistics
+#print axioms inverse_moments
+#print axioms anisotropic_diagonal
+#print axioms anisotropic_split
+
+end ROVGRID.ICRSpectrum
