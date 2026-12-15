@@ -66,3 +66,6 @@ jobs:
           lake env lean -DwarningAsError=true research/GeneralRationalClosure.lean | tee /tmp/general-rational-audit.log
           if grep -q 'sorryAx' /tmp/general-rational-audit.log; then exit 1; fi
           test "$(grep -Ec 'ROVGRID.GeneralRationalClosure.* (depends on axioms:|does not depend on any axioms)' /tmp/general-rational-audit.log)" -eq 9
+          lake env lean -DwarningAsError=true research/GeneralRationalClosureFurther.lean | tee /tmp/general-further-audit.log
+          test "$(grep -Ec 'ROVGRID.GeneralRationalClosureFurther.* (depends on axioms:|does not depend on any axioms)' /tmp/general-further-audit.log)" -eq 3
+          if grep -E 'depends on axioms:' /tmp/general-further-audit.log | grep -Ev '\[(propext|Classical.choice|Quot.sound)(, (propext|Classical.choice|Quot.sound))*\]$'; then exit 1; fi
