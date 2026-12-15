@@ -63,3 +63,49 @@ example (k : ℝ) (hk : 0 < k) :
     · linarith
   · rintro rfl
     norm_num
+
+
+-- One closure chain: derive the pair factor and its cofactor from the
+-- original cardinality polynomial. No independent equality is assumed.
+#cas [factor] (2*x^5 - x^4 - x^2)
+
+namespace ROVGRID.SingleClosureChain
+
+theorem pair_factor (d : ℝ) :
+    d^5 - d^2*(d^2+1)/2 =
+      (d*(d-1)/2) * (d*(2*d^2+d+1)) := by
+  ring
+
+theorem cofactor_expansion (d : ℝ) :
+    d*(2*d^2+d+1) = 2*d^3+d^2+d := by
+  ring
+
+theorem derived_counts :
+    let d : ℝ := 1+3
+    let s := d*(d-1)/2
+    let f := d*(2*d^2+d+1)
+    s = 6 ∧ f = 148 ∧
+    d^5 - d^2*(d^2+1)/2 = s*f ∧
+    s*d = 24 ∧ 2*d^2+d+1 = 37 ∧ s*f = 888 := by
+  norm_num
+
+-- The following identifies the existing rational parameters at d=4.
+-- B=s+1 is a definition. The Source residual condition on arbitrary
+-- S,J is NOT deduced from this cardinality identity.
+theorem rational_parameters :
+    let d : ℝ := 1+3
+    let a := d-1
+    let s := d*(d-1)/2
+    let f := d*(2*d^2+d+1)
+    let b := s+1
+    let c := a*b+1
+    s = 2*a ∧ b = 7 ∧ c = 22 ∧
+    f = a*b^2+1 ∧ b*c-f = s := by
+  norm_num
+
+#print axioms pair_factor
+#print axioms cofactor_expansion
+#print axioms derived_counts
+#print axioms rational_parameters
+
+end ROVGRID.SingleClosureChain
