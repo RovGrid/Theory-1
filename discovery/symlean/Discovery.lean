@@ -244,3 +244,124 @@ theorem anisotropic_split (x y z : ℝ) :
 
 end
 end ROVGRID.ICRSpectrum
+
+
+-- Primitive-box reconstruction from specified finite-state observables.
+-- These are compression traces, NOT ranks of compressed projectors.
+-- Fixing a base is uniform over all four symbols. The reverse-complement
+-- map pairs positions and uses a fixed-point-free alphabet involution.
+namespace ROVGRID.PrimitiveBoxSpectrum
+
+abbrev Base := Fin 4
+
+def comp (b : Base) : Base := ⟨3-b.val, by
+  have hb := b.isLt
+  omega⟩
+
+theorem comp_involution (b : Base) : comp (comp b) = b := by
+  apply Fin.ext
+  change 3-(3-b.val) = b.val
+  have hb := b.isLt
+  omega
+
+theorem pair_fixed (a b : Base) :
+    (comp b = a ∧ comp a = b) ↔ b = comp a := by
+  constructor
+  · intro h
+    exact h.2.symm
+  · intro h
+    subst b
+    exact ⟨comp_involution a, rfl⟩
+
+-- The first coordinate of a six-word is fixed to a.
+-- The five remaining coordinates satisfy the three pair conditions.
+abbrev Fixed6 (a : Base) :=
+  {w : Base × Base × Base × Base × Base //
+    w.2.2.2.2 = comp a ∧ w.2.2.2.1 = comp w.1 ∧
+      w.2.2.1 = comp w.2.1}
+
+def fixed6Equiv (a : Base) : Fixed6 a ≃ Base × Base where
+  toFun w := (w.val.1,w.val.2.1)
+  invFun p := ⟨(p.1,p.2,comp p.2,comp p.1,comp a),rfl,rfl,rfl⟩
+  left_inv := by
+    rintro ⟨⟨b,c,d,e,f⟩,hf,he,hd⟩
+    apply Subtype.ext
+    change (b,c,comp c,comp b,comp a) = (b,c,d,e,f)
+    rw [hf,he,hd]
+  right_inv := by
+    rintro ⟨b,c⟩
+    rfl
+
+theorem fixed6_count (a : Base) : Fintype.card (Fixed6 a) = 16 := by
+  rw [Fintype.card_congr (fixed6Equiv a)]
+  norm_num [Fintype.card_prod]
+
+abbrev Fixed4 :=
+  {w : Base × Base × Base × Base //
+    w.2.2.2 = comp w.1 ∧ w.2.2.1 = comp w.2.1}
+
+def fixed4Equiv : Fixed4 ≃ Base × Base where
+  toFun w := (w.val.1,w.val.2.1)
+  invFun p := ⟨(p.1,p.2,comp p.2,comp p.1),rfl,rfl⟩
+  left_inv := by
+    rintro ⟨⟨b,c,d,e⟩,he,hd⟩
+    apply Subtype.ext
+    change (b,c,comp c,comp b) = (b,c,d,e)
+    rw [he,hd]
+  right_inv := by
+    rintro ⟨b,c⟩
+    rfl
+
+theorem fixed4_count : Fintype.card Fixed4 = 16 := by
+  rw [Fintype.card_congr fixed4Equiv]
+  norm_num [Fintype.card_prod]
+
+-- For P=(I+RC)/2, the diagonal is (1+indicator_fixed)/2.
+-- Summing its diagonal on the first-base block gives this expression.
+theorem six_block_trace (a : Base) :
+    ((Fintype.card (Base × Base × Base × Base × Base) : ℚ) +
+      (Fintype.card (Fixed6 a) : ℚ))/2 = 520 := by
+  rw [fixed6_count]
+  norm_num [Fintype.card_prod]
+
+-- P_retained=P_RC4 tensor P_constant. The constant projector has
+-- diagonal 1/4. Complementing the retained projector gives the residual.
+theorem five_block_trace :
+    (Fintype.card (Base × Base × Base × Base) : ℚ) -
+      ((Fintype.card (Base × Base × Base × Base) : ℚ) +
+        (Fintype.card Fixed4 : ℚ))/8 = 222 := by
+  rw [fixed4_count]
+  norm_num [Fintype.card_prod]
+
+-- Three active sites have three independent nonconstant modes each.
+theorem triple_active_count :
+    Fintype.card (Fin 3 × Fin 3 × Fin 3) = 27 := by
+  norm_num [Fintype.card_prod]
+
+#cas [factor] (x^3-27*x^2+222*x-520)
+
+theorem primitive_factor (x : ℝ) :
+    x^3-27*x^2+222*x-520 = (x-4)*(x-10)*(x-13) := by
+  ring
+
+theorem primitive_roots (x : ℝ) :
+    x^3-27*x^2+222*x-520=0 ↔ x=4 ∨ x=10 ∨ x=13 := by
+  rw [primitive_factor]
+  simp [mul_eq_zero, sub_eq_zero, or_assoc]
+
+theorem primitive_invariants :
+    (4:ℕ)+10+13=27 ∧ 4*10+4*13+10*13=222 ∧ 4*10*13=520 := by
+  norm_num
+
+#print axioms comp_involution
+#print axioms pair_fixed
+#print axioms fixed6_count
+#print axioms fixed4_count
+#print axioms six_block_trace
+#print axioms five_block_trace
+#print axioms triple_active_count
+#print axioms primitive_factor
+#print axioms primitive_roots
+#print axioms primitive_invariants
+
+end ROVGRID.PrimitiveBoxSpectrum
