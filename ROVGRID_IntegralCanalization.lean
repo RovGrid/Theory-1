@@ -70,7 +70,7 @@ theorem intersection_nat (m r : ℕ) (hr : 0 < r) :
           _ ≤ 7*(256 : ℕ)^2 := hu
           _ = 458752 := by decide
         exact (by decide : ¬ (593040 : ℕ) ≤ 458752) (hlow.trans hhigh)
-      interval_cases m <;> interval_cases r <;> norm_num [shell2] at h <;> omega
+      interval_cases m <;> interval_cases r <;> (norm_num [shell2] at h; omega)
     · have hm5 : 5 ≤ m := by omega
       obtain ⟨j, hj⟩ : ∃ j : ℕ, m = 5+j := ⟨m-5, by omega⟩
       subst m
@@ -148,3 +148,123 @@ theorem unified_integral {ι : Type*} [Fintype ι]
 #print axioms unified_integral
 
 end ROVGRID.IntegralCanalization
+
+namespace ROVGRID.PellCyclotomic
+
+noncomputable def source (A : ℝ) : ℝ := 1+(A-1)^3-A^2
+noncomputable def cubic (A : ℝ) : ℝ := (A-1)^3
+noncomputable def coupling (A : ℝ) : ℝ := A*(A-1)
+noncomputable def bridge (A : ℝ) : ℝ :=
+  cubic A*(cubic A+1)-2*(coupling A)^2
+noncomputable def pellResidual (A : ℝ) : ℝ :=
+  (2*cubic A+1)^2-8*(coupling A)^2-1
+
+theorem source_factor (A : ℝ) :
+    source A = A*(A-1)*(A-3) := by
+  unfold source
+  ring
+
+theorem bridge_source (A : ℝ) :
+    bridge A = (A-1)*(A^2-A+1)*source A := by
+  unfold bridge cubic coupling source
+  ring
+
+theorem pell_factor (A : ℝ) :
+    pellResidual A = 4*bridge A := by
+  unfold pellResidual bridge
+  ring
+
+theorem source_roots (A : ℝ) :
+    source A = 0 ↔ A=0 ∨ A=1 ∨ A=3 := by
+  rw [source_factor]
+  constructor
+  · intro h
+    rcases mul_eq_zero.mp h with h01 | h3
+    · rcases mul_eq_zero.mp h01 with h0 | h1
+      · exact Or.inl h0
+      · exact Or.inr (Or.inl (by linarith))
+    · exact Or.inr (Or.inr (by linarith))
+  · intro h
+    rcases h with h0 | h13
+    · rw [h0]
+      norm_num
+    · rcases h13 with h1 | h3
+      · rw [h1]
+        norm_num
+      · rw [h3]
+        norm_num
+
+theorem pell_iff_source (A : ℝ) :
+    pellResidual A = 0 ↔ source A = 0 := by
+  rw [pell_factor, bridge_source]
+  constructor
+  · intro h
+    have hb : (A-1)*(A^2-A+1)*source A = 0 := by linarith
+    rcases mul_eq_zero.mp hb with hf | hs
+    · rcases mul_eq_zero.mp hf with h1 | hq
+      · have ha : A=1 := by linarith
+        rw [ha]
+        norm_num [source]
+      · have hp : 0 < A^2-A+1 := by nlinarith [sq_nonneg (2*A-1)]
+        exact (ne_of_gt hp hq).elim
+    · exact hs
+  · intro h
+    rw [h]
+    ring
+
+theorem pell_all_roots (A : ℝ) :
+    pellResidual A = 0 ↔ A=0 ∨ A=1 ∨ A=3 :=
+  (pell_iff_source A).trans (source_roots A)
+
+theorem pell_unique (A : ℝ) (hA : 1 < A) :
+    (2*cubic A+1)^2-8*(coupling A)^2 = 1 ↔ A=3 := by
+  have h : ((2*cubic A+1)^2-8*(coupling A)^2 = 1) ↔
+      pellResidual A=0 := by
+    unfold pellResidual
+    constructor
+    · intro he
+      linarith
+    · intro he
+      linarith
+  rw [h, pell_all_roots]
+  constructor
+  · intro hr
+    rcases hr with h0 | h13
+    · linarith
+    · rcases h13 with h1 | h3
+      · linarith
+      · exact h3
+  · intro h3
+    exact Or.inr (Or.inr h3)
+
+theorem pell_norm_multiplication (x y u v : ℤ) :
+    (x*u+8*y*v)^2-8*(x*v+y*u)^2 =
+      (x^2-8*y^2)*(u^2-8*v^2) := by ring
+
+theorem pell_selected :
+    cubic 3=8 ∧ coupling 3=6 ∧
+    (2*cubic 3+1)^2-8*(coupling 3)^2=1 ∧
+    (coupling 3)^2+1=37 ∧
+    2*(coupling 3)^2+1=73 ∧
+    2*(cubic 3)^2+cubic 3+1=137 ∧
+    (37 : ℤ)*24+136=1024 := by
+  norm_num [cubic, coupling]
+
+theorem second_pell_step :
+    (3 : ℤ)^2-8*1^2=1 ∧
+    (3 : ℤ)*3+8*1*1=17 ∧
+    (3 : ℤ)*1+1*3=6 ∧
+    (17 : ℤ)^2-8*6^2=1 := by norm_num
+
+#print axioms source_factor
+#print axioms bridge_source
+#print axioms pell_factor
+#print axioms source_roots
+#print axioms pell_iff_source
+#print axioms pell_all_roots
+#print axioms pell_unique
+#print axioms pell_norm_multiplication
+#print axioms pell_selected
+#print axioms second_pell_step
+
+end ROVGRID.PellCyclotomic
