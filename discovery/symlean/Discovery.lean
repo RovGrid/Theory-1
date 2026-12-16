@@ -461,3 +461,142 @@ theorem full_roots (x : ℝ) :
 #print axioms full_roots
 
 end ROVGRID.UniformBoxScaling
+
+
+-- Eliminate the preselected volume normalization. Retain the previously
+-- specified reverse-pair model and require actual geometric realizability.
+-- q >= 2 is the alphabet cardinality; m is the number of reversed pairs.
+-- The normalized primitive observables are not inferred from 0 != 1.
+namespace ROVGRID.GeometricAdmissibility
+
+open ROVGRID.UniformBoxScaling
+
+noncomputable def primitiveSurface (q : ℝ) (m : ℕ) : ℝ :=
+  q^(2*m) - (q^(2*m)+q^m)/(2*q)
+
+noncomputable def primitiveVolume (q : ℝ) (m : ℕ) : ℝ :=
+  (q^(2*m+1)+q^m)/2
+
+theorem box_inequality (a b c : ℝ) :
+    3*(a*b+a*c+b*c) ≤ (a+b+c)^2 := by
+  nlinarith [sq_nonneg (a-b), sq_nonneg (b-c), sq_nonneg (c-a)]
+
+theorem powers_at_least_one (q : ℝ) (hq : 1 ≤ q) (n : ℕ) :
+    1 ≤ q^n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [pow_succ]
+    calc
+      (1:ℝ) = 1*1 := by ring
+      _ ≤ q^n*q := mul_le_mul ih hq (by norm_num) (by linarith)
+
+theorem power_bound (q : ℝ) (m : ℕ) (hq : 2 ≤ q) (hm : 3 ≤ m) :
+    q^6 ≤ q^(2*m) := by
+  have hq1 : 1 ≤ q := by linarith
+  have hq0 : 0 ≤ q := by linarith
+  rw [show 2*m = 6+2*(m-3) by omega, pow_add]
+  calc
+    q^6 = q^6*1 := by ring
+    _ ≤ q^6*q^(2*(m-3)) :=
+      mul_le_mul_of_nonneg_left (powers_at_least_one q hq1 _) (by positivity)
+
+theorem paired_power_bound (q : ℝ) (m : ℕ) (hq : 2 ≤ q) :
+    q^m ≤ q^(2*m) := by
+  have hq0 : 0 ≤ q := by linarith
+  have hq1 : 1 ≤ q := by linarith
+  rw [show 2*m = m+m by omega, pow_add]
+  calc
+    q^m = q^m*1 := by ring
+    _ ≤ q^m*q^m :=
+      mul_le_mul_of_nonneg_left (powers_at_least_one q hq1 _) (by positivity)
+
+theorem surface_lower_bound (q : ℝ) (m : ℕ) (hq : 2 ≤ q) :
+    q^(2*m)/2 ≤ primitiveSurface q m := by
+  have hq0 : 0 < q := by linarith
+  have hu : 0 ≤ q^(2*m) := by positivity
+  have hp := paired_power_bound q m hq
+  have hmul : 0 ≤ (q-2)*q^(2*m) := mul_nonneg (by linarith) hu
+  have hdiv : (q^(2*m)+q^m)/(2*q) ≤ q^(2*m)/2 := by
+    apply (div_le_iff₀ (by positivity : 0 < 2*q)).2
+    nlinarith only [hp,hmul]
+  unfold primitiveSurface
+  linarith
+
+-- All m >= 3 are impossible for any real q >= 2, not merely for
+-- a finite enumeration or for q=4.
+theorem exclude_large_pair_counts (q : ℝ) (m : ℕ)
+    (hq : 2 ≤ q) (hm : 3 ≤ m) :
+    ((q-1)^3)^2 < 3*primitiveSurface q m := by
+  have hq0 : 0 < q := by linarith
+  have hqsub : 0 ≤ q-1 := by linarith
+  have hp : (q-1)^6 ≤ q^6 := by
+    gcongr <;> linarith
+  have hp' : ((q-1)^3)^2 = (q-1)^6 := by ring
+  have hpos : 0 < q^6 := by positivity
+  have hb := power_bound q m hq hm
+  have hl := surface_lower_bound q m hq
+  rw [hp']
+  linarith
+
+-- No volume scaling assumption is used to select m, q, k.
+theorem geometric_parameter_selection (m : ℕ) (q k a b c : ℝ)
+    (hq : 2 ≤ q) (hk : 0 < k)
+    (hs : a+b+c = (q-1)^3)
+    (hp : a*b+a*c+b*c = primitiveSurface q m)
+    (h1 : k = cubicRatio (m:ℝ)) (h2 : k^2 = q) :
+    m=2 ∧ q=4 ∧ k=2 := by
+  have hm : 2 ≤ m := by
+    by_contra h
+    have hm01 : m=0 ∨ m=1 := by omega
+    rcases hm01 with h0|h0 <;> subst m <;> norm_num [cubicRatio] at h1 <;> linarith
+  have hg := box_inequality a b c
+  rw [hs,hp] at hg
+  have hm2 : m=2 := by
+    by_contra hn
+    have hm3 : 3 ≤ m := by omega
+    exact (not_lt_of_ge hg) (exclude_large_pair_counts q m hq hm3)
+  subst m
+  norm_num [cubicRatio] at h1
+  exact ⟨rfl, by rw [h1] at h2; norm_num at h2; exact h2.symm, h1⟩
+
+-- Only after geometric selection, require volume homogeneity and solve
+-- for the previously free relative normalization alpha.
+theorem free_normalization_selection (m : ℕ) (q k alpha a b c : ℝ)
+    (hq : 2 ≤ q) (hk : 0 < k)
+    (hs : a+b+c = (q-1)^3)
+    (hp : a*b+a*c+b*c = primitiveSurface q m)
+    (h1 : k = cubicRatio (m:ℝ)) (h2 : k^2 = q)
+    (h3 : k^3 = alpha*q) :
+    m=2 ∧ q=4 ∧ k=2 ∧ alpha=2 := by
+  obtain ⟨hm,hq',hk'⟩ := geometric_parameter_selection m q k a b c hq hk hs hp h1 h2
+  rw [hq',hk'] at h3
+  norm_num at h3
+  exact ⟨hm,hq',hk',by linarith⟩
+
+-- Existence witness, including the previously normalized primitive volume.
+theorem admissible_witness :
+    (4+10+13:ℝ) = (4-1)^3 ∧
+    (4*10+4*13+10*13:ℝ) = primitiveSurface 4 2 ∧
+    (4*10*13:ℝ) = primitiveVolume 4 2 ∧
+    (2:ℝ) = cubicRatio 2 ∧ (2:ℝ)^2=4 ∧ (2:ℝ)^3=2*4 := by
+  norm_num [primitiveSurface,primitiveVolume,cubicRatio]
+
+-- A scalar solution admitted by the old equations but ruled out by geometry.
+theorem scalar_counterexample :
+    (10:ℝ)=cubicRatio 3 ∧ (10:ℝ)^2=100 ∧ (10:ℝ)^3=10*100 ∧
+    ((100-1:ℝ)^3)^2 < 3*primitiveSurface 100 3 := by
+  norm_num [cubicRatio,primitiveSurface]
+
+#print axioms box_inequality
+#print axioms powers_at_least_one
+#print axioms power_bound
+#print axioms paired_power_bound
+#print axioms surface_lower_bound
+#print axioms exclude_large_pair_counts
+#print axioms geometric_parameter_selection
+#print axioms free_normalization_selection
+#print axioms admissible_witness
+#print axioms scalar_counterexample
+
+end ROVGRID.GeometricAdmissibility
