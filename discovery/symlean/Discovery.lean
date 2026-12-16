@@ -287,6 +287,9 @@ def fixed6Equiv (a : Base) : Fixed6 a ≃ Base × Base where
     rintro ⟨⟨b,c,d,e,f⟩,hf,he,hd⟩
     apply Subtype.ext
     change (b,c,comp c,comp b,comp a) = (b,c,d,e,f)
+    change f = comp a at hf
+    change e = comp b at he
+    change d = comp c at hd
     rw [hf,he,hd]
   right_inv := by
     rintro ⟨b,c⟩
@@ -307,6 +310,8 @@ def fixed4Equiv : Fixed4 ≃ Base × Base where
     rintro ⟨⟨b,c,d,e⟩,he,hd⟩
     apply Subtype.ext
     change (b,c,comp c,comp b) = (b,c,d,e)
+    change e = comp b at he
+    change d = comp c at hd
     rw [he,hd]
   right_inv := by
     rintro ⟨b,c⟩
