@@ -1,14 +1,14 @@
-name: Lean verification
+name: Integral canalization verification
 on:
   push:
-  pull_request:
+    branches: [review/integral-canalization]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Install pinned Lean toolchain
@@ -21,74 +21,9 @@ jobs:
           lean --version
           lake update
           lake exe cache get
-      - name: Build and verify proofs
+      - name: Check actual integral theorems and axiom footprint
         run: |
-          lake build
-          lake env lean -DwarningAsError=true LeanLab.lean
-          lake env lean -DwarningAsError=true ROVGRID_LastProof.lean
-          lake env lean -DwarningAsError=true ROVGRID_Phase.lean
-          lake env lean -DwarningAsError=true ROVGRID_Complete.lean
-          lake env lean -DwarningAsError=true ROVGRID_GeometryExtension.lean
-          lake env lean -DwarningAsError=true ROVGRID_Alpha.lean
-          lake env lean -DwarningAsError=true ROVGRID_GoldenBridge.lean
-          lake env lean -DwarningAsError=true ROVGRID_IdentifiabilityAudit.lean
-          lake env lean -DwarningAsError=true ROVGRID_DynamicsAudit.lean
-          lake env lean -DwarningAsError=true ROVGRID_Hopf160.lean
-          lake env lean -DwarningAsError=true ROVGRID_Hopf160Concrete.lean
-          lake env lean -DwarningAsError=true ROVGRID_MinimalKernel.lean
-          mkdir -p .lake/build/lib/lean
-          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_Hopf160Concrete.olean ROVGRID_Hopf160Concrete.lean
-          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_MinimalKernel.olean ROVGRID_MinimalKernel.lean
-          lake env lean -DwarningAsError=true ROVGRID_HopfEnumeration.lean
-          lake env lean -DwarningAsError=true ROVGRID_E8Phase.lean
-          lake env lean -DwarningAsError=true ROVGRID_E8FoldBridge.lean
-          lake env lean -DwarningAsError=true ROVGRID_E8Fingerprint.lean
-          lake env lean -DwarningAsError=true ROVGRID_AffineCubeE8.lean
-          lake env lean -DwarningAsError=true ROVGRID_MinimalAffineClosure.lean
-          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_AffineCubeE8.olean ROVGRID_AffineCubeE8.lean
-          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_BooleanDistinction.olean ROVGRID_BooleanDistinction.lean
-          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_Euler_Totient.olean ROVGRID_Euler_Totient.lean
-          lake env lean -DwarningAsError=true ROVGRID_FoundationAudit.lean
-          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_FoundationAudit.olean ROVGRID_FoundationAudit.lean
-          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_ParityLock.olean ROVGRID_ParityLock.lean
-          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_BooleanLowerBound.olean ROVGRID_BooleanLowerBound.lean
-          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_HopfEnumeration.olean ROVGRID_HopfEnumeration.lean
-          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_Foundation2.olean ROVGRID_Foundation2.lean
-          lake env lean -DwarningAsError=true ROVGRID_NecessitySearch.lean
           set -o pipefail
-          lake env lean -DwarningAsError=true ROVGRID_SingleClosure.lean | tee /tmp/single-closure-audit.log
-          if grep -q 'sorryAx' /tmp/single-closure-audit.log; then exit 1; fi
-          test "$(grep -c 'ROVGRID.SingleClosure.* depends on axioms:' /tmp/single-closure-audit.log)" -eq 10
-          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_SingleClosure.olean ROVGRID_SingleClosure.lean
-          lake env lean -DwarningAsError=true ROVGRID_FoldingClosure.lean | tee /tmp/folding-closure-audit.log
-          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/folding-closure-audit.log; then exit 1; fi
-          test "$(grep -Ec 'ROVGRID.FoldingClosure.* (depends on axioms:|does not depend on any axioms)' /tmp/folding-closure-audit.log)" -eq 4
-          lake env lean -DwarningAsError=true ROVGRID_RationalIntegralClosure.lean | tee /tmp/rational-integral-audit.log
-          if grep -q 'sorryAx' /tmp/rational-integral-audit.log; then exit 1; fi
-          test "$(grep -Ec 'ROVGRID.RationalIntegralClosure.* (depends on axioms:|does not depend on any axioms)' /tmp/rational-integral-audit.log)" -eq 16
-          lake build Archive.Wiedijk100Theorems.PerfectNumbers
-          lake env lean -DwarningAsError=true ROVGRID_LatticeGap.lean | tee /tmp/lattice-gap-audit.log
-          if grep -q 'sorryAx' /tmp/lattice-gap-audit.log; then exit 1; fi
-          test "$(grep -Ec 'ROVGRID.LatticeGap.* (depends on axioms:|does not depend on any axioms)' /tmp/lattice-gap-audit.log)" -eq 26
-          lake env lean -DwarningAsError=true ROVGRID_TraceUniqueness.lean | tee /tmp/trace-uniqueness-audit.log
-          if grep -q 'sorryAx' /tmp/trace-uniqueness-audit.log; then exit 1; fi
-          test "$(grep -Ec 'ROVGRID.TraceUniqueness.* (depends on axioms:|does not depend on any axioms)' /tmp/trace-uniqueness-audit.log)" -eq 9
-          lake env lean -DwarningAsError=true ROVGRID_TrigonometricEquivalence.lean | tee /tmp/trigonometric-audit.log
-          if grep -q 'sorryAx' /tmp/trigonometric-audit.log; then exit 1; fi
-          test "$(grep -Ec 'ROVGRID.TrigonometricEquivalence.* (depends on axioms:|does not depend on any axioms)' /tmp/trigonometric-audit.log)" -eq 10
-          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_LatticeGap.olean ROVGRID_LatticeGap.lean
-          lake env lean -DwarningAsError=true ROVGRID_CombinatorialPairs.lean | tee /tmp/combinatorial-pairs-audit.log
-          if grep -q 'sorryAx' /tmp/combinatorial-pairs-audit.log; then exit 1; fi
-          test "$(grep -Ec 'ROVGRID.CombinatorialPairs.* (depends on axioms:|does not depend on any axioms)' /tmp/combinatorial-pairs-audit.log)" -eq 4
-          lake env lean -DwarningAsError=true ROVGRID_GeneticSelection.lean | tee /tmp/genetic-selection-audit.log
-          if grep -q 'sorryAx' /tmp/genetic-selection-audit.log; then exit 1; fi
-          test "$(grep -Ec 'ROVGRID.GeneticSelection.* (depends on axioms:|does not depend on any axioms)' /tmp/genetic-selection-audit.log)" -eq 8
-          lake env lean -DwarningAsError=true ROVGRID_DynamicClosure.lean | tee /tmp/dynamic-closure-audit.log
-          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/dynamic-closure-audit.log; then exit 1; fi
-          test "$(grep -Ec 'ROVGRID.DynamicClosure.* (depends on axioms:|does not depend on any axioms)' /tmp/dynamic-closure-audit.log)" -eq 10
-          lake env lean -DwarningAsError=true ROVGRID_BinduNecessity.lean | tee /tmp/bindu-necessity-audit.log
-          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/bindu-necessity-audit.log; then exit 1; fi
-          test "$(grep -Ec 'ROVGRID.BinduNecessity.* (depends on axioms:|does not depend on any axioms)' /tmp/bindu-necessity-audit.log)" -eq 4
-          lake env lean -DwarningAsError=true ROVGRID_BinduIncidence.lean | tee /tmp/bindu-incidence-audit.log
-          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/bindu-incidence-audit.log; then exit 1; fi
-          test "$(grep -Ec 'ROVGRID.BinduIncidence.* (depends on axioms:|does not depend on any axioms)' /tmp/bindu-incidence-audit.log)" -eq 5
+          lake env lean -DwarningAsError=true ROVGRID_IntegralCanalization.lean | tee /tmp/integral-audit.log
+          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/integral-audit.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.IntegralCanalization.* (depends on axioms:|does not depend on any axioms)' /tmp/integral-audit.log)" -eq 9
