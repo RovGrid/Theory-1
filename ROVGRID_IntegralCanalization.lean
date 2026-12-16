@@ -61,11 +61,15 @@ theorem intersection_nat (m r : ℕ) (hr : 0 < r) :
       have hu : 7*(4^m)^2 ≤ 7*(256 : ℕ)^2 := by gcongr
       have hb : r ≤ 20 := by
         by_contra! hlt
-        have hl := shell_mono (show 21 ≤ r by omega)
-        have hl' : 593040 ≤ shell2 r := by
-          simpa only [show shell2 21 = 593040 by decide] using hl
-        norm_num at hu
-        omega
+        have hlow : 593040 ≤ shell2 r := calc
+          593040 = shell2 21 := by decide
+          _ ≤ shell2 r := shell_mono (show 21 ≤ r by omega)
+        have hhigh : shell2 r ≤ 458752 := calc
+          shell2 r ≤ shell2 r + 4^m := Nat.le_add_right _ _
+          _ = 7*(4^m)^2 := h
+          _ ≤ 7*(256 : ℕ)^2 := hu
+          _ = 458752 := by decide
+        exact (by decide : ¬ (593040 : ℕ) ≤ 458752) (hlow.trans hhigh)
       interval_cases m <;> interval_cases r <;> norm_num [shell2] at h <;> omega
     · have hm5 : 5 ≤ m := by omega
       obtain ⟨j, hj⟩ : ∃ j : ℕ, m = 5+j := ⟨m-5, by omega⟩
@@ -108,7 +112,7 @@ theorem intersection_nat (m r : ℕ) (hr : 0 < r) :
   · rintro ⟨rfl, rfl⟩
     norm_num [shell2]
 
-def spectralMass (m : ℕ) : ℝ := (4 : ℝ)^m*(7*(4 : ℝ)^m-1)/2
+noncomputable def spectralMass (m : ℕ) : ℝ := (4 : ℝ)^m*(7*(4 : ℝ)^m-1)/2
 
 theorem integral_intersection (m r : ℕ) (hr : 0 < r) :
     (∫ x in (2*(r : ℝ)-1)..(2*(r : ℝ)+1), 2*x^3) = spectralMass m ↔
