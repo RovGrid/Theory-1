@@ -21,9 +21,10 @@ jobs:
           lean --version
           lake update
           lake exe cache get
-      - name: Check actual integral theorems and axiom footprint
+      - name: Check all 19 integral and Pell theorems and axiom footprint
         run: |
           set -o pipefail
           lake env lean -DwarningAsError=true ROVGRID_IntegralCanalization.lean | tee /tmp/integral-audit.log
           if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/integral-audit.log; then exit 1; fi
           test "$(grep -Ec 'ROVGRID.IntegralCanalization.* (depends on axioms:|does not depend on any axioms)' /tmp/integral-audit.log)" -eq 9
+          test "$(grep -Ec 'ROVGRID.PellCyclotomic.* (depends on axioms:|does not depend on any axioms)' /tmp/integral-audit.log)" -eq 10
