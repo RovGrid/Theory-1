@@ -16,7 +16,7 @@ theorem mode_integral (d k : ℝ) (hk : 0 < k) :
 theorem finite_trace_integral {ι : Type*} [Fintype ι]
     (d k : ι → ℝ) (hk : ∀ i, 0 < k i) :
     (∫ t in Ioi (0 : ℝ), ∑ i, d i * k i * Real.exp (-k i * t)) = ∑ i, d i := by
-  rw [integral_finset_sum]
+  rw [integral_finsetSum]
   · apply Finset.sum_congr rfl
     intro i _
     exact mode_integral (d i) (k i) (hk i)
@@ -62,9 +62,11 @@ theorem intersection_nat (m r : ℕ) (hr : 0 < r) :
       have hb : r ≤ 20 := by
         by_contra! hlt
         have hl := shell_mono (show 21 ≤ r by omega)
-        norm_num [shell2] at hl hu
+        have hl' : 593040 ≤ shell2 r := by
+          simpa only [show shell2 21 = 593040 by decide] using hl
+        norm_num at hu
         omega
-      interval_cases m <;> interval_cases r <;> norm_num [shell2] at h ⊢
+      interval_cases m <;> interval_cases r <;> norm_num [shell2] at h <;> omega
     · have hm5 : 5 ≤ m := by omega
       obtain ⟨j, hj⟩ : ∃ j : ℕ, m = 5+j := ⟨m-5, by omega⟩
       subst m
@@ -77,14 +79,18 @@ theorem intersection_nat (m r : ℕ) (hr : 0 < r) :
         nlinarith
       have hd : 64*z ∣ r*(4*r^2+1) := by
         refine ⟨7168*z-1, ?_⟩
-        rw [Nat.mul_sub_left_distrib, Nat.mul_one]
+        have hs : 7168*z-1+1 = 7168*z := by omega
+        have ht : 64*z*(7168*z-1)+64*z = 64*z*(7168*z) := by
+          calc
+            _ = 64*z*(7168*z-1+1) := by ring
+            _ = _ := by rw [hs]
         omega
       have hpow : 64*z = 4^(j+3) := by
-        simp [z, pow_add] <;> ring
-      have hc2 : Nat.Coprime 2 (4*r^2+1) :=
-        Nat.coprime_two_left.mpr ⟨2*r^2, by ring⟩
-      have hc4 : Nat.Coprime 4 (4*r^2+1) := by
-        simpa using hc2.pow_left 2
+        rw [pow_add]
+        change 64 * 4^j = 4^j * 64
+        ring
+      have hc4 : Nat.Coprime 4 (4*r^2+1) :=
+        (Nat.coprime_mul_left_add_right 4 1 (r^2)).mpr (by decide)
       have hc : Nat.Coprime (64*z) (4*r^2+1) := by
         rw [hpow]
         exact hc4.pow_left _
@@ -124,8 +130,8 @@ theorem unified_integral {ι : Type*} [Fintype ι]
     (hk : ∀ i, 0 < k i) (hmass : ∑ i, d i = spectralMass m) :
     (∫ t in Ioi (0 : ℝ), ∑ i, d i * k i * Real.exp (-k i * t)) =
     (∫ x in (2*(r : ℝ)-1)..(2*(r : ℝ)+1), 2*x^3) ↔ m=2 ∧ r=3 := by
-  rw [finite_trace_integral d k hk, hmass, eq_comm]
-  exact integral_intersection m r hr
+  rw [finite_trace_integral d k hk, hmass]
+  exact eq_comm.trans (integral_intersection m r hr)
 
 #print axioms mode_integral
 #print axioms finite_trace_integral
