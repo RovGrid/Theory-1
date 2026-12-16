@@ -370,3 +370,94 @@ theorem primitive_invariants :
 #print axioms primitive_invariants
 
 end ROVGRID.PrimitiveBoxSpectrum
+
+
+-- Uniform geometric scaling of the three previously specified observables.
+-- q is alphabet cardinality, m the number of reversed pairs (m >= 2).
+-- The retained cubic coefficient is binom(2m,3)*(q-1)^3/2:
+-- the signed-swap trace polynomial contains only even degrees.
+-- e1'/e1 = binom(2m,3)/2 = (2m)(2m-1)(2m-2)/12.
+-- e2'/e2 = q by summing the q constant-site compression blocks.
+-- e3'/e3 = 2q by summing q fixed-first-site blocks and replacing
+-- the normalized symmetrizer P=(I+RC)/2 by I+RC.
+-- The last normalization is an explicit modelling choice.
+namespace ROVGRID.UniformBoxScaling
+
+noncomputable def cubicRatio (m : ℝ) : ℝ :=
+  (2*m)*(2*m-1)*(2*m-2)/12
+
+theorem cubic_ratio_factor (m : ℝ) :
+    12*(cubicRatio m-2) = (m-2)*(8*m^2+4*m+12) := by
+  unfold cubicRatio
+  ring
+
+theorem surface_trace_scaling (q u v : ℝ) (hq : q ≠ 0) :
+    q*(u-(u+v)/(2*q)) = q*u-(u+v)/2 := by
+  field_simp [hq] <;> ring
+
+theorem volume_trace_scaling (q u v : ℝ) :
+    (2*q)*((u+v)/2) = q*(u+v) := by
+  ring
+
+-- The same homothety must act in degrees one, two and three.
+theorem uniform_scale_forces (m q k : ℝ) (hm : 2 ≤ m) (hk : 0 < k)
+    (h1 : k = cubicRatio m) (h2 : k^2 = q) (h3 : k^3 = 2*q) :
+    m=2 ∧ q=4 ∧ k=2 := by
+  have hz : k^2*(k-2)=0 := by nlinarith only [h2,h3]
+  have hn : k^2 ≠ 0 := pow_ne_zero _ (ne_of_gt hk)
+  have hk' : k-2=0 := (mul_eq_zero.mp hz).resolve_left hn
+  have hk2 : k=2 := by linarith
+  have hr : cubicRatio m=2 := by linarith
+  have hp := cubic_ratio_factor m
+  rw [hr] at hp
+  have hp' : (m-2)*(8*m^2+4*m+12)=0 := by linarith only [hp]
+  have hpos : 0 < 8*m^2+4*m+12 := by nlinarith [sq_nonneg m]
+  have hm' : m-2=0 := (mul_eq_zero.mp hp').resolve_right (ne_of_gt hpos)
+  exact ⟨by linarith, by rw [hk2] at h2; norm_num at h2; exact h2.symm, hk2⟩
+
+theorem uniform_scale_iff (m q k : ℝ) (hm : 2 ≤ m) (hk : 0 < k) :
+    (k=cubicRatio m ∧ k^2=q ∧ k^3=2*q) ↔ (m=2 ∧ q=4 ∧ k=2) := by
+  constructor
+  · rintro ⟨h1,h2,h3⟩
+    exact uniform_scale_forces m q k hm hk h1 h2 h3
+  · rintro ⟨rfl,rfl,rfl⟩
+    norm_num [cubicRatio]
+
+-- Control: using a normalized projector for BOTH volume observables
+-- gives ratio q, not 2q. Then no nontrivial scaling is possible.
+theorem normalized_volume_obstruction (q k : ℝ) (hq : 2 ≤ q) (hk : 0 < k)
+    (h2 : k^2=q) (h3 : k^3=q) : False := by
+  have hz : k^2*(k-1)=0 := by nlinarith only [h2,h3]
+  have hn : k^2 ≠ 0 := pow_ne_zero _ (ne_of_gt hk)
+  have h : k-1=0 := (mul_eq_zero.mp hz).resolve_left hn
+  have h' : k=1 := by linarith
+  rw [h'] at h2
+  norm_num at h2
+  linarith
+
+theorem full_invariants :
+    (2:ℕ)*27=54 ∧ 2^2*222=888 ∧ 2^3*520=4160 ∧
+    8+20+26=54 ∧ 8*20+8*26+20*26=888 ∧ 8*20*26=4160 := by
+  norm_num
+
+theorem scaled_polynomial (k x : ℝ) :
+    x^3-27*k*x^2+222*k^2*x-520*k^3=(x-4*k)*(x-10*k)*(x-13*k) := by
+  ring
+
+theorem full_roots (x : ℝ) :
+    x^3-54*x^2+888*x-4160=0 ↔ x=8 ∨ x=20 ∨ x=26 := by
+  have h : x^3-54*x^2+888*x-4160=(x-8)*(x-20)*(x-26) := by ring
+  rw [h]
+  simp [mul_eq_zero, sub_eq_zero, or_assoc]
+
+#print axioms cubic_ratio_factor
+#print axioms surface_trace_scaling
+#print axioms volume_trace_scaling
+#print axioms uniform_scale_forces
+#print axioms uniform_scale_iff
+#print axioms normalized_volume_obstruction
+#print axioms full_invariants
+#print axioms scaled_polynomial
+#print axioms full_roots
+
+end ROVGRID.UniformBoxScaling
