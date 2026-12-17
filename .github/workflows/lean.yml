@@ -92,10 +92,6 @@ jobs:
           lake env lean -DwarningAsError=true ROVGRID_BinduIncidence.lean | tee /tmp/bindu-incidence-audit.log
           if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/bindu-incidence-audit.log; then exit 1; fi
           test "$(grep -Ec 'ROVGRID.BinduIncidence.* (depends on axioms:|does not depend on any axioms)' /tmp/bindu-incidence-audit.log)" -eq 5
-          lake build ProofWidgets.Data.Svg ProofWidgets.Component.HtmlDisplay
-          lake env lean -DwarningAsError=true ROVGRID_VisualProof.lean | tee /tmp/visual-proof-audit.log
-          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/visual-proof-audit.log; then exit 1; fi
-          test "$(grep -Ec 'ROVGRID.VisualProof.* (depends on axioms:|does not depend on any axioms)' /tmp/visual-proof-audit.log)" -eq 3
           lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_IntegralCanalization.olean ROVGRID_IntegralCanalization.lean | tee /tmp/integral-closure-audit.log
           if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/integral-closure-audit.log; then exit 1; fi
           test "$(grep -Ec 'ROVGRID.IntegralCanalization.* (depends on axioms:|does not depend on any axioms)' /tmp/integral-closure-audit.log)" -eq 9
@@ -107,4 +103,18 @@ jobs:
           lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_GeometricAtlas.olean ROVGRID_GeometricAtlas.lean | tee /tmp/geometric-atlas-audit.log
           if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/geometric-atlas-audit.log; then exit 1; fi
           test "$(grep -Ec 'ROVGRID.GeometricAtlas.* (depends on axioms:|does not depend on any axioms)' /tmp/geometric-atlas-audit.log)" -eq 18
+          lake env lean -DwarningAsError=true --run ROVGRID_AtlasExport.lean
+          test "$(find rovgrid-atlas -name '*.svg' | wc -l)" -eq 10
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rovgrid-geometric-atlas
+          path: rovgrid-atlas
+          if-no-files-found: error
+      - name: Verify interactive ProofWidgets views
+        run: |
+          set -o pipefail
+          lake build ProofWidgets.Data.Svg ProofWidgets.Component.HtmlDisplay
+          lake env lean -DwarningAsError=true ROVGRID_VisualProof.lean | tee /tmp/visual-proof-audit.log
+          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/visual-proof-audit.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.VisualProof.* (depends on axioms:|does not depend on any axioms)' /tmp/visual-proof-audit.log)" -eq 3
           lake env lean -DwarningAsError=true ROVGRID_GeometricAtlasView.lean
