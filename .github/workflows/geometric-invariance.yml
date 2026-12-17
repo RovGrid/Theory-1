@@ -1,0 +1,31 @@
+name: Geometric invariance verification
+on:
+  push:
+    branches: [review/geometric-invariance]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean
+        run: |
+          curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          for attempt in 1 2 3; do
+            if sh /tmp/elan-init.sh -y --default-toolchain none; then break; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+          done
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Initialize dependencies
+        run: |
+          lake update
+          lake exe cache get
+      - name: Check geometric invariance theorems
+        run: |
+          set -o pipefail
+          lake env lean -DwarningAsError=true ROVGRID_GeometricInvariance.lean | tee /tmp/invariance.log
+          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/invariance.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.GeometricInvariance.* (depends on axioms:|does not depend on any axioms)' /tmp/invariance.log)" -eq 16
