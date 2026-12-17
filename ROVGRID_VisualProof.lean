@@ -49,11 +49,11 @@ private def triangle : Svg frame :=
       polygon #[screenPoint pointA, screenPoint pointB, screenPoint pointC]
         |>.setFill (0.08, 0.32, 0.62)
         |>.setStroke (0.34, 0.61, 0.88) (.px 2),
-      text (480, 35) (toString base) (.px 16)
+      text ((480 : Float), (35 : Float)) (toString base) (.px 16)
         |>.setFill (0.5, 0.5, 0.5),
-      text (920, 200) (toString height) (.px 16)
+      text ((920 : Float), (200 : Float)) (toString height) (.px 16)
         |>.setFill (0.5, 0.5, 0.5),
-      text (420, 240) (toString hypotenuse) (.px 16)
+      text ((420 : Float), (240 : Float)) (toString hypotenuse) (.px 16)
         |>.setFill (0.5, 0.5, 0.5)
     ] }
 
