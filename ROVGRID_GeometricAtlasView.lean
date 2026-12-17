@@ -107,10 +107,10 @@ private def latticeProjection : Svg frame :=
 monument. The 440 and 280 values are the documented model parameters. -/
 private def pyramidSection : Svg frame :=
   { elements := #[
-      polygon #[(20,20),(460,20),(240,300)]
+      polygon (#[(20.0,20.0),(460.0,20.0),(240.0,300.0)] : Array (Point frame))
         |>.setFill (0.08,0.32,0.62)
         |>.setStroke (0.34,0.61,0.88) (.px 2),
-      line (240,20) (240,300)
+      line ((240.0,20.0) : Point frame) ((240.0,300.0) : Point frame)
         |>.setStroke (0.85,0.85,0.85) (.px 2),
       text ((240.0,5.0) : Point frame) "440 cubits" (.px 13),
       text ((255.0,150.0) : Point frame) "280" (.px 13)
