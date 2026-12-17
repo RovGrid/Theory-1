@@ -95,3 +95,15 @@ jobs:
           lake env lean -DwarningAsError=true ROVGRID_VisualProof.lean | tee /tmp/visual-proof-audit.log
           if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/visual-proof-audit.log; then exit 1; fi
           test "$(grep -Ec 'ROVGRID.VisualProof.* (depends on axioms:|does not depend on any axioms)' /tmp/visual-proof-audit.log)" -eq 3
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_IntegralCanalization.olean ROVGRID_IntegralCanalization.lean | tee /tmp/integral-closure-audit.log
+          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/integral-closure-audit.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.IntegralCanalization.* (depends on axioms:|does not depend on any axioms)' /tmp/integral-closure-audit.log)" -eq 9
+          test "$(grep -Ec 'ROVGRID.PellCyclotomic.* (depends on axioms:|does not depend on any axioms)' /tmp/integral-closure-audit.log)" -eq 10
+          test "$(grep -Ec 'ROVGRID.PyramidalClosure.* (depends on axioms:|does not depend on any axioms)' /tmp/integral-closure-audit.log)" -eq 14
+          for module in ROVGRID_GeometryExtension ROVGRID_E8Phase ROVGRID_E8FoldBridge ROVGRID_DynamicClosure ROVGRID_GeneticSelection ROVGRID_RationalIntegralClosure ROVGRID_Alpha; do
+            lake env lean -DwarningAsError=true -o ".lake/build/lib/lean/${module}.olean" "${module}.lean"
+          done
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_GeometricAtlas.olean ROVGRID_GeometricAtlas.lean | tee /tmp/geometric-atlas-audit.log
+          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/geometric-atlas-audit.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.GeometricAtlas.* (depends on axioms:|does not depend on any axioms)' /tmp/geometric-atlas-audit.log)" -eq 18
+          lake env lean -DwarningAsError=true ROVGRID_GeometricAtlasView.lean
