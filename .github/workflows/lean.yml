@@ -92,6 +92,7 @@ jobs:
           lake env lean -DwarningAsError=true ROVGRID_BinduIncidence.lean | tee /tmp/bindu-incidence-audit.log
           if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/bindu-incidence-audit.log; then exit 1; fi
           test "$(grep -Ec 'ROVGRID.BinduIncidence.* (depends on axioms:|does not depend on any axioms)' /tmp/bindu-incidence-audit.log)" -eq 5
+          lake build ProofWidgets.Data.Svg ProofWidgets.Component.HtmlDisplay
           lake env lean -DwarningAsError=true ROVGRID_VisualProof.lean | tee /tmp/visual-proof-audit.log
           if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/visual-proof-audit.log; then exit 1; fi
           test "$(grep -Ec 'ROVGRID.VisualProof.* (depends on axioms:|does not depend on any axioms)' /tmp/visual-proof-audit.log)" -eq 3
