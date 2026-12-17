@@ -59,8 +59,7 @@ theorem split_fiber (q : V → ZMod 2) (h : SplitGeometry q) (x : H) :
       rw [fiber_count]
       by_cases hx : x=0
       · subst x
-        rw [h.1 0]
-        decide
+        simp only [h.1 0, if_pos rfl]
       · simp only [hx, if_false]
 
 theorem split_zero_count (q : V → ZMod 2) (h : SplitGeometry q) :
@@ -212,5 +211,74 @@ theorem every_coordinate_permutation (p : Equiv.Perm (Fin 8)) :
 #print axioms elliptic_excluded
 #print axioms paired_count
 #print axioms every_coordinate_permutation
+
+/-! A real operator on a two-state factor and a sixteen-state factor.
+Invariance under both local Pauli conjugations forces the identity
+on the two-state factor; transpose symmetry then forces a symmetric
+matrix on the remaining factor. These are physical symmetry hypotheses,
+not consequences of quantum mechanics without an assumption. -/
+abbrev Blocks := Bool → Bool → H → H → ℝ
+
+def zSign (b : Bool) : ℝ := if b then -1 else 1
+
+def LocalInvariant (M : Blocks) : Prop :=
+  (∀ b c i j, M (!b) (!c) i j = M b c i j) ∧
+  (∀ b c i j, zSign b*zSign c*M b c i j=M b c i j)
+
+def TransposeInvariant (M : Blocks) : Prop :=
+  ∀ b c i j, M c b j i=M b c i j
+
+theorem local_commutant (M : Blocks) :
+    LocalInvariant M ↔ ∃ B : H → H → ℝ,
+      ∀ b c i j, M b c i j = if b=c then B i j else 0 := by
+  constructor
+  · intro h
+    refine ⟨fun i j => M false false i j, ?_⟩
+    intro b c i j
+    cases b <;> cases c
+    · rfl
+    · have hz := h.2 false true i j
+      norm_num [zSign] at hz
+      change M false true i j=0
+      linarith
+    · have hz := h.2 true false i j
+      norm_num [zSign] at hz
+      change M true false i j=0
+      linarith
+    · exact (h.1 true true i j).symm
+  · rintro ⟨B,hB⟩
+    constructor
+    · intro b c i j
+      simp only [hB]
+      cases b <;> cases c <;> rfl
+    · intro b c i j
+      simp only [hB]
+      cases b <;> cases c <;> norm_num [zSign]
+
+theorem symmetric_commutant (M : Blocks)
+    (hL : LocalInvariant M) (hT : TransposeInvariant M) :
+    ∃ B : H → H → ℝ, (∀ i j, B j i=B i j) ∧
+      ∀ b c i j, M b c i j=if b=c then B i j else 0 := by
+  obtain ⟨B,hB⟩ := (local_commutant M).mp hL
+  refine ⟨B,?_ ,hB⟩
+  intro i j
+  have h := hT false false i j
+  simpa only [hB, if_pos rfl] using h
+
+theorem symmetric_coordinates :
+    ((Finset.univ : Finset (H × H)).filter (fun p => p.1 ≤ p.2)).card=136 := by
+  decide +kernel
+
+theorem operator_partition :
+    Fintype.card (Bool × H)=32 ∧
+    Fintype.card ((Bool × H) × (Bool × H))=1024 ∧
+    1024-((Finset.univ : Finset (H × H)).filter (fun p => p.1 ≤ p.2)).card=888 := by
+  rw [symmetric_coordinates]
+  decide
+
+#print axioms local_commutant
+#print axioms symmetric_commutant
+#print axioms symmetric_coordinates
+#print axioms operator_partition
 
 end ROVGRID.GeometricInvariance
