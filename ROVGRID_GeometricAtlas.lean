@@ -15,7 +15,6 @@ import ROVGRID_LatticeGap
 import ROVGRID_RationalIntegralClosure
 import ROVGRID_Alpha
 import ROVGRID_IntegralCanalization
-import ROVGRID_VisualProof
 
 /-! Geometric atlas: typed source objects and exact bridge theorems.
 The projections used by the renderer are not isometries or additional proofs.
