@@ -43,7 +43,7 @@ def stateGrid : String :=
 def affineCode : String :=
   document "03 | Affine code: sixteen words on eight vertices"
     (String.join ((ROVGRID.AffineCubeE8.code.zipIdx).flatMap fun (w,i) =>
-      (List.range 8).map fun j =>
+      (List.range 8).map fun (j : Nat) =>
         dot (55+30*(j:Int)) (65+22*(i:Int)) 8
           (if ROVGRID.AffineCubeE8.bit w.val j = 1 then blue else gray)))
 
