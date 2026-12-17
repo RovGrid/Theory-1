@@ -1,0 +1,49 @@
+name: Lean visual export
+on:
+  push:
+    branches: [main]
+    paths:
+      - ROVGRID_ExportSvg.lean
+      - ROVGRID_BooleanDistinction.lean
+      - .github/workflows/visual-export.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lean
+        run: |
+          curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          for attempt in 1 2 3; do
+            if sh /tmp/elan-init.sh -y --default-toolchain none; then break; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+          done
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Initialize dependencies
+        run: |
+          lake update
+          lake exe cache get
+      - name: Verify source and execute Lean renderer
+        run: |
+          mkdir -p .lake/build/lib/lean
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_BooleanDistinction.olean ROVGRID_BooleanDistinction.lean
+          lake env lean -DwarningAsError=true --run ROVGRID_ExportSvg.lean
+          test -s rovgrid-boolean.svg
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          r=ET.parse('rovgrid-boolean.svg').getroot()
+          circles=r.findall('{http://www.w3.org/2000/svg}circle')
+          assert len(circles)==1024
+          assert sum(c.attrib['fill']=='#03529D' for c in circles)==136
+          assert sum(c.attrib['fill']=='#C6CDD5' for c in circles)==888
+          print('Verified SVG: 1024 points, 136 selected, 888 complement')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lean-generated-svg
+          path: rovgrid-boolean.svg
+          if-no-files-found: error
