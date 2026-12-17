@@ -59,8 +59,8 @@ theorem split_fiber (q : V → ZMod 2) (h : SplitGeometry q) (x : H) :
       rw [fiber_count]
       by_cases hx : x=0
       · subst x
-        simp only [h.1 0, if_pos rfl]
-      · simp only [hx, if_false]
+        simp [h.1 0]
+      · simp [hx]
 
 theorem split_zero_count (q : V → ZMod 2) (h : SplitGeometry q) :
     zeroCount q = 136 := by
@@ -263,7 +263,7 @@ theorem symmetric_commutant (M : Blocks)
   refine ⟨B,?_ ,hB⟩
   intro i j
   have h := hT false false i j
-  simpa only [hB, if_pos rfl] using h
+  simpa [hB] using h
 
 theorem symmetric_coordinates :
     ((Finset.univ : Finset (H × H)).filter (fun p => p.1 ≤ p.2)).card=136 := by
