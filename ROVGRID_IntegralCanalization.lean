@@ -70,7 +70,8 @@ theorem intersection_nat (m r : ℕ) (hr : 0 < r) :
           _ ≤ 7*(256 : ℕ)^2 := hu
           _ = 458752 := by decide
         exact (by decide : ¬ (593040 : ℕ) ≤ 458752) (hlow.trans hhigh)
-      interval_cases m <;> interval_cases r <;> (norm_num [shell2] at h; omega)
+      interval_cases m <;> interval_cases r <;> norm_num [shell2] at h
+      all_goals omega
     · have hm5 : 5 ≤ m := by omega
       obtain ⟨j, hj⟩ : ∃ j : ℕ, m = 5+j := ⟨m-5, by omega⟩
       subst m
@@ -268,3 +269,130 @@ theorem second_pell_step :
 #print axioms second_pell_step
 
 end ROVGRID.PellCyclotomic
+
+namespace ROVGRID.PyramidalClosure
+
+def mass (a : ℕ) : ℕ := 16*a^3*(2*a+1)
+
+theorem index_product (k : ℤ) :
+    2*k^3*(k+1)*2 = (2*k)^2*(k*(k+1)) := by ring
+
+theorem pyramid_factor (a : ℤ) :
+    2*(2*a+1)*(2*a)^3 = a*(2*a+1)*(4*a)^2 := by ring
+
+theorem frame_and_index :
+    mass 3 = 3024 ∧
+    (4 : ℕ)*(8+20+26) = 6^3 ∧
+    (14 : ℕ)*216 = 3024 ∧
+    (21 : ℕ)*12^2 = 3024 ∧
+    (10 : ℕ)+5+6=21 := by decide
+
+theorem square_bridge :
+    (55 : ℤ)^2-1=3024 ∧
+    (55 : ℤ)^2-18^2=37*73 ∧
+    (55 : ℤ)^2-19^2=3*888 ∧
+    (19 : ℤ)^2-18^2=37 ∧
+    (18 : ℤ)^2-1=17*19 := by norm_num
+
+theorem ancient_design_model :
+    (440 : ℤ)=8*55 ∧
+    (280 : ℤ)=144+136 ∧
+    (880 : ℤ)=16*55 ∧
+    (1760 : ℤ)=32*55 ∧
+    (888 : ℤ)=880+8 ∧
+    (1024 : ℤ)=880+144 ∧
+    (136 : ℤ)=144-8 ∧
+    (1776 : ℤ)=1760+16 := by norm_num
+
+theorem ballard_triangle :
+    (288 : ℕ)^2+840^2=888^2 ∧
+    (12 : ℕ)^2+35^2=37^2 ∧
+    (24 : ℕ)*12=288 ∧
+    (24 : ℕ)*35=840 ∧
+    (24 : ℕ)*37=888 := by decide
+
+theorem pell_prime_values :
+    (17 : ℕ)^2-8*6^2=1 ∧
+    (6 : ℕ)^2+1=37 ∧
+    2*(6 : ℕ)^2+1=73 ∧
+    2*(8 : ℕ)^2+8+1=137 ∧
+    Nat.Prime 37 ∧ Nat.Prime 73 ∧ Nat.Prime 137 := by decide
+
+/-- Zero-based prime counts below the three given primes. -/
+theorem prime_indices :
+    ((Finset.range 37).filter Nat.Prime).card=11 ∧
+    ((Finset.range 73).filter Nat.Prime).card=20 ∧
+    ((Finset.range 137).filter Nat.Prime).card=32 := by decide
+
+theorem fibonacci_lucas :
+    Nat.fib 12=144 ∧ Nat.fib 8=21 ∧ Nat.fib 10=55 ∧
+    Nat.fib 9+Nat.fib 11=123 ∧
+    Nat.fib 12*Nat.fib 8=3024 ∧
+    (2 : ℕ)*(123-55)=136 := by decide
+
+/-- Polynomial certificate for the induction, avoiding division. -/
+theorem growth_certificate (t : ℕ) :
+    mass (t+5)+(256*t^4+4096*t^3+24336*t^2+63440*t+60944)
+      = 9*mass (t+4) := by
+  unfold mass
+  ring
+
+theorem tail_bound (t : ℕ) :
+    mass (t+4) < 3^(2*(t+4)+1) := by
+  induction t with
+  | zero => decide
+  | succ t ih =>
+    have hc := growth_certificate t
+    have hg : mass (t+5) ≤ 9*mass (t+4) := by omega
+    have hp : 3^(2*(t+5)+1) = 9*3^(2*(t+4)+1) := by
+      rw [show 2*(t+5)+1 = (2*(t+4)+1)+2 by omega, pow_add]
+      ring
+    change mass (t+5) < 3^(2*(t+5)+1)
+    rw [hp]
+    exact lt_of_le_of_lt hg (by omega)
+
+/-- Exact powered interval equivalent to 3 < the positive root < 7/2. -/
+theorem unique_root_interval (a : ℕ) (ha : 0<a) :
+    (3^(2*a+1)<mass a ∧ 2^(2*a+1)*mass a<7^(2*a+1)) ↔ a=3 := by
+  constructor
+  · intro h
+    by_cases hh : a<4
+    · interval_cases a <;> norm_num [mass] at h
+      all_goals omega
+    · obtain ⟨t, ht⟩ : ∃ t : ℕ, a=t+4 := ⟨a-4, by omega⟩
+      rw [ht] at h
+      exact (not_lt_of_ge (Nat.le_of_lt (tail_bound t)) h.1).elim
+  · intro h
+    subst a
+    decide
+
+/-- Tight certified decimal bracket for the seventh root of 3024. -/
+theorem seventh_root_bracket :
+    (3142143 : ℕ)^7 < 3024*1000000^7 ∧
+    3024*1000000^7 < (3142144 : ℕ)^7 := by decide
+
+theorem all_in_one :
+    mass 3=3024 ∧
+    (55 : ℤ)^2-1=3024 ∧
+    (55 : ℤ)^2-18^2=2701 ∧
+    (55 : ℤ)^2-19^2=2664 ∧
+    (2701 : ℤ)=37+3*888 ∧
+    (137 : ℤ)-1=136 ∧
+    (888 : ℤ)+136=1024 := by norm_num [mass]
+
+#print axioms index_product
+#print axioms pyramid_factor
+#print axioms frame_and_index
+#print axioms square_bridge
+#print axioms ancient_design_model
+#print axioms ballard_triangle
+#print axioms pell_prime_values
+#print axioms prime_indices
+#print axioms fibonacci_lucas
+#print axioms growth_certificate
+#print axioms tail_bound
+#print axioms unique_root_interval
+#print axioms seventh_root_bracket
+#print axioms all_in_one
+
+end ROVGRID.PyramidalClosure
