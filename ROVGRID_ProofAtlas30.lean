@@ -30,7 +30,7 @@ theorem c02 : proj.length=135 ∧ proj.Nodup := by decide +kernel
 
 def ys (n : Nat) : Nat :=
   ((List.range 4).map fun i => bit n i * bit n (i+4)).sum
-theorem c03 : ((points.map ys).filter (· == 0)).length = 81 := by decide +kernel
+theorem c03 : (List.range 5).map (fun k => (points.filter fun n => ys n == k).length) = [81,108,54,12,1] := by decide +kernel
 theorem pauli_sign : ∀ n : Fin 256, q n.val = (ys n.val % 2 == 0) := by decide +kernel
 
 open ROVGRID.AffineCubeE8 (code weight M G)
@@ -300,9 +300,9 @@ def svg23 := doc "23 | Fibonacci and Lucas sequences"
 def balance (k : Int) := -4*k*(k-2)*(k+2)
 def svg24 := doc "24 | Positive core closure polynomial"
   (edge 35 200 650 200 gray ++ String.join ((List.range 41).map fun i =>
-    let k := ns i-20
-    dot (330+13*k) (200- (k*(k-20)*(k+20))/80) 3 blue) ++
-   textAt 565 220 "k=2" ++ lines ["Residual = -4k(k-2)(k+2)","Only positive root: k=2"] 30 65)
+    let t := ns i
+    dot (50+14*t) (200-(-4*t*(t-20)*(t+20))/1000) 3 blue) ++
+   textAt 330 220 "k=2" ++ lines ["Residual = -4k(k-2)(k+2)","Only positive root: k=2"] 30 65)
 def pellX (a : Nat) := 2*(a-1)^3+1
 def pellY (a : Nat) := a*(a-1)
 def svg25 := doc "25 | Pell equation parameter family"
