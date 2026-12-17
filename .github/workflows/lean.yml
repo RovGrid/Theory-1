@@ -13,18 +13,23 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install pinned Lean toolchain
         run: |
-          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
-          sh /tmp/elan-init.sh -y --default-toolchain none
+          curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          for attempt in 1 2 3; do
+            if sh /tmp/elan-init.sh -y --default-toolchain none; then break; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 5
+          done
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Initialize dependencies
         run: |
           lean --version
           lake update
           lake exe cache get
-      - name: Check all 19 integral and Pell theorems and axiom footprint
+      - name: Check all 33 integral, Pell and pyramidal theorems
         run: |
           set -o pipefail
           lake env lean -DwarningAsError=true ROVGRID_IntegralCanalization.lean | tee /tmp/integral-audit.log
           if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/integral-audit.log; then exit 1; fi
           test "$(grep -Ec 'ROVGRID.IntegralCanalization.* (depends on axioms:|does not depend on any axioms)' /tmp/integral-audit.log)" -eq 9
           test "$(grep -Ec 'ROVGRID.PellCyclotomic.* (depends on axioms:|does not depend on any axioms)' /tmp/integral-audit.log)" -eq 10
+          test "$(grep -Ec 'ROVGRID.PyramidalClosure.* (depends on axioms:|does not depend on any axioms)' /tmp/integral-audit.log)" -eq 14
