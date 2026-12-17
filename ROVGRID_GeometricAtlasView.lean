@@ -25,7 +25,7 @@ private def cell : Svg frame :=
 private def binaryGrid : Svg frame :=
   { elements := (ROVGRID.BooleanDistinction.states.map fun n =>
       let p := ROVGRID.GeometricAtlas.stateXY n
-      circle (20+p.1.toFloat*9,20+p.2.toFloat*9) (.px 3.8)
+      circle (20+p.1.toFloat*9,20+p.2.toFloat*9) (.px 4)
         |>.setFill (if ROVGRID.BooleanDistinction.distinction n
           then (0.1,0.5,0.9) else (0.72,0.72,0.72))).toArray }
 
@@ -62,10 +62,10 @@ private def affineProjection : Svg frame :=
 private def integralCurve : Svg frame :=
   { elements := #[
       polyline ((List.range 71).map (fun i =>
-        let x := i.toFloat/10
-        (20+40*x,20+0.4*(2*x*x*x)))).toArray
+        let x : Float := i.toFloat/10
+        ((20+40*x,20+0.4*(2*x*x*x)) : Point frame))).toArray
         |>.setStroke (0.08,0.32,0.62) (.px 2),
-      polygon #[(220,20),(220,120),(300,294.4),(300,20)]
+      polygon (#[(220.0,20.0),(220.0,120.0),(300.0,294.4),(300.0,20.0)] : Array (Point frame))
         |>.setFill (0.12,0.42,0.72)
     ] }
 
@@ -112,8 +112,8 @@ private def pyramidSection : Svg frame :=
         |>.setStroke (0.34,0.61,0.88) (.px 2),
       line (240,20) (240,300)
         |>.setStroke (0.85,0.85,0.85) (.px 2),
-      text (240,5) "440 cubits" (.px 13),
-      text (255,150) "280" (.px 13)
+      text ((240.0,5.0) : Point frame) "440 cubits" (.px 13),
+      text ((255.0,150.0) : Point frame) "280" (.px 13)
     ] }
 
 #html pyramidSection.toHtml
