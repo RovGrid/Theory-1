@@ -71,6 +71,7 @@ theorem intersection_nat (m r : ℕ) (hr : 0 < r) :
           _ = 458752 := by decide
         exact (by decide : ¬ (593040 : ℕ) ≤ 458752) (hlow.trans hhigh)
       interval_cases m <;> interval_cases r <;> norm_num [shell2] at h
+      exact ⟨rfl, rfl⟩
     · have hm5 : 5 ≤ m := by omega
       obtain ⟨j, hj⟩ : ∃ j : ℕ, m = 5+j := ⟨m-5, by omega⟩
       subst m
@@ -317,9 +318,9 @@ theorem pell_prime_values :
     2*(8 : ℕ)^2+8+1=137 ∧
     Nat.Prime 37 ∧ Nat.Prime 73 ∧ Nat.Prime 137 := by decide
 
-/-- Zero-based prime counts below the three given primes. -/
 set_option maxRecDepth 10000 in
 set_option maxHeartbeats 2000000 in
+/-- Zero-based prime counts below the three given primes. -/
 theorem prime_indices :
     ((Finset.range 37).filter Nat.Prime).card=11 ∧
     ((Finset.range 73).filter Nat.Prime).card=20 ∧
@@ -358,7 +359,8 @@ theorem unique_root_interval (a : ℕ) (ha : 0<a) :
   constructor
   · intro h
     by_cases hh : a<4
-    · interval_cases a <;> norm_num [mass] at h ⊢
+    · interval_cases a <;> norm_num [mass] at h
+      rfl
     · obtain ⟨t, ht⟩ : ∃ t : ℕ, a=t+4 := ⟨a-4, by omega⟩
       rw [ht] at h
       exact (not_lt_of_ge (Nat.le_of_lt (tail_bound t)) h.1).elim
