@@ -71,4 +71,51 @@ private def integralCurve : Svg frame :=
 
 #html integralCurve.toHtml
 
+private def rationalFloat (x : ℚ) : Float := x.num.toFloat/x.den.toFloat
+
+private def boxScreen (p : ℚ × ℚ × ℚ) : Float × Float :=
+  let (x,y,z) := p
+  (40+8*rationalFloat x+4*rationalFloat z,
+    35+8*rationalFloat y+3*rationalFloat z)
+
+private def boxProjection : Svg frame :=
+  { elements :=
+      ((ROVGRID.GeometricAtlas.boxVertices 16).flatMap fun p =>
+        ((ROVGRID.GeometricAtlas.boxVertices 16).filter fun q =>
+          decide ((if p.1 != q.1 then 1 else 0 : Nat) +
+          (if p.2.1 != q.2.1 then 1 else 0 : Nat) +
+          (if p.2.2 != q.2.2 then 1 else 0 : Nat) = 1)).map fun q =>
+            line (boxScreen p) (boxScreen q)
+              |>.setStroke (0.08,0.32,0.62) (.px 2)).toArray }
+
+#html boxProjection.toHtml
+
+/-- Rational lattice points in a diagram local to the selected index.
+Both plotted coordinates are produced by the original N and D functions. -/
+private def latticeProjection : Svg frame :=
+  { elements := ((List.range 13).map fun i =>
+      let t := 660+i
+      let x := (ROVGRID.LatticeGap.D 3 t).toFloat
+      let y := (ROVGRID.LatticeGap.N 3 t).toFloat
+      circle (40+(x-4669)*4,30+(y-14668)*0.7) (.px 4)
+        |>.setFill (if t=666 ∨ t=670 then (0.08,0.32,0.62)
+          else (0.65,0.65,0.65))).toArray }
+
+#html latticeProjection.toHtml
+
+/-- A section of the ideal Giza design (cubits), not a survey of the
+monument. The 440 and 280 values are the documented model parameters. -/
+private def pyramidSection : Svg frame :=
+  { elements := #[
+      polygon #[(20,20),(460,20),(240,300)]
+        |>.setFill (0.08,0.32,0.62)
+        |>.setStroke (0.34,0.61,0.88) (.px 2),
+      line (240,20) (240,300)
+        |>.setStroke (0.85,0.85,0.85) (.px 2),
+      text (240,5) "440 cubits" (.px 13),
+      text (255,150) "280" (.px 13)
+    ] }
+
+#html pyramidSection.toHtml
+
 end ROVGRID.GeometricAtlasView
