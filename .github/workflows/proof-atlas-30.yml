@@ -1,0 +1,41 @@
+name: Thirty proof atlas certificates
+on:
+  push:
+    branches: [review/proof-atlas-30]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean
+        run: |
+          curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Initialize dependencies
+        run: |
+          lake update
+          lake exe cache get
+      - name: Compile verified foundations
+        run: |
+          mkdir -p .lake/build/lib/lean
+          for module in ROVGRID_AffineCubeE8 ROVGRID_GeometricInvariance ROVGRID_IntegralCanalization ROVGRID_MinimalKernel ROVGRID_DynamicClosure; do
+            lake env lean -DwarningAsError=true -o ".lake/build/lib/lean/${module}.olean" "${module}.lean"
+          done
+      - name: Verify certificates and export original SVGs
+        run: |
+          set -o pipefail
+          lake env lean -DwarningAsError=true --run ROVGRID_ProofAtlas30.lean | tee /tmp/proof-atlas.log
+          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/proof-atlas.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.ProofAtlas30.* (depends on axioms:|does not depend on any axioms)' /tmp/proof-atlas.log)" -eq 32
+          test "$(find rovgrid-proof-atlas -name '*.svg' | wc -l)" -eq 30
+          cp /tmp/proof-atlas.log rovgrid-proof-atlas/verification.log
+          cp ROVGRID_ProofAtlas30.lean rovgrid-proof-atlas/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rovgrid-proof-atlas-30
+          path: rovgrid-proof-atlas
