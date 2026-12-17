@@ -49,12 +49,19 @@ theorem split_fiber (q : V → ZMod 2) (h : SplitGeometry q) (x : H) :
     have hc := h.2 x y
     rw [h.1 y, add_zero] at hc
     exact (show ∀ a b c : ZMod 2, a+b=c → a=c+b by decide) _ _ _ hc
-  simp_rw [he]
-  rw [fiber_count]
-  by_cases hx : x=0
-  · subst x
-    simp [h.1 0]
-  · simp [hx]
+  calc
+    (∑ y : H, if q (x,y)=0 then (1:ℕ) else 0) =
+        ∑ y : H, if dot4 x y+q (x,0)=0 then (1:ℕ) else 0 := by
+          apply Finset.sum_congr rfl
+          intro y _
+          rw [he y]
+    _ = _ := by
+      rw [fiber_count]
+      by_cases hx : x=0
+      · subst x
+        rw [h.1 0]
+        decide
+      · simp only [hx, if_false]
 
 theorem split_zero_count (q : V → ZMod 2) (h : SplitGeometry q) :
     zeroCount q = 136 := by
@@ -135,10 +142,16 @@ theorem affine_zero_count (a b : H) :
     zeroCount (affineForm a b) = if dot4 a b=0 then 136 else 120 := by
   unfold zeroCount
   rw [Fintype.sum_prod_type]
-  simp only [affineForm]
-  simp_rw [affine_fiber]
-  revert a b
-  decide +kernel
+  calc
+    (∑ x : H, ∑ y : H, if affineForm a b (x,y)=0 then (1:ℕ) else 0) =
+        ∑ x : H, if x=a then (if dot4 x b=0 then 16 else 0) else 8 := by
+          apply Finset.sum_congr rfl
+          intro x _
+          change (∑ y : H, if dot4 x y+dot4 a y+dot4 x b=0 then (1:ℕ) else 0) = _
+          exact affine_fiber a x (dot4 x b)
+    _ = _ := by
+      revert a b
+      decide +kernel
 
 theorem arf_lock (a b : H) :
     selectedCount (affineForm a b)=136 ↔ dot4 a b=0 := by
