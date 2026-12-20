@@ -35,16 +35,16 @@ theorem classify_boxes (a b c : ℕ) (ha : 0 < a) (hab : a ≤ b)
 def reverse3 (n : ℕ) := (n%10)*100+(n/10%10)*10+n/100
 def eval3 (n b : ℕ) := (n/100)*b*b+(n/10%10)*b+n%10
 def legal3 (n b : ℕ) : Bool := decide (2 ≤ b ∧ n/100 < b ∧ n/10%10 < b ∧ n%10 < b)
-def matches (f : List ℕ) (v : ℕ) := f.map fun n =>
+def radixMatches (f : List ℕ) (v : ℕ) := f.map fun n =>
   (List.range 23).filter fun b => legal3 n b && decide (eval3 n b=v)
 
 theorem reverse_selector : reverse3 160+reverse3 208+reverse3 520=888 ∧
     reverse3 160+reverse3 280+reverse3 448=987 := by decide
 
 theorem radix_selector :
-    ([160,208,520].map (matches [160,208,520])) =
+    ([160,208,520].map (radixMatches [160,208,520])) =
       [[[10],[],[]],[[],[10],[]],[[20],[16],[10]]] ∧
-    ([160,280,448].map (matches [160,280,448])) =
+    ([160,280,448].map (radixMatches [160,280,448])) =
       [[[10],[],[]],[[14],[10],[]],[[],[],[10]]] := by decide
 
 theorem base_bound (v b d e f : ℕ) (hv : v ≤ 520) (hd : 0 < d)

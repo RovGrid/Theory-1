@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - 'ROVGRID_SingleClosure.lean'
+      - 'ROVGRID_V13_ClosureAudit.lean'
       - 'ROVGRID.md'
       - 'discovery/symlean/**'
       - '.github/workflows/symlean.yml'
