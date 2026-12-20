@@ -63,3 +63,9 @@ example (k : ℝ) (hk : 0 < k) :
     · linarith
   · rintro rfl
     norm_num
+
+-- V1.3 projection and radix factorization
+#cas [factor] ((b^2+b+1)-3*(3*n^2+3*n+1))
+example (b n : ℝ) : b^2+b+1-3*(3*n^2+3*n+1)=(b-3*n-1)*(b+3*n+2) := by ring
+#cas [factor] ((n+1)^3-n^3)
+example (n : ℝ) : (n+1)^3-n^3=3*n^2+3*n+1 := by ring

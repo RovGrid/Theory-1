@@ -34,3 +34,11 @@ jobs:
           lake update
           lake exe cache get
           lake build Discovery
+      - name: Verify shared v1.3 closure in isolated project
+        run: |
+          cd discovery/symlean
+          cp ../../ROVGRID_V13_ClosureAudit.lean V13ClosureAudit.lean
+          set -o pipefail
+          lake env lean -DwarningAsError=true V13ClosureAudit.lean | tee /tmp/v13-symlean.log
+          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/v13-symlean.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.V13Audit.* (depends on axioms:|does not depend on any axioms)' /tmp/v13-symlean.log)" -eq 16

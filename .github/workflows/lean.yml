@@ -118,3 +118,9 @@ jobs:
           if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/visual-proof-audit.log; then exit 1; fi
           test "$(grep -Ec 'ROVGRID.VisualProof.* (depends on axioms:|does not depend on any axioms)' /tmp/visual-proof-audit.log)" -eq 3
           lake env lean -DwarningAsError=true ROVGRID_GeometricAtlasView.lean
+      - name: Verify v1.3 integrated closure candidate
+        run: |
+          set -o pipefail
+          lake env lean -DwarningAsError=true ROVGRID_V13_ClosureAudit.lean | tee /tmp/v13-audit.log
+          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/v13-audit.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.V13Audit.* (depends on axioms:|does not depend on any axioms)' /tmp/v13-audit.log)" -eq 16

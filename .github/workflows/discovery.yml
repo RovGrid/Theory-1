@@ -29,3 +29,4 @@ jobs:
       - run: python rovgrid_parity_lock_z3.py
       - run: python rovgrid_necessity_z3.py
       - run: python rovgrid_single_closure_z3.py
+      - run: python rovgrid_v13_closure_z3.py
