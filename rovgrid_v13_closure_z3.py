@@ -33,3 +33,16 @@ for f in [list(map(sum,H)),list(map(sum,zip(*H)))]:
     assert all(sum(int(''.join(str(x).zfill(3)[i] for i in p)) for x in f)==888 for p in permutations(range(3)))
 assert sum([43,38,55])==136 and sum([140,54,830])==1024
 print('PASS: Z3 bounded box classification; independent exact radix, digit, Boolean, matrix and low-bit checks.')
+
+# Exact positive triangular inverse and radix roots, independent of the Lean tactic.
+n=Real('n_v13_chain')
+s=SolverFor('QF_NRA')
+s.add(n>=0,n*(n+1)==272,n!=16)
+assert s.check()==unsat
+for coeff,lin,constant,root in [(1,6,-520,20),(2,0,-512,16),(1,1,-110,10)]:
+    b=Real('b_v13_chain')
+    s=SolverFor('QF_NRA')
+    s.add(b>0,coeff*b*b+lin*b+constant==0,b!=root)
+    assert s.check()==unsat
+assert all(2*(d*(2*d)+d)==2*d*(2*d+1) for d in range(1,100))
+print('PASS: conditional dependency chain algebra; explicit competing cuboid retained.')

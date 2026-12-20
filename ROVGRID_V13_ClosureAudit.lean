@@ -117,3 +117,60 @@ theorem projections_and_faces :
 #print axioms bilingual_values
 #print axioms projections_and_faces
 end ROVGRID.V13Audit
+
+namespace ROVGRID.V13Chain
+theorem triangular_inverse (n : ℚ) (hn : 0 ≤ n) (h : n*(n+1)/2=136) : n=16 := by
+  have hp : (n-16)*(n+17)=0 := by nlinarith
+  rcases mul_eq_zero.mp hp with h1 | h2 <;> linarith
+
+theorem radix_triangle (d : ℕ) : d*(2*d)+d = d*(2*d+1) := by ring
+
+theorem radix_triangle_exact (d : ℤ) :
+    2*(d*(2*d)+d)=(2*d)*(2*d+1) := by ring
+
+theorem face_radix_factor (b : ℤ) :
+    b^2+6*b-520=(b-20)*(b+26) := by ring
+
+theorem face_radix_factor2 (b : ℤ) :
+    2*b^2+8-520=2*(b-16)*(b+16) := by ring
+
+theorem radix_unique_160 (b : ℤ) (hb : 0 < b) (h : b^2+6*b=520) : b=20 := by
+  have hh := face_radix_factor b
+  rw [h,sub_self] at hh
+  rcases mul_eq_zero.mp hh.symm with h1 | h2 <;> linarith
+
+theorem radix_unique_208 (b : ℤ) (hb : 0 < b) (h : 2*b^2+8=520) : b=16 := by
+  have hh := face_radix_factor2 b
+  rw [h,sub_self] at hh
+  rcases mul_eq_zero.mp hh.symm with h0 | h0
+  · norm_num at h0
+  · rcases mul_eq_zero.mp h0 with h1 | h2 <;> linarith
+
+theorem reversal_selects (a b c : ℕ) (ha : 0 < a) (hab : a ≤ b)
+    (hbc : b ≤ c) (hs : a+b+c=54) (hp : a*b+a*c+b*c=888)
+    (hr : V13Audit.reverse3 (a*b)+V13Audit.reverse3 (a*c)+V13Audit.reverse3 (b*c)=888) :
+    a=8 ∧ b=20 ∧ c=26 := by
+  rcases V13Audit.classify_boxes a b c ha hab hbc hs hp with h | ⟨rfl,rfl,rfl⟩
+  · exact h
+  · have hf := V13Audit.reverse_selector.2
+    omega
+
+theorem core_values_not_sufficient :
+    (10:ℕ)+16+28=54 ∧ 10*16+10*28+16*28=888 ∧
+    V13Audit.reverse3 (10*16)+V13Audit.reverse3 (10*28)+V13Audit.reverse3 (16*28)≠888 := by decide
+
+theorem low_bit_normalization :
+    (888:ℕ)/8=111 ∧ 136/8=17 ∧ (111:ℕ) &&& 17=1 ∧
+    17/10+17%10=8 ∧ V13Audit.eval3 88 16=136 := by decide
+
+#print axioms triangular_inverse
+#print axioms radix_triangle
+#print axioms radix_triangle_exact
+#print axioms face_radix_factor
+#print axioms face_radix_factor2
+#print axioms radix_unique_160
+#print axioms radix_unique_208
+#print axioms reversal_selects
+#print axioms core_values_not_sufficient
+#print axioms low_bit_normalization
+end ROVGRID.V13Chain

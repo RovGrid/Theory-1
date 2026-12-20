@@ -124,3 +124,11 @@ jobs:
           lake env lean -DwarningAsError=true ROVGRID_V13_ClosureAudit.lean | tee /tmp/v13-audit.log
           if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/v13-audit.log; then exit 1; fi
           test "$(grep -Ec 'ROVGRID.V13Audit.* (depends on axioms:|does not depend on any axioms)' /tmp/v13-audit.log)" -eq 16
+      - name: Verify actual inter-module dependency chain
+        run: |
+          set -o pipefail
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_V13_ClosureAudit.olean ROVGRID_V13_ClosureAudit.lean | tee /tmp/v13-chain-shared.log
+          lake env lean -DwarningAsError=true ROVGRID_V13_IntegratedChain.lean | tee /tmp/v13-chain-integrated.log
+          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/v13-chain-{shared,integrated}.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.V13Chain.* (depends on axioms:|does not depend on any axioms)' /tmp/v13-chain-shared.log)" -eq 10
+          test "$(grep -Ec 'ROVGRID.V13Integrated.* (depends on axioms:|does not depend on any axioms)' /tmp/v13-chain-integrated.log)" -eq 3

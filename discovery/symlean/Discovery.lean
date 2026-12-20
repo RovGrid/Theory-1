@@ -69,3 +69,10 @@ example (k : ℝ) (hk : 0 < k) :
 example (b n : ℝ) : b^2+b+1-3*(3*n^2+3*n+1)=(b-3*n-1)*(b+3*n+2) := by ring
 #cas [factor] ((n+1)^3-n^3)
 example (n : ℝ) : (n+1)^3-n^3=3*n^2+3*n+1 := by ring
+
+-- General radix triangle and positive-root factors, separately from the matching rule.
+#cas [factor] (b^2+6*b-520)
+#cas [factor] (2*b^2+8-520)
+#cas [factor] (n*(n+1)-272)
+example (n : ℝ) : n*(n+1)-272=(n-16)*(n+17) := by ring
+example (d : ℝ) : 2*(d*(2*d)+d)=2*d*(2*d+1) := by ring
