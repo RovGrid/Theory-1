@@ -1,0 +1,16 @@
+import Hammer
+import ROVGRID_V13_IntegratedChain
+import strict.StrictChain
+
+namespace ROVGRID.AutoProver
+open ROVGRID
+
+/-- Fixed search target: existence AND uniqueness of the nonnegative
+triangular parameter under the already declared shell admissibility. -/
+theorem triangular_parameter_unique (A : ℕ) (k : ℚ)
+    (h : SingleClosure.SingleAdmissible A k) :
+    ∃! n : ℚ, 0 ≤ n ∧ DynamicClosure.q n = FoundationAudit.halfA A k := by
+  __SEARCH_TACTIC__
+
+#print axioms triangular_parameter_unique
+end ROVGRID.AutoProver

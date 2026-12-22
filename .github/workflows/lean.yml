@@ -1,6 +1,9 @@
 name: Lean verification
 on:
   push:
+    paths-ignore:
+      - 'autoprover/**'
+      - '.github/workflows/autoprover.yml'
   pull_request:
   workflow_dispatch:
 concurrency:

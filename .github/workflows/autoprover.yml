@@ -1,0 +1,60 @@
+name: ROVGRID AutoProver (LeanHammer laboratory)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'autoprover/**'
+      - '.github/workflows/autoprover.yml'
+permissions:
+  contents: read
+concurrency:
+  group: rovgrid-autoprover
+  cancel-in-progress: false
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Lean
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Prepare isolated project with LeanHammer
+        run: |
+          set -eu
+          lab="$RUNNER_TEMP/rovgrid-autoprover-project"
+          mkdir -p "$lab"
+          git archive HEAD | tar -x -C "$lab"
+          cat > "$lab/lakefile.toml" <<'EOF'
+          name = "LeanLab"
+          version = "0.1.0"
+          defaultTargets = ["LeanLab"]
+          [[require]]
+          name = "Hammer"
+          git = "https://github.com/JOSHCLUNE/LeanHammer"
+          rev = "93ab54b694b29352ac4a5862cd218a314c4501bd"
+          [[require]]
+          name = "mathlib"
+          scope = "leanprover-community"
+          rev = "v4.36.0"
+          [[lean_lib]]
+          name = "LeanLab"
+          EOF
+          echo "AUTOPROVER_PROJECT=$lab" >> "$GITHUB_ENV"
+          echo "AUTOPROVER_OUT=$RUNNER_TEMP/rovgrid-autoprover-evidence" >> "$GITHUB_ENV"
+      - name: Install and attempt the fixed bridge
+        run: |
+          cd "$AUTOPROVER_PROJECT"
+          python3 autoprover/search.py
+      - name: Upload one consolidated search report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rovgrid-autoprover-evidence
+          path: ${{ runner.temp }}/rovgrid-autoprover-evidence
+          if-no-files-found: warn
