@@ -1,0 +1,24 @@
+name: ROVGRID finite leaf cross-check
+on:
+  push:
+    paths:
+      - 'strict/lean-mm/check_finite_leaves.py'
+      - 'ROVGRID_Euler_Totient.lean'
+      - 'ROVGRID_Hopf160Concrete.lean'
+      - '.github/workflows/finite-leaf-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  finite-leaves:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Independent exact enumeration and rational rank cross-check
+        run: |
+          set -o pipefail
+          python3 strict/lean-mm/check_finite_leaves.py | tee finite-leaves.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: finite-leaves
+          path: finite-leaves.json
