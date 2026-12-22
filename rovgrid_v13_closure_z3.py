@@ -46,3 +46,41 @@ for coeff,lin,constant,root in [(1,6,-520,20),(2,0,-512,16),(1,1,-110,10)]:
     assert s.check()==unsat
 assert all(2*(d*(2*d)+d)==2*d*(2*d+1) for d in range(1,100))
 print('PASS: conditional dependency chain algebra; explicit competing cuboid retained.')
+
+# StrictCandidate regression: use the original shell family, not target constants
+# as premises. Large dimensions use the separately proved Lean power bound;
+# the finite branches below are exact real polynomial queries.
+def strict_unsat(label, *constraints):
+    solver = SolverFor('QF_NRA')
+    solver.add(*constraints)
+    result = solver.check()
+    print(label, result)
+    assert result == unsat, (label, result)
+
+K = Real('strict_scale')
+def shell(a, t):
+    return ((t+1)**(a+1)-(t-1)**(a+1))/(a-1)
+def half(a, k):
+    return shell(a, (a-1)*k)/(a-1)
+def volume(a, k):
+    return (a-1)*((a+1)*k)**a
+for a in (2, 3, 4):
+    balance = shell(a, a*K)+half(a,K)==volume(a,K)
+    strict_unsat('strict finite shell branch '+str(a), K>=1, balance,
+                 K!=2 if a==3 else BoolVal(True))
+N, X, Y, Z, B = Reals('strict_n strict_x strict_y strict_z strict_radix')
+admitted = [K>=1, shell(3,3*K)+half(3,K)==volume(3,K)]
+constructed = [N==8*K, X==N/2, Y==(7*N-1)/3-(N+1),
+               Z==2*(N+1)-N/2, B==3*3+1]
+strict_unsat('strict constructed chain counterexample', *(admitted+constructed),
+    Or(N!=16, N*(N+1)/2!=half(3,K), X!=8, Y!=20, Z!=26,
+       X*Y+X*Z+Y*Z!=shell(3,3*K), Y*Y+6*Y!=Y*Z,
+       2*N*N+8!=Y*Z, B*B+B+1!=3*(3*3**2+3*3+1)))
+witness=SolverFor('QF_NRA')
+witness.add(*(admitted+constructed))
+assert witness.check()==sat
+# Dropping the scale bound is not justified: A=4 admits a subunit root.
+counter=SolverFor('QF_NRA')
+counter.add(K>0,K<1,shell(4,4*K)+half(4,K)==volume(4,K))
+assert counter.check()==sat
+print('SCOPED PASS: strict constructed chain and premise-removal negative control; not a full-corpus certificate.')
