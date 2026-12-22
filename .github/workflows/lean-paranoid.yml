@@ -44,14 +44,34 @@ jobs:
                p in {"strict/StrictChain.lean", "ROVGRID/StrictCandidate.lean"}) and p not in excluded)
           assert {"LeanLab.lean", "strict/StrictChain.lean", "ROVGRID_V13_IntegratedChain.lean",
                   "ROVGRID_GeometricAtlas.lean", "ROVGRID_VisualProof.lean"} <= set(selected)
-          roots = [p[:-5].replace("/", ".") for p in selected if p != "LeanLab.lean"]
+          # Complete is the historical exact union of LastProof and Phase.
+          # Importing all three at once creates duplicate Lean declarations.
+          # Fail closed unless both entire legacy bodies are present verbatim.
+          canonical = "ROVGRID_Complete.lean"
+          aliases = {p: canonical for p in ("ROVGRID_LastProof.lean", "ROVGRID_Phase.lean")}
+          complete = pathlib.Path(canonical).read_text()
+          for legacy in aliases:
+              assert legacy in selected and canonical in selected
+              source = pathlib.Path(legacy).read_text()
+              assert source.startswith("import Mathlib\n")
+              body = source.removeprefix("import Mathlib\n").strip()
+              assert body and body in complete, "Legacy source no longer matches: " + legacy
+          roots = [p[:-5].replace("/", ".") for p in selected if p != "LeanLab.lean" and p not in aliases]
+          # Ensure no transitive local import silently reintroduces a legacy alias.
+          import re
+          for p in selected:
+              if p in aliases:
+                  continue
+              for legacy in aliases:
+                  assert not re.search(r"(?m)^\s*(?:public\s+)?import\s+(?:all\s+)?"+re.escape(legacy[:-5])+r"\b", pathlib.Path(p).read_text()), "Legacy import in "+p
           assert len(roots) >= 35 and len(roots) == len(set(roots))
           updated = original.replace('defaultTargets = ["LeanLab"]', 'defaultTargets = ["LeanLab", "ROVGRIDParanoid"]')
           assert updated != original
           updated += '\n[[lean_lib]]\nname = "ROVGRIDParanoid"\nroots = ' + json.dumps(roots) + '\n'
           assert tomllib.loads(updated)["lean_lib"][-1]["roots"] == roots
           config.write_text(updated)
-          evidence = {"selected_sources": selected, "excluded_visual_entrypoints": sorted(excluded),
+          evidence = {"selected_sources": selected, "exported_roots": ["LeanLab"] + roots,
+              "verbatim_legacy_aliases": aliases, "excluded_visual_entrypoints": sorted(excluded),
               "scope": "tracked root mathematics modules and strict candidate; not Metamath or independent bridge discharge",
               "commit": subprocess.check_output(["git","rev-parse","HEAD"], text=True).strip()}
           pathlib.Path("lake-audit-evidence/scope.json").write_text(json.dumps(evidence, indent=2)+"\n")
