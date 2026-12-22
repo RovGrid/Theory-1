@@ -140,11 +140,9 @@ theorem radix_unique_160 (b : ℤ) (hb : 0 < b) (h : b^2+6*b=520) : b=20 := by
   rcases mul_eq_zero.mp hh.symm with h1 | h2 <;> linarith
 
 theorem radix_unique_208 (b : ℤ) (hb : 0 < b) (h : 2*b^2+8=520) : b=16 := by
-  have hh := face_radix_factor2 b
-  rw [h,sub_self] at hh
-  rcases mul_eq_zero.mp hh.symm with h0 | h0
-  · norm_num at h0
-  · rcases mul_eq_zero.mp h0 with h1 | h2 <;> linarith
+  have hz : (b-16)*(b+16)=0 := by
+    nlinarith [h]
+  rcases mul_eq_zero.mp hz with h1 | h2 <;> linarith
 
 theorem reversal_selects (a b c : ℕ) (ha : 0 < a) (hab : a ≤ b)
     (hbc : b ≤ c) (hs : a+b+c=54) (hp : a*b+a*c+b*c=888)
@@ -152,8 +150,8 @@ theorem reversal_selects (a b c : ℕ) (ha : 0 < a) (hab : a ≤ b)
     a=8 ∧ b=20 ∧ c=26 := by
   rcases V13Audit.classify_boxes a b c ha hab hbc hs hp with h | ⟨rfl,rfl,rfl⟩
   · exact h
-  · have hf := V13Audit.reverse_selector.2
-    omega
+  · exfalso
+    norm_num [V13Audit.reverse3] at hr
 
 theorem core_values_not_sufficient :
     (10:ℕ)+16+28=54 ∧ 10*16+10*28+16*28=888 ∧
