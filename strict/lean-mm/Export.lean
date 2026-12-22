@@ -80,7 +80,7 @@ def exportTheorem (n : Name) : MetaM Json := do
       ("rawStatement", encode info.type), ("trace", trace)]
   | _ => throwError "Expected theorem: {n}"
 
-run_cmd liftTermElabM do
+run_cmd do
   let names : Array Name := #[
     ``ROVGRID.EulerTotient.all_identities_hold,
     ``ROVGRID.EulerTotient.mutation_totient_bridge,
@@ -89,7 +89,7 @@ run_cmd liftTermElabM do
     ``ROVGRID.EulerTotient.rank_gap,
     ``ROVGRID.EulerTotient.euler_deficit,
     ``ROVGRID.EulerTotient.double_euler_closure]
-  let rows ← names.mapM exportTheorem
+  let rows ← liftTermElabM (liftM (names.mapM exportTheorem : MetaM (Array Json)))
   liftIO <| IO.FS.writeFile "lean-mm-evidence/kernel-terms.json" (Json.arr rows).compress
 
 end ROVGRID.MetamathBridge

@@ -20,9 +20,13 @@ elif name == "Metamath":
         return run([exe], stdin=f'read "{f}"\nverify proof *\nexit\n', allow_failure=True)
     p, q = verify(good), verify(bad)
     marker = "all proofs in the database were verified"
-    assert p.returncode == 0 and marker in p.stdout.lower(), "positive proof not confirmed"
-    out = q.stdout.lower()
-    assert marker not in out and "rg-invalid-control" in out and ("error" in out or "does not match" in out), "negative proof not confirmed"
+    # The CLI also prints that summary after reporting an invalid proof.
+    # Require absence of diagnostics on the positive database, and exactly
+    # the intended proof-result mismatch (not a parser error) on the negative.
+    positive = p.stdout.lower()
+    negative = q.stdout.lower()
+    assert p.returncode == 0 and marker in positive and "?error" not in positive and "?fatal" not in positive, "positive proof not confirmed"
+    assert negative.count("?error") == 1 and "?fatal" not in negative and "?error on line" in negative and 'label "rg-invalid-control", type "$p":' in negative and "does not match the statement being proved" in negative, "negative proof rejection not confirmed"
     print("SCOPED_PASS: Metamath ground arithmetic and negative control")
     sys.exit(0)
 else:

@@ -108,7 +108,7 @@ for i,row in enumerate(rows):
         hs=[f"{ren[d[0]]} $e |- {' '.join(formula(d[2]))} $." for d in deps.values()]
         label=f"rg-theorem-{i}"
         ps=[ren.get(p,p) for p in proof]
-        blocks.append((chr(36)+"{\n"+"\n".join(hs)+f"\n{label} $p |- {' '.join(fs)} $= {' '.join(ps)} $.\n$}\n",label,fs))
+        blocks.append((chr(36)+"{\n"+"\n".join(hs)+f"\n{label} $p |- {' '.join(fs)} $= {' '.join(ps)} $.\n$}}\n",label,fs))
         reports.append({"name":row["name"],"label":label,"status":"CONDITIONAL_TRANSLATION" if deps else "CLOSED_FRAGMENT_TRANSLATION","dependencies":[{"name":d[1],"statement":d[2]} for d in deps.values()]})
     except ValueError as e:
         reports.append({"name":row["name"],"status":"BLOCKED","reason":str(e)})

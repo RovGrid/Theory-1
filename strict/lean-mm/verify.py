@@ -17,9 +17,14 @@ elif name=="Metamath":
     def verify(f):
         return run([exe],stdin=f'read "{f}"\nverify proof *\nexit\n',allow_failure=True)
     p,q=verify(good),verify(bad)
-    marker="all proofs in the database were verified"
-    assert p.returncode==0 and marker in p.stdout.lower()
-    assert marker not in q.stdout.lower() and "rg-theorem-0" in q.stdout.lower() and ("error" in q.stdout.lower() or "does not match" in q.stdout.lower())
+    marker = "all proofs in the database were verified"
+    # The CLI also prints that summary after reporting an invalid proof.
+    # Require absence of diagnostics on the positive database, and exactly
+    # the intended proof-result mismatch (not a parser error) on the negative.
+    positive = p.stdout.lower()
+    negative = q.stdout.lower()
+    assert p.returncode == 0 and marker in positive and "?error" not in positive and "?fatal" not in positive, "positive proof not confirmed"
+    assert negative.count("?error") == 1 and "?fatal" not in negative and "?error on line" in negative and 'label "rg-theorem-0", type "$p":' in negative and "does not match the statement being proved" in negative, "negative proof rejection not confirmed"
     print("SCOPED_PASS: conditional Lean proof-term fragment")
     sys.exit(0)
 else:
