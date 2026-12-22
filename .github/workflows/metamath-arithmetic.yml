@@ -1,0 +1,25 @@
+name: ROVGRID Metamath arithmetic reconstruction
+on:
+  push:
+    paths:
+      - 'strict/metamath/rovgrid-arithmetic.mm'
+      - 'strict/metamath/verify_arithmetic.py'
+      - '.github/workflows/metamath-arithmetic.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  arithmetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        checker: [Metamath, Metamath-Knife, MMVerify]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check arithmetic proofs and false conclusion
+        run: python strict/metamath/verify_arithmetic.py "${{ matrix.checker }}"
