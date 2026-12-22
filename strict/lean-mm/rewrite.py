@@ -102,7 +102,8 @@ def contextual(a,b,x,y,p):
 # rule whose premise is an addition equality (therefore nonnegative).
 @functools.lru_cache(None)
 def normalize(t):
-    if val(t) is not None or len(t)==1: return t,refl(t)
+    v=val(t)
+    if len(t)==1 or (v is not None and t==num(v)): return t,refl(t)
     op=t[0]; children=[normalize(c) for c in t[1:]]
     mid=(op,)+tuple(c[0] for c in children)
     p=congr(t,mid,[c[1] for c in children])
