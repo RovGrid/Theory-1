@@ -8,9 +8,11 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Install pinned Lean toolchain
         run: |
           curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
@@ -132,3 +134,49 @@ jobs:
           if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/v13-chain-{shared,integrated}.log; then exit 1; fi
           test "$(grep -Ec 'ROVGRID.V13Chain.* (depends on axioms:|does not depend on any axioms)' /tmp/v13-chain-shared.log)" -eq 10
           test "$(grep -Ec 'ROVGRID.V13Integrated.* (depends on axioms:|does not depend on any axioms)' /tmp/v13-chain-integrated.log)" -eq 3
+
+      - name: Strict native kernel audit and negative controls
+        id: strict_native
+        run: python3 strict/native_check.py
+      - name: Result-Graph — pinned port and dependency extraction
+        if: always() && steps.strict_native.outcome == 'success'
+        continue-on-error: true
+        run: python3 strict/run_tools.py Result-Graph
+      - name: LeanDepViz — pinned port and dependency extraction
+        if: always() && steps.strict_native.outcome == 'success'
+        continue-on-error: true
+        run: python3 strict/run_tools.py LeanDepViz
+      - name: LeanParanoia — pinned port and theorem audit
+        if: always() && steps.strict_native.outcome == 'success'
+        continue-on-error: true
+        run: python3 strict/run_tools.py LeanParanoia
+      - name: Lean4Checker — built-in kernel replay
+        if: always() && steps.strict_native.outcome == 'success'
+        continue-on-error: true
+        run: python3 strict/run_tools.py Lean4Checker
+      - name: SafeVerify — frozen reference comparison
+        if: always() && steps.strict_native.outcome == 'success'
+        continue-on-error: true
+        run: python3 strict/run_tools.py SafeVerify
+      - name: Metamath — positive and negative smoke checks
+        if: always()
+        continue-on-error: true
+        run: python3 strict/run_tools.py Metamath
+      - name: Metamath-Knife — positive and negative smoke checks
+        if: always()
+        continue-on-error: true
+        run: python3 strict/run_tools.py Metamath-Knife
+      - name: MMVerify — positive and negative smoke checks
+        if: always()
+        continue-on-error: true
+        run: python3 strict/run_tools.py MMVerify
+      - name: Upload strict verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rovgrid-strict-evidence
+          path: strict-evidence
+          if-no-files-found: error
+      - name: Reject incomplete full-corpus closure
+        if: always()
+        run: python3 strict/check.py
