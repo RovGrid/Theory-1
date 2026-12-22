@@ -1,0 +1,56 @@
+name: ROVGRID Lean to Metamath proof-term bridge
+on:
+  push:
+    paths:
+      - 'strict/lean-mm/**'
+      - '.github/workflows/lean-mm.yml'
+      - 'ROVGRID_Euler_Totient.lean'
+      - 'ROVGRID_Hopf160Concrete.lean'
+      - 'lean-toolchain'
+      - 'lakefile.toml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Extract actual kernel terms from original modules
+        run: |
+          set -euo pipefail
+          lake update --keep-toolchain
+          lake exe cache get
+          mkdir -p .lake/build/lib/lean lean-mm-evidence
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_Hopf160Concrete.olean ROVGRID_Hopf160Concrete.lean
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_Euler_Totient.olean ROVGRID_Euler_Totient.lean
+          lake env lean strict/lean-mm/Export.lean
+          python3 strict/lean-mm/translate.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lean-mm-evidence
+          path: lean-mm-evidence
+          if-no-files-found: error
+  verify:
+    needs: export
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        checker: [Metamath, Metamath-Knife, MMVerify]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: lean-mm-evidence
+          path: lean-mm-evidence
+      - name: Verify translated term and negative control
+        run: python3 strict/lean-mm/verify.py "${{ matrix.checker }}"
