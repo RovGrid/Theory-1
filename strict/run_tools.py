@@ -55,17 +55,28 @@ def build_lean(name):
         cli='require Cli from git\n  "https://github.com/leanprover/lean4-cli.git" @ "v4.27.0"\n'
         assert cli in source
         p.write_text(source.replace(cli,"").replace('"v4.27.0"','"v4.36.0"'))
-        # New CollectAxioms API requires an explicit imported-axiom lookup.
+        # Use the public, kernel-derived axiom API in Lean 4.36.
+        # Preserve every axiom returned by Lean and the original allowlist.
         p=dest/"Main.lean"
         source=p.read_text()
-        before="(CollectAxioms.collect ci.name)"
-        after="(CollectAxioms.collect (fun e => (exportedAxiomsExt.getState (asyncMode := .mainOnly) e).find? e) ci.name)"
-        assert before in source
-        source=source.replace(before,after)
-        before2="(CollectAxioms.collect name)"
-        after2="(CollectAxioms.collect (fun e => (exportedAxiomsExt.getState (asyncMode := .mainOnly) e).find? e) name)"
-        assert before2 in source
-        p.write_text(source.replace(before2,after2))
+        changes=[
+            ("def processFileDeclarations (env : Environment) : HashMap Name Info := Id.run do",
+             "def processFileDeclarations (env : Environment) : IO (HashMap Name Info) := do",1),
+            ("let (_, s) := (CollectAxioms.collect ci.name).run env |>.run {}",
+             "let axs ← (Lean.collectAxioms ci.name : CoreM (Array Name)).toIO' {fileName := \"\", fileMap := default} {env := env}",1),
+            ("out := out.insert ci.name ⟨ci, s.axioms⟩",
+             "out := out.insert ci.name ⟨ci, axs⟩",1),
+            ("return (processFileDeclarations env, env)",
+             "return (← processFileDeclarations env, env)",2),
+            ("let (_, s) := (CollectAxioms.collect name).run submissionEnv |>.run {}",
+             "let axs ← (Lean.collectAxioms name : CoreM (Array Name)).toIO' {fileName := \"\", fileMap := default} {env := submissionEnv}",1),
+            ("supplementedDecls := supplementedDecls.insert name ⟨ci, s.axioms⟩",
+             "supplementedDecls := supplementedDecls.insert name ⟨ci, axs⟩",1),
+        ]
+        for before,after,count in changes:
+            assert source.count(before)==count, before
+            source=source.replace(before,after)
+        p.write_text(source)
     run(["lake","update","--keep-toolchain"],dest)
     if name=="LeanParanoia":
         p=dest/".lake/packages/lean4checker/Lean4Checker/Replay.lean"
@@ -108,8 +119,15 @@ def lean_tool(name):
         report=OUT/"safeverify.json"
         run(["lake","env",bins/"safe_verify","--save",report,ref,LIB/"ROVGRID_V13_IntegratedChain.olean"])
         rows=json.loads(report.read_text())
-        if not isinstance(rows,list) or not rows or any(r.get("failureMode") is not None for r in rows):
-            raise RuntimeError("missing or failed reference comparisons")
+        if not isinstance(rows,list) or not rows:
+            raise RuntimeError("missing reference comparisons")
+        # SafeVerify exports HashMap.toArray: [declarationName, outcome] pairs.
+        for row in rows:
+            if not isinstance(row,list) or len(row)!=2 or not isinstance(row[1],dict):
+                raise RuntimeError("unexpected reference comparison format")
+            outcome=row[1]
+            if outcome.get("failureMode") is not None or outcome.get("solutionInfo") is None or outcome.get("targetInfo") is None:
+                raise RuntimeError("missing or failed reference comparison")
     else: raise RuntimeError("unknown checker")
     return "SCOPED_PASS"
 def mm_tool(name):
@@ -132,7 +150,7 @@ def mm_tool(name):
             raise RuntimeError("positive fixture not confirmed")
         # Require a proof-specific diagnostic, not a READ/command failure.
         bad_output=q.stdout.lower()
-        if marker in bad_output or not ("unification with the hypotheses" in bad_output or "does not match the statement being proved" in bad_output):
+        if marker in bad_output or not ("unification with the hypotheses" in bad_output or "does not match the statement being proved" in bad_output or ("?error on line" in bad_output and 'label "chain", type "$p"' in bad_output and "cannot be unified" in bad_output and "at proof step" in bad_output)):
             raise RuntimeError("invalid proof rejection not confirmed")
         return "SMOKE_PASS"
     run(cmd(good))
