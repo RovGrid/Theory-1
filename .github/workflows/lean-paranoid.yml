@@ -1,0 +1,87 @@
+name: ROVGRID Lake multi-kernel audit
+on:
+  push:
+    paths:
+      - '**.lean'
+      - 'lakefile.toml'
+      - 'lean-toolchain'
+      - '.github/workflows/lean-paranoid.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rovgrid-lake-paranoid-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  multi-kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean and sandbox
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Configure explicit mathematical module coverage
+        run: |
+          mkdir -p lake-audit-evidence
+          python3 - <<'PY'
+          import json, pathlib, subprocess, tomllib
+          config = pathlib.Path("lakefile.toml")
+          original = config.read_text()
+          parsed = tomllib.loads(original)
+          assert parsed["defaultTargets"] == ["LeanLab"]
+          assert sum(lib["name"] == "LeanLab" for lib in parsed["lean_lib"]) == 1
+          # Rendering and interactive UI entry points are verified by the existing
+          # atlas workflow; the formal visual proof module remains included.
+          excluded = {"ROVGRID_AtlasExport.lean", "ROVGRID_ExportSvg.lean", "ROVGRID_GeometricAtlasView.lean"}
+          tracked = subprocess.check_output(["git", "ls-files", "-z"], text=True).split("\0")
+          selected = sorted(p for p in tracked if p.endswith(".lean") and
+              (("/" not in p and (p.startswith("ROVGRID_") or p == "LeanLab.lean")) or
+               p in {"strict/StrictChain.lean", "ROVGRID/StrictCandidate.lean"}) and p not in excluded)
+          assert {"LeanLab.lean", "strict/StrictChain.lean", "ROVGRID_V13_IntegratedChain.lean",
+                  "ROVGRID_GeometricAtlas.lean", "ROVGRID_VisualProof.lean"} <= set(selected)
+          roots = [p[:-5].replace("/", ".") for p in selected if p != "LeanLab.lean"]
+          assert len(roots) >= 35 and len(roots) == len(set(roots))
+          updated = original.replace('defaultTargets = ["LeanLab"]', 'defaultTargets = ["LeanLab", "ROVGRIDParanoid"]')
+          assert updated != original
+          updated += '\n[[lean_lib]]\nname = "ROVGRIDParanoid"\nroots = ' + json.dumps(roots) + '\n'
+          assert tomllib.loads(updated)["lean_lib"][-1]["roots"] == roots
+          config.write_text(updated)
+          evidence = {"selected_sources": selected, "excluded_visual_entrypoints": sorted(excluded),
+              "scope": "tracked root mathematics modules and strict candidate; not Metamath or independent bridge discharge",
+              "commit": subprocess.check_output(["git","rev-parse","HEAD"], text=True).strip()}
+          pathlib.Path("lake-audit-evidence/scope.json").write_text(json.dumps(evidence, indent=2)+"\n")
+          pathlib.Path("lake-audit-evidence/lakefile.toml").write_text(updated)
+          print(json.dumps(evidence, indent=2))
+          PY
+      - name: Initialize pinned dependencies and record checker availability
+        run: |
+          set -euo pipefail
+          lean --version | tee lake-audit-evidence/lean-version.txt
+          lake update --keep-toolchain
+          lake exe cache get
+          cp lake-manifest.json lake-audit-evidence/lake-manifest.json
+          bin="$(lean --print-prefix)/bin"
+          for tool in leanexport leanchecker leanchecker-paranoid lean4lean nanoda_bin con-leche con-ron; do
+            test -x "$bin/$tool"
+            sha256sum "$bin/$tool"
+          done | tee lake-audit-evidence/checker-sha256.txt
+      - name: Run all bundled kernels in the official sandbox
+        run: |
+          set -o pipefail
+          lake check --paranoid 2>&1 | tee lake-audit-evidence/paranoid.log
+      - name: Record successful multi-kernel scope
+        run: |
+          echo 'Lake check --paranoid passed for the listed mathematical module roots.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'This is not a certificate of discharged bridge premises, Metamath translation, or physical claims.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rovgrid-lake-multi-kernel-evidence
+          path: lake-audit-evidence
+          if-no-files-found: error
