@@ -143,7 +143,7 @@ def mm_tool(name):
         exes=[p for p in [dest/"metamath",dest/"build/src/metamath"] if p.is_file() and os.access(p,os.X_OK)]
         if not exes: raise RuntimeError("metamath executable not found")
         def verify(f):
-            return run([exes[0]],stdin=f'read "{f}"\nverify proof *\nexit\n',allow_failure=True)
+            return run([exes[0]],stdin=f'set scroll continuous\nread "{f}"\nverify proof *\nexit\n',allow_failure=True)
         p=verify(good); q=verify(bad)
         marker="all proofs in the database were verified"
         if p.returncode or marker not in p.stdout.lower():

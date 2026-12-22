@@ -15,7 +15,7 @@ elif name=="Metamath":
     run(["bash","build.sh"],dest)
     exe=next(p for p in [dest/"metamath",dest/"build/src/metamath"] if p.is_file() and os.access(p,os.X_OK))
     def verify(f):
-        return run([exe],stdin=f'read "{f}"\nverify proof *\nexit\n',allow_failure=True)
+        return run([exe],stdin=f'set scroll continuous\nread "{f}"\nverify proof *\nexit\n',allow_failure=True)
     p,q=verify(good),verify(bad)
     marker = "all proofs in the database were verified"
     # The CLI also prints that summary after reporting an invalid proof.
