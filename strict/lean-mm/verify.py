@@ -4,8 +4,10 @@ sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
 from run_tools import fetch,run,ROOT
 name=sys.argv[1]
 dest=fetch(name)
-good=ROOT/"lean-mm-evidence/translated.mm"
-bad=ROOT/"lean-mm-evidence/invalid.mm"
+mode=sys.argv[2] if len(sys.argv)>2 else "original"
+assert mode in ("original","rewrite")
+good=ROOT/("lean-mm-evidence/rewrite.mm" if mode=="rewrite" else "lean-mm-evidence/translated.mm")
+bad=ROOT/("lean-mm-evidence/rewrite-invalid.mm" if mode=="rewrite" else "lean-mm-evidence/invalid.mm")
 if name=="MMVerify":
     cmd=lambda f:[sys.executable,dest/"mmverify.py",f]
 elif name=="Metamath-Knife":

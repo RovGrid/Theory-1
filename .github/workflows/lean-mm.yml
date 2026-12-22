@@ -32,6 +32,7 @@ jobs:
           lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_Euler_Totient.olean ROVGRID_Euler_Totient.lean
           lake env lean strict/lean-mm/Export.lean
           python3 strict/lean-mm/translate.py
+          python3 strict/lean-mm/rewrite.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -53,4 +54,6 @@ jobs:
           name: lean-mm-evidence
           path: lean-mm-evidence
       - name: Verify translated term and negative control
-        run: python3 strict/lean-mm/verify.py "${{ matrix.checker }}"
+        run: |
+          python3 strict/lean-mm/verify.py "${{ matrix.checker }}"
+          python3 strict/lean-mm/verify.py "${{ matrix.checker }}" rewrite

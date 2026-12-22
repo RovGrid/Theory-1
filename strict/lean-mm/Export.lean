@@ -80,6 +80,10 @@ def exportTheorem (n : Name) : MetaM Json := do
       ("rawStatement", encode info.type), ("trace", trace)]
   | _ => throwError "Expected theorem: {n}"
 
+def exportType (n : Name) : MetaM Json := do
+  let info ← getConstInfo n
+  return Json.mkObj [("name", toJson n.toString), ("rawStatement", encode info.type)]
+
 run_cmd do
   let names : Array Name := #[
     ``ROVGRID.EulerTotient.all_identities_hold,
@@ -91,5 +95,15 @@ run_cmd do
     ``ROVGRID.EulerTotient.double_euler_closure]
   let rows ← liftTermElabM (liftM (names.mapM exportTheorem : MetaM (Array Json)))
   liftIO <| IO.FS.writeFile "lean-mm-evidence/kernel-terms.json" (Json.arr rows).compress
+  let leafNames : Array Name := #[
+    ``ROVGRID.EulerTotient.phi136,
+    ``ROVGRID.EulerTotient.phi888,
+    ``ROVGRID.EulerTotient.phi1024,
+    ``ROVGRID.EulerTotient.codon_count,
+    ``ROVGRID.EulerTotient.mutation_edges,
+    ``ROVGRID.Hopf160Concrete.rank_P,
+    ``ROVGRID.Hopf160Concrete.rank_Q]
+  let leafRows ← liftTermElabM (liftM (leafNames.mapM exportType : MetaM (Array Json)))
+  liftIO <| IO.FS.writeFile "lean-mm-evidence/dependency-types.json" (Json.arr leafRows).compress
 
 end ROVGRID.MetamathBridge
