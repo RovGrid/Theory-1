@@ -31,7 +31,16 @@ def build_lean(name):
     dest=fetch(name)
     # Port the checker, never downgrade the ROVGRID project.
     (dest/"lean-toolchain").write_text(LOCK["project_toolchain"]+"\n")
+    if name=="LeanDepViz":
+        p=dest/"LeanDepViz/Main.lean"
+        source=p.read_text()
+        assert source.count("String.trim")==2 and source.count("part.trim")==1
+        p.write_text(source.replace("part.trim","part.trimAscii.copy").replace("String.trim","(fun s : String => s.trimAscii.copy)"))
     if name=="LeanParanoia":
+        p=dest/"LeanParanoia/Checker.lean"
+        source=p.read_text()
+        assert source.count("line.trim.startsWith")==1
+        p.write_text(source.replace("line.trim.startsWith","line.trimAscii.copy.startsWith"))
         # Pin the legacy replay library before applying the 4.36 API port.
         p=dest/"lakefile.toml"
         source=p.read_text()
@@ -41,14 +50,22 @@ def build_lean(name):
         p=dest/"lakefile.lean"
         source=p.read_text()
         assert source.count('"v4.27.0"')==2
-        p.write_text(source.replace('"v4.27.0"','"v4.36.0"'))
+        # Cli must come transitively from the pinned Mathlib manifest: a direct
+        # requirement under a different URL makes the cache reject the workspace.
+        cli='require Cli from git\n  "https://github.com/leanprover/lean4-cli.git" @ "v4.27.0"\n'
+        assert cli in source
+        p.write_text(source.replace(cli,"").replace('"v4.27.0"','"v4.36.0"'))
         # New CollectAxioms API requires an explicit imported-axiom lookup.
         p=dest/"Main.lean"
         source=p.read_text()
         before="(CollectAxioms.collect ci.name)"
         after="(CollectAxioms.collect (fun e => (exportedAxiomsExt.getState (asyncMode := .mainOnly) e).find? e) ci.name)"
         assert before in source
-        p.write_text(source.replace(before,after))
+        source=source.replace(before,after)
+        before2="(CollectAxioms.collect name)"
+        after2="(CollectAxioms.collect (fun e => (exportedAxiomsExt.getState (asyncMode := .mainOnly) e).find? e) name)"
+        assert before2 in source
+        p.write_text(source.replace(before2,after2))
     run(["lake","update","--keep-toolchain"],dest)
     if name=="LeanParanoia":
         p=dest/".lake/packages/lean4checker/Lean4Checker/Replay.lean"
@@ -108,11 +125,15 @@ def mm_tool(name):
         exes=[p for p in [dest/"metamath",dest/"build/src/metamath"] if p.is_file() and os.access(p,os.X_OK)]
         if not exes: raise RuntimeError("metamath executable not found")
         def verify(f):
-            return run([exes[0]],stdin=f"read {f}\nverify proof *\nexit\n",allow_failure=True)
+            return run([exes[0]],stdin=f'read "{f}"\nverify proof *\nexit\n',allow_failure=True)
         p=verify(good); q=verify(bad)
-        if p.returncode or "?error" in p.stdout.lower() or "verified" not in p.stdout.lower():
+        marker="all proofs in the database were verified"
+        if p.returncode or marker not in p.stdout.lower():
             raise RuntimeError("positive fixture not confirmed")
-        if not q.returncode and "?error" not in q.stdout.lower(): raise RuntimeError("invalid proof not rejected")
+        # Require a proof-specific diagnostic, not a READ/command failure.
+        bad_output=q.stdout.lower()
+        if marker in bad_output or not ("unification with the hypotheses" in bad_output or "does not match the statement being proved" in bad_output):
+            raise RuntimeError("invalid proof rejection not confirmed")
         return "SMOKE_PASS"
     run(cmd(good))
     p=run(cmd(bad),allow_failure=True)

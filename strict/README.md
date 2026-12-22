@@ -11,3 +11,6 @@ Run native check after building dependencies using the existing workflow. See st
 
 ## First integration audit and repair
 Run 50986959541 established scoped native and kernel replay, Result-Graph, and the Knife/MMVerify smoke tests. The remaining four integration blockers were identified in its logs: missing explicit depviz target, legacy replay API, old SafeVerify Mathlib/Cli versions, and Metamath executable path. The adapters now attempt specific version ports and corrected executable targets; no proof checks are disabled. These repairs require fresh verification. Concurrency prevents simultaneous Lean jobs on the same ref; no automatic failure retry is installed.
+
+## Second integration repair
+Run 50991888285 again passed the native proofs, kernel replay and Result-Graph. The remaining ports now address the removed String.trim API, the duplicate Cli dependency and both axiom API call sites in SafeVerify, and Metamath's quoted filename syntax. Its negative control must report a proof-specific error. Run 50993641271 built Hammer but stopped on the Archive dependency; the isolated laboratory now explicitly builds the same Archive module as the verified main workflow. These changes are not yet certified. No formal baseline source was edited.

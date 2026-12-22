@@ -54,6 +54,10 @@ def main():
         rc,_=run(["lake","build","Hammer"],900,"hammer-build.log")
         if rc: raise RuntimeError("Hammer build failed")
         if (ROOT/"lake-manifest.json").exists(): shutil.copy2(ROOT/"lake-manifest.json",OUT/"lake-manifest.json")
+        # Match the verified main workflow: Archive is outside Mathlib's
+        # umbrella import and needs an explicit build target.
+        rc,_=run(["lake","build","Archive.Wiedijk100Theorems.PerfectNumbers"],600,"archive-build.log")
+        if rc: raise RuntimeError("Archive dependency build failed")
         compile_dependencies()
         template=(HERE/"Goal.lean.in").read_text()
         assert template.count("__SEARCH_TACTIC__")==1
