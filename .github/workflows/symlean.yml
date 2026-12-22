@@ -35,6 +35,7 @@ jobs:
           lake update
           lake exe cache get
           lake build Discovery
+          lake env lean -DwarningAsError=true StrictRegression.lean
       - name: Verify shared v1.3 closure in isolated project
         run: |
           cd discovery/symlean
