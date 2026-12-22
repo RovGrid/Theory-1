@@ -41,6 +41,62 @@ def build_lean(name):
         source=p.read_text()
         assert source.count("line.trim.startsWith")==1
         p.write_text(source.replace("line.trim.startsWith","line.trimAscii.copy.startsWith"))
+        # Port replay to the upstream Lean 4.36.0 LeanChecker.lean algorithm.
+        # Read all olean parts; the most private part subsumes prior parts.
+        checker=p.read_text()
+        checker=checker.replace("import Lean4Checker.Replay\n","import Lean.Replay\n")
+        start=checker.index("      let (mod, region) ← readModuleData mFile")
+        end=checker.index("      region.free",start)+len("      region.free")
+        checker=checker[:start]+"""      let mut fnames := #[mFile]
+      let sFile := OLeanLevel.server.adjustFileName mFile
+      if (← sFile.pathExists) then
+        fnames := fnames.push sFile
+        let pFile := OLeanLevel.private.adjustFileName mFile
+        if (← pFile.pathExists) then
+          fnames := fnames.push pFile
+      let parts ← readModuleDataParts fnames
+      if h : parts.size = 0 then
+        throw <| IO.userError "failed to read module data"
+      else
+        let (mod, _) := parts[0]
+        let (_, s) ← importModulesCore mod.imports |>.run
+        let baseEnv ← finalizeImport s mod.imports {} 0 false false (isModule := true)
+        let mut newConstants := {}
+        for constName in parts[parts.size-1].1.constNames, ci in parts[parts.size-1].1.constants do
+          newConstants := newConstants.insert constName ci
+        discard <| baseEnv.toKernelEnv.replay newConstants
+        baseEnv.freeRegions
+""".rstrip()+checker[end:]
+        # Retain all legacy checks, including the runtime implementation walk.
+        # Independently record the official kernel axiom list and a type/body
+        # only walk so compiler implementation edges cannot be confused with
+        # logical dependencies. No result is suppressed or reclassified PASS.
+        anchor="    let failuresRef ← IO.mkRef #[]"
+        assert checker.count(anchor)==1
+        checker=checker.replace(anchor,"""    let kernelAxioms ← (Lean.collectAxioms name : CoreM (Array Name)).toIO' {fileName := "", fileMap := default} {env := env}
+    IO.println s!"KERNEL_AXIOMS {name}: {kernelAxioms}"
+    let logicalIssues ← IO.mkRef (#[] : Array String)
+    let logicalVisitor (depName : Name) (depInfo : ConstantInfo) : IO (Option CheckFailure) := do
+      if depInfo.isUnsafe then
+        logicalIssues.modify (·.push s!"unsafe: {depName}")
+      if depInfo.isPartial then
+        logicalIssues.modify (·.push s!"partial: {depName}")
+      if isAxiom depInfo then
+        logicalIssues.modify (·.push s!"axiom: {depName}")
+      return none
+    let (_, logicalDeps) ← visitTransitiveDeps env name logicalVisitor (allowOpaqueBodies := true) (followCompilerImpl := false)
+    IO.println s!"TYPE_BODY_WALK {name}: {logicalDeps.toList.length} declarations; issues: {← logicalIssues.get}"
+"""+anchor)
+        p.write_text(checker)
+        helper=dest/"LeanParanoia/Helpers.lean"
+        source=helper.read_text()
+        before="(allowOpaqueBodies : Bool := true) : IO (Option CheckFailure × NameSet) := do"
+        assert source.count(before)==1
+        source=source.replace(before,"(allowOpaqueBodies : Bool := true) (followCompilerImpl : Bool := true) : IO (Option CheckFailure × NameSet) := do")
+        before="match Lean.Compiler.implementedByAttr.getParam? env current with"
+        assert source.count(before)==1
+        source=source.replace(before,"match (if followCompilerImpl then Lean.Compiler.implementedByAttr.getParam? env current else none) with")
+        helper.write_text(source)
         # Pin the legacy replay library before applying the 4.36 API port.
         p=dest/"lakefile.toml"
         source=p.read_text()
@@ -106,9 +162,13 @@ def lean_tool(name):
         run(["lake","env",bins/"depviz","--roots","strict.StrictChain","--json-out",OUT/"depviz.json","--dot-out",OUT/"depviz.dot"])
         if not (OUT/"depviz.json").stat().st_size: raise RuntimeError("empty graph")
     elif name=="LeanParanoia":
+        failures=[]
         for n in ["derived_triangular","derived_cyclotomic","derived_face_compatibility","constructed_chain"]:
-            p=run(["lake","env",bins/"paranoia","ROVGRID.StrictCandidate."+n])
-            if not json.loads(p.stdout.strip().splitlines()[-1]).get("success"): raise RuntimeError("checker did not certify theorem")
+            p=run(["lake","env",bins/"paranoia","ROVGRID.StrictCandidate."+n],allow_failure=True)
+            (OUT/("paranoia-"+n+".log")).write_text(p.stdout)
+            if p.returncode or not json.loads(p.stdout.strip().splitlines()[-1]).get("success"):
+                failures.append(n)
+        if failures: raise RuntimeError("legacy checker rejected: "+", ".join(failures))
     elif name=="SafeVerify":
         # Compile the independently frozen reference source, then compare its declarations.
         target=OUT/"reference"; target.mkdir(exist_ok=True)
@@ -146,11 +206,11 @@ def mm_tool(name):
             return run([exes[0]],stdin=f'set scroll continuous\nread "{f}"\nverify proof *\nexit\n',allow_failure=True)
         p=verify(good); q=verify(bad)
         marker="all proofs in the database were verified"
-        if p.returncode or marker not in p.stdout.lower():
+        if p.returncode or marker not in p.stdout.lower() or "?error" in p.stdout.lower() or "?fatal" in p.stdout.lower():
             raise RuntimeError("positive fixture not confirmed")
         # Require a proof-specific diagnostic, not a READ/command failure.
         bad_output=q.stdout.lower()
-        if marker in bad_output or not ("unification with the hypotheses" in bad_output or "does not match the statement being proved" in bad_output or ("?error on line" in bad_output and 'label "chain", type "$p"' in bad_output and "cannot be unified" in bad_output and "at proof step" in bad_output)):
+        if bad_output.count("?error") != 1 or "?fatal" in bad_output or not ("unification with the hypotheses" in bad_output or "does not match the statement being proved" in bad_output or ("?error on line" in bad_output and 'label "chain", type "$p"' in bad_output and "cannot be unified" in bad_output and "at proof step" in bad_output)):
             raise RuntimeError("invalid proof rejection not confirmed")
         return "SMOKE_PASS"
     run(cmd(good))
