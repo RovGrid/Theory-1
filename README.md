@@ -1,3 +1,14 @@
+# ROVGRID 1.3 — verified baseline and strict-closure staging
+
+Historical verified candidate: [231f37c](https://github.com/RovGrid/Theory-1/tree/231f37c09168906d89ddf737f685e567786a666c) (22 December 2026).
+[Lean PASS](https://github.com/RovGrid/Theory-1/actions/runs/50978831364) · [Z3 PASS](https://github.com/RovGrid/Theory-1/actions/runs/50978831291) · [SymLean PASS](https://github.com/RovGrid/Theory-1/actions/runs/50978831485).
+
+[Version 1.3 closure audit](ROVGRID_V13_ClosureAudit.md) · [Integrated dependency chain](ROVGRID_V13_DependencyChain.md) · [Strict logical closure staging](strict/README.md).
+
+The three historical passes apply to the pinned revision only. The newly added strict audit is **NOT VERIFIED** and does not confer a release certificate. The existing formal proofs and hypotheses are preserved. No claim of full logical necessity or full tool integration is made.
+
+## Preserved previous README
+
 # ROVGRID 1.1 — verification candidate
 **Unified Closure Theory — Amit Mike Rov | 13 December 2026**
 
