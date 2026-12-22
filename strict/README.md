@@ -8,3 +8,6 @@ GitHub Actions now runs native kernel replay, frozen-source comparison, negative
 The strict full-corpus gate is deliberately fail-closed until complete graph coverage, approved local-hypothesis policy, every required bridge, independent candidate regression, and semantically faithful Metamath translation have actual verified evidence. Missing evidence is never success. A historical PASS is not transferred to new commits.
 
 Run native check after building dependencies using the existing workflow. See strict-evidence artifact for actual results. No theorem from the frozen baseline was weakened. Source revision pins are recorded in tools.lock.json.
+
+## First integration audit and repair
+Run 50986959541 established scoped native and kernel replay, Result-Graph, and the Knife/MMVerify smoke tests. The remaining four integration blockers were identified in its logs: missing explicit depviz target, legacy replay API, old SafeVerify Mathlib/Cli versions, and Metamath executable path. The adapters now attempt specific version ports and corrected executable targets; no proof checks are disabled. These repairs require fresh verification. Concurrency prevents simultaneous Lean jobs on the same ref; no automatic failure retry is installed.

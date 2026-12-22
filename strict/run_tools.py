@@ -31,8 +31,36 @@ def build_lean(name):
     dest=fetch(name)
     # Port the checker, never downgrade the ROVGRID project.
     (dest/"lean-toolchain").write_text(LOCK["project_toolchain"]+"\n")
+    if name=="LeanParanoia":
+        # Pin the legacy replay library before applying the 4.36 API port.
+        p=dest/"lakefile.toml"
+        source=p.read_text()
+        assert 'rev = "master"' in source
+        p.write_text(source.replace('rev = "master"', 'rev = "'+TOOLS["Lean4Checker"]["revision"]+'"'))
+    if name=="SafeVerify":
+        p=dest/"lakefile.lean"
+        source=p.read_text()
+        assert source.count('"v4.27.0"')==2
+        p.write_text(source.replace('"v4.27.0"','"v4.36.0"'))
+        # New CollectAxioms API requires an explicit imported-axiom lookup.
+        p=dest/"Main.lean"
+        source=p.read_text()
+        before="(CollectAxioms.collect ci.name)"
+        after="(CollectAxioms.collect (fun e => (exportedAxiomsExt.getState (asyncMode := .mainOnly) e).find? e) ci.name)"
+        assert before in source
+        p.write_text(source.replace(before,after))
     run(["lake","update","--keep-toolchain"],dest)
-    run(["lake","build"],dest)
+    if name=="LeanParanoia":
+        p=dest/".lake/packages/lean4checker/Lean4Checker/Replay.lean"
+        source=p.read_text()
+        before="env.addDeclCore 0 d (cancelTk? := none)"
+        assert source.count(before)==1
+        # 4.36 added a maxRecDepth argument. Kernel checking remains enabled.
+        p.write_text(source.replace(before,"env.addDeclCore 0 0 d (cancelTk? := none)"))
+    if name=="SafeVerify":
+        run(["lake","exe","cache","get"],dest)
+    targets={"LeanDepViz":"depviz","LeanParanoia":"paranoia","SafeVerify":"safe_verify","Result-Graph":"result-graph"}
+    run(["lake","build",targets[name]],dest)
     manifest=dest/"lake-manifest.json"
     if manifest.exists(): (OUT/(name+"-manifest.json")).write_text(manifest.read_text())
     return dest/".lake/build/bin"
@@ -77,14 +105,14 @@ def mm_tool(name):
         cmd=lambda f:[dest/"target/release/metamath-knife","--verify",f]
     else:
         run(["bash","build.sh"],dest)
-        exes=[p for p in (dest/"build").rglob("metamath") if p.is_file() and os.access(p,os.X_OK)]
+        exes=[p for p in [dest/"metamath",dest/"build/src/metamath"] if p.is_file() and os.access(p,os.X_OK)]
         if not exes: raise RuntimeError("metamath executable not found")
         def verify(f):
             return run([exes[0]],stdin=f"read {f}\nverify proof *\nexit\n",allow_failure=True)
         p=verify(good); q=verify(bad)
-        if p.returncode or "?Error" in p.stdout or "verified" not in p.stdout.lower():
+        if p.returncode or "?error" in p.stdout.lower() or "verified" not in p.stdout.lower():
             raise RuntimeError("positive fixture not confirmed")
-        if not q.returncode and "?Error" not in q.stdout: raise RuntimeError("invalid proof not rejected")
+        if not q.returncode and "?error" not in q.stdout.lower(): raise RuntimeError("invalid proof not rejected")
         return "SMOKE_PASS"
     run(cmd(good))
     p=run(cmd(bad),allow_failure=True)
