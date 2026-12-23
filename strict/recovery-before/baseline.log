@@ -1,0 +1,6 @@
+0.131 Currently running on Lean v4.36.0
+0.131 Running SafeVerify on target file: frozen/ROVGRID_V13_IntegratedChain.olean and submission file: compiled/ROVGRID_V13_IntegratedChain.olean.
+0.131 [stage] let targetImports ←
+0.131 [stage] let submissionImports ←
+0.131 [stage] let targetEnv ← importModules
+3.420 [stage] let submissionEnv ← importModules

@@ -1,0 +1,9 @@
+[["Probe.b",
+  {"targetInfo": {"constInfo": {"kind": "theorem"}, "axioms": []},
+   "solutionInfo":
+   {"constInfo": {"kind": "theorem"}, "axioms": ["Probe.forbidden"]},
+   "failureMode": "axioms"}],
+ ["Probe.a",
+  {"targetInfo": {"constInfo": {"kind": "theorem"}, "axioms": []},
+   "solutionInfo": {"constInfo": {"kind": "theorem"}, "axioms": []},
+   "failureMode": null}]]

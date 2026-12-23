@@ -1,0 +1,1 @@
+{"exit": 1, "wall_s": 0.20190321700010827, "peak_kib": 96016, "limit": "8589934592", "events": "low 0\nhigh 0\nmax 131523\noom 4\noom_kill 4\noom_group_kill 0"}

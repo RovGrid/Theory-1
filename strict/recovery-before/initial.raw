@@ -1,0 +1,10 @@
+0.108 Currently running on Lean v4.36.0
+0.108 Running SafeVerify on target file: fixtures/Good.olean and submission file: fixtures/Good.olean.
+0.108 [stage] let targetImports ←
+0.108 [stage] let submissionImports ←
+0.108 [stage] let targetEnv ← importModules
+0.759 [stage] let submissionEnv ← importModules
+16.383 ------------------
+16.383 Replaying fixtures/Good.olean
+16.384 [stage] let env ← importModules
+{'exit': -9, 'wall_s': 32.81172265200007, 'peak_kib': 3949768, 'limit': '8589934592', 'events': 'low 0\nhigh 0\nmax 77105\noom 2\noom_kill 2\noom_group_kill 0'}

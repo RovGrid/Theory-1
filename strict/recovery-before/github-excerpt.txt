@@ -1,0 +1,6 @@
+2026-12-23T06:15:46.0527059Z warning: Main.lean:160:16: `Lean.Environment.replay` has been deprecated: Use `Lean.Kernel.Environment.replay` instead
+2026-12-23T06:15:46.0531118Z warning: Main.lean:205:16: `Lean.Environment.replay` has been deprecated: Use `Lean.Kernel.Environment.replay` instead
+2026-12-23T06:15:46.0697551Z + lake env lean -o /home/runner/work/Theory-1/Theory-1/strict-evidence/reference/ROVGRID_V13_IntegratedChain.olean /home/runner/work/Theory-1/Theory-1/strict-evidence/reference/ROVGRID_V13_IntegratedChain.lean
+2026-12-23T06:15:50.6231792Z + lake env /home/runner/work/_temp/rovgrid-tools/SafeVerify/.lake/build/bin/safe_verify --save /home/runner/work/Theory-1/Theory-1/strict-evidence/safeverify.json /home/runner/work/Theory-1/Theory-1/strict-evidence/reference/ROVGRID_V13_IntegratedChain.olean /home/runner/work/Theory-1/Theory-1/.lake/build/lib/lean/ROVGRID_V13_IntegratedChain.olean
+2026-12-23T06:17:16.5530513Z ##[error]The runner has received a shutdown signal. This can happen when the runner service is stopped, or a manually started runner is canceled.
+2026-12-23T06:17:16.5556610Z ##[error]Process completed with exit code 143.

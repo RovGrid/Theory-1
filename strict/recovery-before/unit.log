@@ -1,0 +1,17 @@
+test_bad_axiom (__main__.Coverage.test_bad_axiom) ... ok
+test_duplicate (__main__.Coverage.test_duplicate) ... ok
+test_empty (__main__.Coverage.test_empty) ... ok
+test_failure (__main__.Coverage.test_failure) ... ok
+test_missing (__main__.Coverage.test_missing) ... ok
+test_no_solution (__main__.Coverage.test_no_solution) ... ok
+test_normal (__main__.Coverage.test_normal) ... ok
+test_omitted_field (__main__.Coverage.test_omitted_field) ... ok
+test_timeout (__main__.Coverage.test_timeout) ... + /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 -c import time;print("here", flush=True);time.sleep(20)
+0.022 here
+ok
+test_wrong_kind (__main__.Coverage.test_wrong_kind) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 1.014s
+
+OK

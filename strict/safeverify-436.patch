@@ -1,0 +1,217 @@
+--- a/Main.lean
++++ b/Main.lean
+@@ -14,12 +14,12 @@
+
+ /-- Takes the environment obtained after replaying all the constant in a file and outputs
+ a hashmap storing the infos corresponding to all the theorems and definitions in the file. -/
+-def processFileDeclarations (env : Environment) : HashMap Name Info := Id.run do
++def processFileDeclarations (env : Environment) : IO (HashMap Name Info) := do
+   let mut out : HashMap Name Info := {}
+   for (_, ci) in env.constants.map₂  do
+     if ci.kind ∈ ["theorem", "def", "opaque", "inductive", "constructor"] then
+-      let (_, s) := (CollectAxioms.collect ci.name).run env |>.run {}
+-      out := out.insert ci.name ⟨ci, s.axioms⟩
++      let axs ← (Lean.collectAxioms ci.name : CoreM (Array Name)).toIO' {fileName := "", fileMap := default} {env := env}
++      out := out.insert ci.name ⟨ci, axs⟩
+   return out
+
+ /-- Lean generates auxiliary `_unsafe_rec` runtime shims for ordinary accepted
+@@ -140,74 +140,52 @@
+       value := rebuildExpr o.value }
+   | ci => ci
+
+-/-- Replays a lean file and outputs a hashmap storing the `Info`s corresponding to
+-the theorems and definitions in the file, together with the resulting environment. -/
+-def replayFile (filePath : System.FilePath) (disallowPartial : Bool) :
+-    IO (HashMap Name Info × Environment) := do
+-  IO.eprintln s!"Replaying {filePath}"
+-  unless (← filePath.pathExists) do
+-    throw <| IO.userError s!"object file '{filePath}' does not exist"
+-  let (mod, _) ← readModuleData filePath
+-  let env ← importModules mod.imports {} 0
+-  IO.eprintln "Finished setting up the environment."
+-  let mut newConstants := {}
++/-- Lean 4.36 stores imports in the public part and the complete declarations
++in the last part. Reject truncated module-mode inputs. -/
++def readInput (file : System.FilePath) : IO (Array Import × ModuleData) := do
++  IO.eprintln s!"[stage] read {file}"
++  let server := OLeanLevel.server.adjustFileName file
++  let priv := OLeanLevel.private.adjustFileName file
++  let hasServer ← server.pathExists
++  unless hasServer == (← priv.pathExists) do
++    throw <| IO.userError "incomplete olean companions"
++  let files := if hasServer then #[file, server, priv] else #[file]
++  let parts ← readModuleDataParts files
++  if h : parts.size = 0 then
++    throw <| IO.userError "missing module data"
++  else
++    let header := parts[0].1
++    unless parts.size == files.size && header.isModule == hasServer do
++      throw <| IO.userError "unexpected module layout"
++    return (header.imports, parts[parts.size-1].1)
++
++/-- Both replays start from unextended imports. No target declarations
++are made available to submission replay. -/
++def replayFile (filePath : System.FilePath) (disallowPartial : Bool)
++    (mod : ModuleData) (env : Environment) : IO (HashMap Name Info × Environment) := do
++  IO.eprintln s!"[stage] sanitize {filePath}"
++  unless mod.constNames.size == mod.constants.size do
++    throw <| IO.userError "mismatched constant table"
++  let mut newConstants : Std.HashMap Name ConstantInfo := {}
+   for name in mod.constNames, ci in mod.constants do
++    if name != ci.name || newConstants.contains name || env.contains name then
++      throw <| IO.userError s!"invalid or duplicate constant {name}"
+     if ci.isUnsafe then
+       throw <| IO.userError s!"unsafe constant {name} detected"
+     if disallowPartial && ci.isPartial && !isCompilerUnsafeRecName name then
+       throw <| IO.userError s!"partial constant {name} detected"
+     newConstants := newConstants.insert name (sanitizeConstant ci)
+-  let env ← env.replay newConstants
++  IO.eprintln "[stage] kernel replay"
++  let env := Environment.ofKernelEnv (← Kernel.Environment.replay newConstants env.toKernelEnv)
+   IO.eprintln s!"Finished replay. Found {newConstants.size} declarations."
+-  -- Verify theorem proofs using kernel typechecker with rebuilt expressions.
+-  for name in mod.constNames, ci in mod.constants do
+-    if let .thmInfo t := ci then
+-      let freshValue := rebuildExpr t.value
+-      let freshType := rebuildExpr t.type
+-      match Kernel.check env {} freshValue with
+-      | .ok inferredType =>
+-        match Kernel.isDefEq env {} inferredType freshType with
+-        | .ok true => pure ()
+-        | _ => throw <| IO.userError s!"kernel verification failed for '{name}': inferred type does not match declared type"
+-      | .error _ =>
+-        throw <| IO.userError s!"kernel verification failed for '{name}': proof term rejected by kernel typechecker (possible unsafeCast or compacted-region corruption)"
+-  return (processFileDeclarations env, env)
+-
+-/-- Replays the target (challenge) file and extracts declarations plus the environment.
+-    Reads file path and settings from the Settings context. -/
+-def replayChallenges : ReaderT SafeVerify.Settings IO (HashMap Name Info × Environment) := do
+-  let settings ← read
+-  replayFile settings.targetFile settings.disallowPartial
+-
+-/-- Replays the submission (solution) file and extracts declarations. -/
+-def replaySolutions : ReaderT SafeVerify.Settings IO (HashMap Name Info) := do
+-  let settings ← read
+-  let (decls, _) ← replayFile settings.submissionFile settings.disallowPartial
+-  return decls
+-
+-/-- Replay a file and return both the new-declaration HashMap AND the full Environment.
+-Used for the submission so we can look up imported declarations as a fallback. -/
+-def replayFileWithEnv (filePath : System.FilePath) (disallowPartial : Bool)
+-    : IO (HashMap Name Info × Environment) := do
+-  IO.eprintln s!"Replaying {filePath}"
+-  unless (← filePath.pathExists) do
+-    throw <| IO.userError s!"object file '{filePath}' does not exist"
+-  let (mod, _) ← readModuleData filePath
+-  let env ← importModules mod.imports {} 0
+-  IO.eprintln "Finished setting up the environment."
+-  let mut newConstants := {}
+-  for name in mod.constNames, ci in mod.constants do
+-    if ci.isUnsafe then
+-      throw <| IO.userError s!"unsafe constant {name} detected"
+-    if disallowPartial && ci.isPartial && !isCompilerUnsafeRecName name then
+-      throw <| IO.userError s!"partial constant {name} detected"
+-    newConstants := newConstants.insert name (sanitizeConstant ci)
+-  let env ← env.replay newConstants
+-  IO.eprintln s!"Finished replay. Found {newConstants.size} declarations."
+-  for name in mod.constNames, ci in mod.constants do
++  -- Reuse only the freshly rebuilt terms, never raw serialized expressions.
++  IO.eprintln "[stage] kernel type check"
++  for (name, ci) in newConstants do
++    unless env.contains name do
++      throw <| IO.userError s!"missing replay result {name}"
+     if let .thmInfo t := ci then
+-      let freshValue := rebuildExpr t.value
+-      let freshType := rebuildExpr t.type
++      let freshValue := t.value
++      let freshType := t.type
+       match Kernel.check env {} freshValue with
+       | .ok inferredType =>
+         match Kernel.isDefEq env {} inferredType freshType with
+@@ -215,14 +193,8 @@
+         | _ => throw <| IO.userError s!"kernel verification failed for '{name}': inferred type does not match declared type"
+       | .error _ =>
+         throw <| IO.userError s!"kernel verification failed for '{name}': proof term rejected by kernel typechecker (possible unsafeCast or compacted-region corruption)"
+-  return (processFileDeclarations env, env)
+-
+-/-- Read module imports from an olean file without full replay. -/
+-def readImports (filePath : System.FilePath) : IO (Array Import) := do
+-  unless (← filePath.pathExists) do
+-    throw <| IO.userError s!"object file '{filePath}' does not exist"
+-  let (mod, _) ← readModuleData filePath
+-  return mod.imports
++  IO.eprintln "[stage] collect axioms"
++  return (← processFileDeclarations env, env)
+
+ /-- Check that submission's transitive imports cover all of target's transitive imports.
+ This prevents attacks where submissions omit imports to redefine types.
+@@ -230,15 +202,21 @@
+ so multi-file repos that transitively include Mathlib pass correctly, and barrel imports
+ like `import Mathlib` are expanded to the individual modules they bring in. -/
+ def checkImportSuperset (targetFile submissionFile : System.FilePath)
+-    (targetImports submissionImports : Array Import) : IO Unit := do
++    (targetImports submissionImports : Array Import) : IO (Environment × Environment) := do
+   -- Both target and submission must import Init
+   unless targetImports.any (·.module == `Init) do
+     throw <| IO.userError s!"Target '{targetFile}' does not import Init. Refusing to verify against a prelude-based target."
+   if submissionImports.isEmpty then
+     throw <| IO.userError s!"'{submissionFile}' has no imports (possible prelude file). Submissions must import Init to prevent kernel type redefinition."
+   -- Build both environments to get transitive module sets
++  IO.eprintln "[stage] target imports"
+   let targetEnv ← importModules targetImports {} 0
+-  let submissionEnv ← importModules submissionImports {} 0
++  let submissionEnv ← if targetImports == submissionImports then do
++    IO.eprintln "[stage] reuse identical imports"
++    pure targetEnv
++  else do
++    IO.eprintln "[stage] submission imports"
++    importModules submissionImports {} 0
+   let submissionModuleSet : Std.HashSet Name :=
+     submissionEnv.header.moduleNames.foldl (init := {}) fun s n => s.insert n
+   let mut missing : Array Name := #[]
+@@ -253,6 +231,8 @@
+       s!"{missing}"
+     throw <| IO.userError s!"Submission '{submissionFile}' is missing {missing.size} transitive imports required by target: {shown}. Submissions must transitively import at least everything the target imports to prevent type redefinition attacks."
+
++  return (targetEnv, submissionEnv)
++
+ /-- Recursively find all Nat literals in an expression. -/
+ partial def collectNatLiterals : Expr → Array (Nat × String)
+   | .lit (.natVal n) =>
+@@ -400,29 +380,12 @@
+   IO.eprintln s!"Running SafeVerify on target file: {settings.targetFile} and submission file: {settings.submissionFile}."
+
+   -- Import superset check: submission must import everything the target does
+-  let targetImports ← readImports settings.targetFile
+-  let submissionImports ← readImports settings.submissionFile
+-  checkImportSuperset settings.targetFile settings.submissionFile targetImports submissionImports
+-
+-  -- Replay files to get declarations (runs in ReaderT Settings IO)
+-  IO.eprintln "------------------"
+-  let (targetDecls, env) ← replayChallenges.run settings
+-  IO.eprintln "------------------"
+-  let (submissionDecls, submissionEnv) ← replayFileWithEnv settings.submissionFile settings.disallowPartial
+-
+-  -- Supplement submissionDecls with imported declarations that the target also defines.
+-  -- This handles the case where the spec replicates definitions that in the impl are in
+-  -- imported modules (e.g., spec defines Problem6.graphLaplacian, impl imports it from
+-  -- an auxiliary module). Without this, SafeVerify would report "not found" because it
+-  -- only sees the impl module's own new constants (map₂), not imported ones (map₁).
+-  let mut supplementedDecls := submissionDecls
+-  for (name, _) in targetDecls do
+-    if submissionDecls.get? name |>.isNone then
+-      if let some ci := submissionEnv.find? name then
+-        if ci.kind ∈ ["theorem", "def", "opaque", "inductive", "constructor"] then
+-          let (_, s) := (CollectAxioms.collect name).run submissionEnv |>.run {}
+-          supplementedDecls := supplementedDecls.insert name ⟨ci, s.axioms⟩
+-          IO.eprintln s!"  Note: '{name}' found in submission's imported environment"
++  let (ti, tm) ← readInput settings.targetFile
++  let (si, sm) ← readInput settings.submissionFile
++  let (tb, sb) ← checkImportSuperset settings.targetFile settings.submissionFile ti si
++  let (targetDecls, env) ← replayFile settings.targetFile settings.disallowPartial tm tb
++  let (submissionDecls, _) ← replayFile settings.submissionFile settings.disallowPartial sm sb
++  IO.eprintln "[stage] compare"
+
+   -- Validate Nat literals in new declarations
+   validateNewDefinitionNatLiterals targetDecls submissionDecls

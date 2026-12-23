@@ -1,0 +1,96 @@
++ /workspace/recovery/after/.lake/build/bin/new --save /workspace/recovery/logs/controls/Good.json /workspace/recovery/logs/controls/Good.olean /workspace/recovery/logs/controls/Good.olean
+0.088 Currently running on Lean v4.36.0
+0.088 Running SafeVerify on target file: /workspace/recovery/logs/controls/Good.olean and submission file: /workspace/recovery/logs/controls/Good.olean.
+0.088 [stage] read /workspace/recovery/logs/controls/Good.olean
+0.088 [stage] read /workspace/recovery/logs/controls/Good.olean
+0.088 [stage] target imports
+0.194 [stage] reuse identical imports
+0.195 [stage] sanitize /workspace/recovery/logs/controls/Good.olean
+0.195 [stage] kernel replay
+0.195 Finished replay. Found 2 declarations.
+0.195 [stage] kernel type check
+0.195 [stage] collect axioms
+0.195 [stage] sanitize /workspace/recovery/logs/controls/Good.olean
+0.195 [stage] kernel replay
+0.195 Finished replay. Found 2 declarations.
+0.195 [stage] kernel type check
+0.195 [stage] collect axioms
+0.196 [stage] compare
+0.196 ------------------
+0.196 ------------------
+0.196 ------------------
+0.208 SafeVerify check passed.
+Control Good confirmed (None)
++ /workspace/recovery/after/.lake/build/bin/new --save /workspace/recovery/logs/controls/Missing.json /workspace/recovery/logs/controls/Good.olean /workspace/recovery/logs/controls/Missing.olean
+0.084 Currently running on Lean v4.36.0
+0.084 Running SafeVerify on target file: /workspace/recovery/logs/controls/Good.olean and submission file: /workspace/recovery/logs/controls/Missing.olean.
+0.084 [stage] read /workspace/recovery/logs/controls/Good.olean
+0.084 [stage] read /workspace/recovery/logs/controls/Missing.olean
+0.084 [stage] target imports
+0.181 [stage] reuse identical imports
+0.181 [stage] sanitize /workspace/recovery/logs/controls/Good.olean
+0.181 [stage] kernel replay
+0.182 Finished replay. Found 2 declarations.
+0.182 [stage] kernel type check
+0.182 [stage] collect axioms
+0.182 [stage] sanitize /workspace/recovery/logs/controls/Missing.olean
+0.182 [stage] kernel replay
+0.182 Finished replay. Found 1 declarations.
+0.182 [stage] kernel type check
+0.182 [stage] collect axioms
+0.182 [stage] compare
+0.182 ------------------
+0.182 ------------------
+0.182 Found a problem in /workspace/recovery/logs/controls/Missing.olean with declaration Probe.b: declaration not found in submission
+0.182 ------------------
+0.205 uncaught exception: SafeVerify check failed. For more diagnostic information about failures, run safe_verify with the -v (or --verbose) flag.
+Control Missing confirmed (notFound)
++ /workspace/recovery/after/.lake/build/bin/new --save /workspace/recovery/logs/controls/Wrong.json /workspace/recovery/logs/controls/Good.olean /workspace/recovery/logs/controls/Wrong.olean
+0.107 Currently running on Lean v4.36.0
+0.107 Running SafeVerify on target file: /workspace/recovery/logs/controls/Good.olean and submission file: /workspace/recovery/logs/controls/Wrong.olean.
+0.107 [stage] read /workspace/recovery/logs/controls/Good.olean
+0.107 [stage] read /workspace/recovery/logs/controls/Wrong.olean
+0.107 [stage] target imports
+0.186 [stage] reuse identical imports
+0.186 [stage] sanitize /workspace/recovery/logs/controls/Good.olean
+0.186 [stage] kernel replay
+0.186 Finished replay. Found 2 declarations.
+0.186 [stage] kernel type check
+0.186 [stage] collect axioms
+0.187 [stage] sanitize /workspace/recovery/logs/controls/Wrong.olean
+0.187 [stage] kernel replay
+0.187 Finished replay. Found 2 declarations.
+0.188 [stage] kernel type check
+0.188 [stage] collect axioms
+0.188 [stage] compare
+0.188 ------------------
+0.188 ------------------
+0.188 Found a problem in /workspace/recovery/logs/controls/Wrong.olean with declaration Probe.b: theorem type mismatch
+0.188 ------------------
+0.203 uncaught exception: SafeVerify check failed. For more diagnostic information about failures, run safe_verify with the -v (or --verbose) flag.
+Control Wrong confirmed (thmType)
++ /workspace/recovery/after/.lake/build/bin/new --save /workspace/recovery/logs/controls/Forbidden.json /workspace/recovery/logs/controls/Good.olean /workspace/recovery/logs/controls/Forbidden.olean
+0.077 Currently running on Lean v4.36.0
+0.077 Running SafeVerify on target file: /workspace/recovery/logs/controls/Good.olean and submission file: /workspace/recovery/logs/controls/Forbidden.olean.
+0.077 [stage] read /workspace/recovery/logs/controls/Good.olean
+0.077 [stage] read /workspace/recovery/logs/controls/Forbidden.olean
+0.077 [stage] target imports
+0.153 [stage] reuse identical imports
+0.153 [stage] sanitize /workspace/recovery/logs/controls/Good.olean
+0.153 [stage] kernel replay
+0.153 Finished replay. Found 2 declarations.
+0.153 [stage] kernel type check
+0.153 [stage] collect axioms
+0.154 [stage] sanitize /workspace/recovery/logs/controls/Forbidden.olean
+0.154 [stage] kernel replay
+0.154 Finished replay. Found 3 declarations.
+0.154 [stage] kernel type check
+0.154 [stage] collect axioms
+0.154 [stage] compare
+0.154 ------------------
+0.154 Probe.b used disallowed axioms. #[Probe.forbidden]
+0.154 ------------------
+0.154 Found a problem in /workspace/recovery/logs/controls/Forbidden.olean with declaration Probe.b: uses disallowed axioms
+0.154 ------------------
+0.167 uncaught exception: SafeVerify check failed. For more diagnostic information about failures, run safe_verify with the -v (or --verbose) flag.
+Control Forbidden confirmed (axioms)

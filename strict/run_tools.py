@@ -104,7 +104,7 @@ def build_lean(name):
         p.write_text(source.replace('rev = "master"', 'rev = "'+TOOLS["Lean4Checker"]["revision"]+'"'))
     if name=="SafeVerify":
         p=dest/"lakefile.lean"
-        source=p.read_text()
+        source=subprocess.check_output(["git","show","HEAD:"+p.name],cwd=dest,text=True)
         assert source.count('"v4.27.0"')==2
         # Cli must come transitively from the pinned Mathlib manifest: a direct
         # requirement under a different URL makes the cache reject the workspace.
@@ -114,25 +114,9 @@ def build_lean(name):
         # Use the public, kernel-derived axiom API in Lean 4.36.
         # Preserve every axiom returned by Lean and the original allowlist.
         p=dest/"Main.lean"
-        source=p.read_text()
-        changes=[
-            ("def processFileDeclarations (env : Environment) : HashMap Name Info := Id.run do",
-             "def processFileDeclarations (env : Environment) : IO (HashMap Name Info) := do",1),
-            ("let (_, s) := (CollectAxioms.collect ci.name).run env |>.run {}",
-             "let axs ← (Lean.collectAxioms ci.name : CoreM (Array Name)).toIO' {fileName := \"\", fileMap := default} {env := env}",1),
-            ("out := out.insert ci.name ⟨ci, s.axioms⟩",
-             "out := out.insert ci.name ⟨ci, axs⟩",1),
-            ("return (processFileDeclarations env, env)",
-             "return (← processFileDeclarations env, env)",2),
-            ("let (_, s) := (CollectAxioms.collect name).run submissionEnv |>.run {}",
-             "let axs ← (Lean.collectAxioms name : CoreM (Array Name)).toIO' {fileName := \"\", fileMap := default} {env := submissionEnv}",1),
-            ("supplementedDecls := supplementedDecls.insert name ⟨ci, s.axioms⟩",
-             "supplementedDecls := supplementedDecls.insert name ⟨ci, axs⟩",1),
-        ]
-        for before,after,count in changes:
-            assert source.count(before)==count, before
-            source=source.replace(before,after)
+        source=subprocess.check_output(["git","show","HEAD:"+p.name],cwd=dest,text=True)
         p.write_text(source)
+        run(["git","apply",ROOT/"strict/safeverify-436.patch"],dest)
     run(["lake","update","--keep-toolchain"],dest)
     if name=="LeanParanoia":
         p=dest/".lake/packages/lean4checker/Lean4Checker/Replay.lean"
@@ -176,18 +160,12 @@ def lean_tool(name):
         source.write_text(run(["git","show",LOCK["baseline"]+":ROVGRID_V13_IntegratedChain.lean"]).stdout)
         ref=target/"ROVGRID_V13_IntegratedChain.olean"
         run(["lake","env","lean","-o",ref,source])
-        report=OUT/"safeverify.json"
-        run(["lake","env",bins/"safe_verify","--save",report,ref,LIB/"ROVGRID_V13_IntegratedChain.olean"])
-        rows=json.loads(report.read_text())
-        if not isinstance(rows,list) or not rows:
-            raise RuntimeError("missing reference comparisons")
-        # SafeVerify exports HashMap.toArray: [declarationName, outcome] pairs.
-        for row in rows:
-            if not isinstance(row,list) or len(row)!=2 or not isinstance(row[1],dict):
-                raise RuntimeError("unexpected reference comparison format")
-            outcome=row[1]
-            if outcome.get("failureMode") is not None or outcome.get("solutionInfo") is None or outcome.get("targetInfo") is None:
-                raise RuntimeError("missing or failed reference comparison")
+        from safe_monitor import compare,controls
+        env=os.environ.copy()
+        env["LEAN_PATH"]=run(["lake","env","printenv","LEAN_PATH"]).stdout.strip().splitlines()[-1]
+        binary=bins/"safe_verify"
+        compare(binary,ref,LIB/"ROVGRID_V13_IntegratedChain.olean",OUT,ROOT,env)
+        controls(binary,OUT,ROOT,env)
     else: raise RuntimeError("unknown checker")
     return "SCOPED_PASS"
 def mm_tool(name):

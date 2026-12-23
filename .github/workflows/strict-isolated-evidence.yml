@@ -141,6 +141,8 @@ jobs:
       - name: Strict native kernel audit and negative controls
         id: strict_native
         run: python3 strict/native_check.py
+      - name: Check SafeVerify report validation
+        run: python3 strict/test_safe_monitor.py -v
       - name: SafeVerify — frozen reference comparison
         run: python3 strict/run_tools.py SafeVerify
       - name: Upload SafeVerify evidence (scoped)

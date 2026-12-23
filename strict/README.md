@@ -14,3 +14,27 @@ Run 50986959541 established scoped native and kernel replay, Result-Graph, and t
 
 ## Second integration repair
 Run 50991888285 again passed the native proofs, kernel replay and Result-Graph. The remaining ports now address the removed String.trim API, the duplicate Cli dependency and both axiom API call sites in SafeVerify, and Metamath's quoted filename syntax. Its negative control must report a proof-specific error. Run 50993641271 built Hammer but stopped on the Archive dependency; the isolated laboratory now explicitly builds the same Archive module as the verified main workflow. These changes are not yet certified. No formal baseline source was edited.
+
+## SafeVerify on Lean 4.36
+
+Run `python3 strict/test_safe_monitor.py -v` and, after the workflow's original
+build and native audit, `python3 strict/run_tools.py SafeVerify`. The adapter
+applies strict/safeverify-436.patch to the exact upstream Main.lean in the
+private tools checkout. The project and upstream pins are unchanged.
+
+The public olean supplies imports. For module-format input both companions
+are required and the last part supplies the complete declaration table.
+Identical ordered imports share a persistent base. Each file is replayed from
+its own original base with Kernel.Environment.replay. The submission never
+inherits the target replay. The rebuilt terms are explicitly checked again
+with Kernel.check and Kernel.isDefEq. Lean.collectAxioms runs after each replay.
+For this comparison each required theorem must be present locally.
+
+strict-evidence/safeverify.log streams stages. The .jsonl file records elapsed
+seconds, sampled child RSS in KiB, and cgroup counters when available. Sampling
+can miss short peaks. Compare the start and end counters before attributing a
+kill to memory pressure. A signal alone does not establish its cause.
+The JSON report must cover all three V13Integrated theorems, without duplicate
+names, failed rows or forbidden axioms. A valid fixture must pass, and three
+negative fixtures must fail with their respective reason codes. An arbitrary
+process failure cannot satisfy these controls. This check remains scoped.
