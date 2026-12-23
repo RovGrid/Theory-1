@@ -1,0 +1,3 @@
+session ROVGRID_Audit = HOL +
+  options [document = false, quick_and_dirty = false]
+  theories ROVGRID_Adversarial
