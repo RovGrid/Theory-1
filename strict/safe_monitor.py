@@ -32,8 +32,15 @@ def run_logged(args,out,tag,cwd,timeout=900,env=None):
             raise SystemExit(143)
         signal.signal(signal.SIGTERM,terminate)
         peak=0
+        peak_kib=None
         try:
-            while p.poll() is None:
+            # Reap this child specifically. RUSAGE_CHILDREN would include Lake.
+            while True:
+                pid,status,usage=os.wait4(p.pid,os.WNOHANG)
+                if pid:
+                    p.returncode=os.waitstatus_to_exitcode(status)
+                    peak_kib=usage.ru_maxrss
+                    break
                 if time.monotonic()-start>timeout:
                     raise subprocess.TimeoutExpired(args,timeout)
                 try:
@@ -54,7 +61,8 @@ def run_logged(args,out,tag,cwd,timeout=900,env=None):
                     p.wait()
             thread.join()
             p.stdout.close()
-            sample(exit=p.returncode,peak_sampled_kib=peak,end=cgroup())
+            sample(exit=p.returncode,peak_sampled_kib=peak,peak_kib=peak_kib,end=cgroup())
+            print(tag,'exit',p.returncode,'peak RSS KiB',peak_kib,'sampled',peak,flush=True)
     return p.returncode
 
 EXPECTED={'ROVGRID.V13Integrated.'+n for n in
@@ -90,6 +98,7 @@ def compare(binary, ref, candidate, out, cwd, env):
     code=run_logged([binary,'--save',report,ref,candidate],out,'safeverify',cwd,env=env)
     if code:
         raise RuntimeError(f'SafeVerify exited {code}')
+    print(report.read_text(),flush=True)
     names=validate(report)
     print('Checked declarations:', *names, flush=True)
     return names
@@ -115,3 +124,54 @@ def controls(binary,out,cwd,env):
         if len(rows)!=2 or {n:r['failureMode'] for n,r in rows}!={'Probe.a':None,'Probe.b':expected}:
             raise RuntimeError(f'{tag}: unexpected comparison')
         print(f'Control {tag} confirmed ({expected})',flush=True)
+
+def isolation_controls(binary,out,cwd,env):
+    """Use identical module names in separate roots to preserve private names."""
+    import shutil
+    roots=[out/'left',out/'right']
+    for root in roots:
+        root.mkdir(exist_ok=True)
+    def build(index,body):
+        root=roots[index]
+        src=root/'Scope.lean'
+        obj=root/'Scope.olean'
+        src.write_text('module\npublic theorem exposed : True := by trivial\n'+body+'\n')
+        subprocess.run(['lean','-R',root,'-o',obj,src],cwd=cwd,env=env,check=True,timeout=90)
+        return obj
+    body='private theorem hidden : True := by trivial\ntheorem internalProof : True := by trivial'
+    ref=build(0,body)
+    good=build(1,body)
+    names={'exposed','_private.Scope.0.hidden','_private.Scope.0.internalProof'}
+    def check(tag,submission,reason=None,error=None):
+        report=out/(tag+'.json')
+        report.unlink(missing_ok=True)
+        code=run_logged([binary,'--save',report,ref,submission],out,tag,cwd,env=env)
+        log=(out/(tag+'.log')).read_text()
+        if code!=int(bool(reason or error)):
+            raise RuntimeError(f'{tag} unexpected exit {code}')
+        if error:
+            if error not in log or report.exists():
+                raise RuntimeError(f'{tag} missing layout rejection')
+            return
+        for stage,count in [('reuse identical imports',1),('kernel replay',2),
+                            ('kernel type check',2),('collect axioms',2)]:
+            if log.count('[stage] '+stage)!=count:
+                raise RuntimeError(f'{tag} missing stage {stage}')
+        rows=json.loads(report.read_text())
+        if len(rows)!=len(names) or {n for n,_ in rows}!=names:
+            raise RuntimeError(f'{tag} incomplete multipart comparison')
+        for n,r in rows:
+            expected=reason if n.endswith('.hidden') else None
+            if r['failureMode']!=expected or (r['solutionInfo'] is None)!=(expected=='notFound'):
+                raise RuntimeError(f'{tag} wrong result for {n}')
+    check('Multipart',good)
+    for tag,skip in [('NoServer','.server'),('NoPrivate','.private'),('Neither','both')]:
+        obj=out/(tag+'.olean')
+        for ext in ('','.private','.server'):
+            part=Path(str(obj)+ext)
+            part.unlink(missing_ok=True)
+            if not ext or skip not in ('both',ext):
+                shutil.copyfile(str(good)+ext,part)
+        check(tag,obj,error='unexpected module layout' if skip=='both' else 'incomplete olean companions')
+    check('NoLeak',build(1,body.splitlines()[1]),reason='notFound')
+    check('PrivateMismatch',build(1,body.replace('hidden : True := by trivial','hidden : 1=1 := rfl')),reason='thmType')

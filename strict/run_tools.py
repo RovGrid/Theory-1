@@ -160,12 +160,13 @@ def lean_tool(name):
         source.write_text(run(["git","show",LOCK["baseline"]+":ROVGRID_V13_IntegratedChain.lean"]).stdout)
         ref=target/"ROVGRID_V13_IntegratedChain.olean"
         run(["lake","env","lean","-o",ref,source])
-        from safe_monitor import compare,controls
+        from safe_monitor import compare,controls,isolation_controls
         env=os.environ.copy()
         env["LEAN_PATH"]=run(["lake","env","printenv","LEAN_PATH"]).stdout.strip().splitlines()[-1]
         binary=bins/"safe_verify"
         compare(binary,ref,LIB/"ROVGRID_V13_IntegratedChain.olean",OUT,ROOT,env)
         controls(binary,OUT,ROOT,env)
+        isolation_controls(binary,OUT,ROOT,env)
     else: raise RuntimeError("unknown checker")
     return "SCOPED_PASS"
 def mm_tool(name):

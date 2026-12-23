@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - strict-isolated-evidence
+      - recovery/safeverify-436
     paths:
       - '.github/workflows/strict-isolated-evidence.yml'
   workflow_dispatch:

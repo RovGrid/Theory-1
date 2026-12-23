@@ -38,3 +38,9 @@ The JSON report must cover all three V13Integrated theorems, without duplicate
 names, failed rows or forbidden axioms. A valid fixture must pass, and three
 negative fixtures must fail with their respective reason codes. An arbitrary
 process failure cannot satisfy these controls. This check remains scoped.
+
+Recovery checks also compare two separately built module-format files with
+identical module names. The report must include all three test theorems,
+including two private names. Missing companions, an omitted private theorem,
+and a changed private theorem must fail for the expected reason. Normal
+Linux process exits include the child-specific wait4 peak RSS in KiB.
