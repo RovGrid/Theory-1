@@ -1,0 +1,46 @@
+name: Geometric Lean — D4 to E8 frames
+on:
+  push:
+    branches: [geometry-d4-e8-frames]
+    paths:
+      - ROVGRID_D4E8Frames.lean
+      - ROVGRID_AffineCubeE8.lean
+      - .github/workflows/geometry-d4-e8.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean toolchain
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Initialize pinned project
+        run: |
+          lean --version
+          lake update
+          lake exe cache get
+          lake build
+      - name: Compile existing affine E8 model
+        run: |
+          mkdir -p .lake/build/lib/lean
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_AffineCubeE8.olean ROVGRID_AffineCubeE8.lean
+      - name: Verify geometric bridge and all finite certificates
+        run: |
+          set -o pipefail
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_D4E8Frames.olean ROVGRID_D4E8Frames.lean | tee d4-e8-audit.log
+          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' d4-e8-audit.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.D4E8Frames.* (depends on axioms:|does not depend on any axioms)' d4-e8-audit.log)" -eq 9
+          lake env leanchecker ROVGRID_D4E8Frames
+      - name: Upload verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: d4-e8-kernel-evidence
+          path: d4-e8-audit.log
+          if-no-files-found: error
