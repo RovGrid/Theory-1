@@ -1,0 +1,40 @@
+name: Independent Isabelle HOL and Nitpick audit
+on:
+  push:
+    branches: [audit/isabelle-nitpick]
+    paths:
+      - 'strict/isabelle/**'
+      - '.github/workflows/isabelle-nitpick.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  independent-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pull versioned Isabelle distribution
+        run: |
+          docker pull makarius/isabelle:Isabelle2025-2
+          docker image inspect makarius/isabelle:Isabelle2025-2 --format '{{json .RepoDigests}}' | tee isabelle-image.json
+      - name: Check independent proofs and adversarial queries
+        run: |
+          set -o pipefail
+          docker run --rm --network none -v "$PWD/strict/isabelle:/audit:ro" --entrypoint /bin/bash makarius/isabelle:Isabelle2025-2 -c '
+            set -o pipefail
+            I=/home/isabelle/Isabelle/bin/isabelle
+            "$I" version
+            "$I" build -v -D /audit -o threads=2 -o quick_and_dirty=false ROVGRID_Audit
+            rc=$?
+            "$I" build_log -v ROVGRID_Audit
+            exit "$rc"
+          ' 2>&1 | tee isabelle-audit.log
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isabelle-nitpick-audit
+          path: |
+            isabelle-audit.log
+            isabelle-image.json
