@@ -1,5 +1,5 @@
 theory ROVGRID_Adversarial
-  imports Main
+  imports Complex_Main
 begin
 
 section \<open>Kernel-checked independent arithmetic and structural claims\<close>
