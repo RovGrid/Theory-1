@@ -34,7 +34,7 @@ private theorem b_eq_bit (x : V) (i : Nat) :
     b x i = (if x.getLsbD i then 1 else 0) := by
   apply BitVec.eq_of_getLsbD_eq_iff.mpr
   intro j hj
-  simp only [b, BitVec.getLsbD_and, BitVec.getLsbD_ushiftRight, BitVec.getLsbD_one]
+  simp only [b, BitVec.getLsbD_and, BitVec.getLsbD_ushiftRight]
   by_cases h : j = 0
   · subst j
     simp only [Nat.add_zero]
