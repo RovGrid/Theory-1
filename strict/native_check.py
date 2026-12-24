@@ -29,8 +29,19 @@ def check_axioms(log,names):
 def main():
     frozen=run(["git","ls-tree","-r","--name-only",BASE]).splitlines()
     files=[f for f in frozen if f.endswith(".lean")]
+    # Preserve the original frozen reference for every existing proof except
+    # the explicitly reviewed E8 proof-only repair. Pin that file to an exact
+    # immutable commit, never to the moving branch or working tree.
+    e8 = "ROVGRID_E8Fingerprint.lean"
+    approved_e8 = "e92939781c94ad6b18d7732eef4a854dd281db5c"
+    if e8 not in files: raise RuntimeError("E8 missing from frozen baseline")
+    files.remove(e8)
     if not files: raise RuntimeError("Empty frozen baseline")
     run(["git","diff","--exit-code",BASE,"--",*files])
+    run(["git","diff","--exit-code",approved_e8,"--",e8])
+    e8_log=compile_module(e8,"ROVGRID_E8Fingerprint","e8-kernel-axioms.log")
+    check_axioms(e8_log,["ROVGRID.E8Fingerprint."+n for n in
+        ["quadratic_isometry","additive","left_inverse","right_inverse","difference_isometry"]])
     log=compile_module("strict/StrictChain.lean","strict.StrictChain","native-axioms.log")
     check_axioms(log,["ROVGRID.StrictCandidate."+n for n in
         ["derived_triangular","derived_cyclotomic","derived_face_compatibility","constructed_chain"]])
