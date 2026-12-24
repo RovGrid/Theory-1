@@ -1,4 +1,4 @@
-name: ROVGRID strict resume — SafeVerify only
+name: ROVGRID strict resume — LeanParanoia path audit
 on:
   push:
     branches: [audit/strict-resume-b18c7b1]
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 jobs:
-  safeverify:
+  paranoia:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -24,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p strict-evidence
-          exec > >(tee strict-evidence/safeverify-input-build.log) 2>&1
+          exec > >(tee strict-evidence/paranoia-input-build.log) 2>&1
           test "$(git rev-parse HEAD)" = b18c7b1d7be4dc3d304fb273e86ed3ae26943452
           lean --version
           lake update --keep-toolchain
@@ -51,68 +51,67 @@ jobs:
               subprocess.run(["lake","env","lean","-DwarningAsError=true","-o",str(target),str(path)],check=True)
               visiting.remove(mod)
               built.add(mod)
-          build("ROVGRID_V13_IntegratedChain")
+          build("ROVGRID/StrictCandidate".replace("/", "."))
           print("Compiled inputs:", sorted(built))
           PY
-      - name: Original SafeVerify frozen-reference comparison with live diagnostics
+      - name: Original strict LeanParanoia with dependency paths and controls
         env:
-          MALLOC_ARENA_MAX: '2'
           PYTHONUNBUFFERED: '1'
         run: |
           set -euo pipefail
-          mkdir -p strict-evidence
-          free -h
-          df -h .
-          swapon --show
-          # Add swap only if the host allows it and sufficient disk remains.
-          # This changes resources, not verification logic or acceptance rules.
-          if [ "$(df --output=avail -k . | tail -1 | tr -d ' ')" -gt 12582912 ] && [ "$(free -m | awk '/^Swap:/ {print $2}')" -lt 4096 ]; then
-            if sudo fallocate -l 8G /var/tmp/rovgrid-swap && sudo chmod 600 /var/tmp/rovgrid-swap && sudo mkswap /var/tmp/rovgrid-swap && sudo swapon /var/tmp/rovgrid-swap; then
-              echo 'Additional swap enabled'
-            else
-              echo 'Additional swap unavailable; continuing with existing resources'
-              sudo rm -f /var/tmp/rovgrid-swap
-            fi
-          fi
-          (
-            while true; do
-              date -u
-              free -m
-              for f in /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.events; do
-                if [ -r "$f" ]; then echo "$f"; cat "$f"; fi
-              done
-              ps -eo pid,rss,etime,comm --sort=-rss | head -12 || true
-              sleep 15
-            done
-          ) > >(tee strict-evidence/safeverify-resources.log) 2>&1 &
-          monitor=$!
-          trap 'kill "$monitor" 2>/dev/null || true' EXIT
-          python3 -u - <<'PY' 2>&1 | tee strict-evidence/safeverify-live.log
-          import importlib.util, subprocess, sys
+          python3 -u - <<'PY'
+          import importlib.util, pathlib, subprocess, json, sys
           spec = importlib.util.spec_from_file_location("original_runner", "strict/run_tools.py")
           runner = importlib.util.module_from_spec(spec)
           spec.loader.exec_module(runner)
-          original = runner.run
-          def run(args, cwd=runner.ROOT, stdin=None, allow_failure=False):
-              argv = list(map(str, args))
-              if len(argv) < 3 or not argv[2].endswith("/safe_verify"):
-                  return original(args, cwd=cwd, stdin=stdin, allow_failure=allow_failure)
-              assert argv[:2] == ["lake", "env"]
-              print("+", *argv, flush=True)
-              # Preserve exact verifier arguments, original 900-second limit,
-              # return-code check and original JSON validation. Stream output.
-              p = subprocess.run(["/usr/bin/time", "-v", *argv], cwd=cwd, input=stdin, text=True, timeout=900)
-              if p.returncode and not allow_failure:
-                  raise RuntimeError("nonzero exit: " + str(p.returncode))
-              return p
-          runner.run = run
-          sys.argv = ["strict/run_tools.py", "SafeVerify"]
-          sys.exit(runner.main())
+          bins = runner.build_lean("LeanParanoia")
+          dest = runner.SOURCES / "LeanParanoia"
+          checker = dest / "LeanParanoia/Checker.lean"
+          src = checker.read_text()
+          anchor = "    let failuresRef ← IO.mkRef #[]"
+          assert src.count(anchor) == 1
+          diagnostic = "    -- Diagnostics only: do not change the original visitor, checks or verdict.\n    let mut pathQueue : Array (Name × List (Name × String)) := #[(name, [(name, \"root\")])]\n    let mut pathSeen : NameSet := (∅ : NameSet).insert name\n    let mut pathIndex : Nat := 0\n    while pathIndex < pathQueue.size do\n      let (current, path) := pathQueue[pathIndex]!\n      pathIndex := pathIndex + 1\n      if let some depInfo := env.find? current then\n        if depInfo.isUnsafe || depInfo.isPartial ||\n            (isAxiom depInfo && current != `propext && current != `Quot.sound && current != `Classical.choice) ||\n            isNativeComputationName current then\n          IO.println s!\"DEPENDENCY_PATH {current} logical={logicalDeps.contains current} module={getConstantModule env current} : {path.reverse.map (fun (n, edge) => s!\"{edge}:{n}\")}\"\n        let mut edges : Array (Name × String) := #[]\n        if let some impl := Lean.Compiler.implementedByAttr.getParam? env current then\n          edges := edges.push (impl, \"implementedBy\")\n        for dep in (collectDirectConstants depInfo.type).toList do\n          edges := edges.push (dep, \"type\")\n        if let some value := depInfo.value? (allowOpaque := true) then\n          for dep in (collectDirectConstants value).toList do\n            edges := edges.push (dep, \"body\")\n        for (dep, edge) in edges do\n          if !pathSeen.contains dep then\n            pathSeen := pathSeen.insert dep\n            pathQueue := pathQueue.push (dep, (dep, edge) :: path)\n    IO.println s!\"PATH_AUDIT_COMPLETE {name}: {pathSeen.toList.length} declarations\"\n"
+          checker.write_text(src.replace(anchor, diagnostic + anchor))
+          runner.run(["lake","build","paranoia"],dest)
+          # Deliberately invalid fixtures are isolated from ROVGRID proofs.
+          control = pathlib.Path("ROVGRID/ParanoiaControls.lean")
+          control.write_text("namespace ROVGRID.ParanoiaControls\ntheorem positive : True := True.intro\naxiom forbidden : False\ntheorem forged : False := forbidden\ntheorem admitted : False := by sorry\nend ROVGRID.ParanoiaControls\n")
+          control_target = runner.LIB / "ROVGRID/ParanoiaControls.olean"
+          control_target.parent.mkdir(parents=True, exist_ok=True)
+          runner.run(["lake","env","lean","-o",control_target,control])
+          # Do not use permissive CLI flags, trust-module exceptions, or new allowed axioms.
+          def check(name):
+              log = runner.OUT / ("paranoia-" + name.rsplit(".",1)[-1] + ".log")
+              cmd = ["lake","env",str(bins/"paranoia"),name]
+              print("+",*cmd,flush=True)
+              try:
+                  p = subprocess.run(["bash","-o","pipefail","-c",'"$@" 2>&1 | tee "$0"',str(log),*cmd],timeout=900)
+                  data = json.loads(log.read_text().strip().splitlines()[-1])
+                  return {"exit":p.returncode,"result":data}
+              except Exception as e:
+                  return {"error":str(e)}
+          results = {}
+          for n in ["positive","forged","admitted"]:
+              results[n] = check("ROVGRID.ParanoiaControls."+n)
+          for n in ["derived_cyclotomic","derived_triangular","derived_face_compatibility","constructed_chain"]:
+              results[n] = check("ROVGRID.StrictCandidate."+n)
+          (runner.OUT/"paranoia-path-results.json").write_text(json.dumps(results,indent=2)+"\n")
+          def passed(n):
+              r=results[n]
+              return r.get("exit")==0 and r.get("result",{}).get("success") is True
+          def rejected(n,kind):
+              r=results[n]
+              return r.get("exit")==1 and r.get("result",{}).get("success") is False and kind in r.get("result",{}).get("failures",{})
+          controls_ok = passed("positive") and rejected("forged","CustomAxioms") and rejected("admitted","Sorry")
+          print("NEGATIVE_AND_POSITIVE_CONTROLS", controls_ok, flush=True)
+          ok = controls_ok and all(passed(n) for n in ["derived_cyclotomic","derived_triangular","derived_face_compatibility","constructed_chain"])
+          print("ORIGINAL_STRICT_PARANOIA_PASS",ok,flush=True)
+          sys.exit(0 if ok else 1)
           PY
-      - name: Preserve evidence even on failure
+      - name: Preserve dependency audit evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: strict-resume-safeverify
+          name: paranoia-path-audit
           path: strict-evidence
           if-no-files-found: error
