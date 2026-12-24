@@ -1,0 +1,198 @@
+name: ROVGRID Reconstruction Annex (conditional cross-checks)
+on:
+  push:
+    branches:
+      - research/exact-distinct-harmonic-reconstruction
+    paths:
+      - 'ROVGRID_ExactDistinctHarmonicPartial.lean'
+      - 'research/projection-reconstruction/**'
+      - '.github/workflows/reconstruction-annex.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  harmonic-lean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean toolchain
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Verify partial reconstruction module, fail closed
+        run: |
+          set -euo pipefail
+          lean --version
+          lake update --keep-toolchain
+          lake exe cache get
+          lake env lean -DwarningAsError=true ROVGRID_ExactDistinctHarmonicPartial.lean 2>&1 | tee harmonic-axioms.log
+          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' harmonic-axioms.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.ExactDistinctHarmonic.* (depends on axioms:|does not depend on any axioms)' harmonic-axioms.log)" -eq 16
+          python3 - <<'PY'
+          import pathlib, re
+          log = pathlib.Path("harmonic-axioms.log").read_text()
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          for group in re.findall(r"depends on axioms:\s*\[([^\]]*)\]", log):
+              assert set(x.strip() for x in group.split(",") if x.strip()) <= allowed, group
+          PY
+          echo 'Partial module only: full CRT construction and exact minimality remain OPEN.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: harmonic-axiom-audit
+          path: harmonic-axioms.log
+  harmonic-z3:
+    needs: harmonic-lean
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install z3-solver==4.15.4.0
+      - name: Universal arithmetic obligations, not CRT existence
+        run: |
+          python - <<'PY'
+          from z3 import *
+          E,M,a,b,n00,n01,n10,n11=Ints("E M a b n00 n01 n10 n11")
+          f=lambda e:(3*(e+1)+1)/2
+          def prove(name, assumptions, claim):
+              s=Solver(); s.add(*assumptions,Not(claim))
+              r=s.check()
+              print(name,r)
+              assert r==unsat
+          prove("period",[E>=0],f(E+2)==f(E)+3)
+          prove("lower bound arithmetic",[E>=0,M>=0,3*(E+1)<=2*M],f(E)<=M)
+          prove("survivors",[E>=2],f(E)-E>=3)
+          prove("capacity",[E>=0],f(E)<=3*(f(E)-E-1))
+          prove("parity count",[E>=0,n00>=0,n01>=0,n10>=0,n11>=0,n10+n11>=E+1,n01+n11>=E+1,n01+n10>=E+1],f(E)<=n00+n01+n10+n11)
+          prove("parity row",[a>=0,b>=0],a%2+b%2+(a+b)%2<=2)
+          s=Solver();s.add(E>=0,M>=0,M<f(E),3*(E+1)<=2*M);assert s.check()==unsat
+          s=Solver();s.add(E==2,M==4,3*(E+1)<=2*M);assert s.check()==unsat
+          print("Negative arithmetic controls PASS; no claim of full CRT proof.")
+          PY
+  discover:
+    needs: harmonic-lean
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install z3-solver==4.15.4.0
+      - run: python rovgrid_discovery_z3.py
+      - run: python rovgrid_e8_phase_z3.py
+      - run: python rovgrid_foundation_z3.py
+      - run: python rovgrid_parity_lock_z3.py
+      - run: python rovgrid_necessity_z3.py
+      - run: python rovgrid_single_closure_z3.py
+      - run: python rovgrid_v13_closure_z3.py
+  symbolic:
+    needs: harmonic-lean
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lean
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build isolated symbolic project
+        run: |
+          cd discovery/symlean
+          printf '%s\n' 'leanprover/lean4:v4.36.0' > lean-toolchain
+          cat > lakefile.lean <<'EOF'
+          import Lake
+          open Lake DSL
+          package rovgridDiscovery
+          require SymLean from git "https://github.com/lean-dojo/SymLean.git" @ "27d1ee4cf3ecfca6255ab19679a7850be10caa10"
+          lean_lib Discovery
+          EOF
+          lake update
+          lake exe cache get
+          lake build Discovery
+          lake env lean -DwarningAsError=true StrictRegression.lean
+      - name: Verify shared v1.3 closure in isolated project
+        run: |
+          cd discovery/symlean
+          cp ../../ROVGRID_V13_ClosureAudit.lean V13ClosureAudit.lean
+          set -o pipefail
+          lake env lean -DwarningAsError=true V13ClosureAudit.lean | tee /tmp/v13-symlean.log
+          if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/v13-symlean.log; then exit 1; fi
+          test "$(grep -Ec 'ROVGRID.V13Audit.* (depends on axioms:|does not depend on any axioms)' /tmp/v13-symlean.log)" -eq 16
+  arithmetic:
+    needs: harmonic-lean
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        checker: [Metamath, Metamath-Knife, MMVerify]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check arithmetic proofs and false conclusion
+        run: python strict/metamath/verify_arithmetic.py "${{ matrix.checker }}"
+  export:
+    needs: harmonic-lean
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Extract actual kernel terms from original modules
+        run: |
+          set -euo pipefail
+          lake update --keep-toolchain
+          lake exe cache get
+          mkdir -p .lake/build/lib/lean lean-mm-evidence
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_Hopf160Concrete.olean ROVGRID_Hopf160Concrete.lean
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_Euler_Totient.olean ROVGRID_Euler_Totient.lean
+          lake env lean strict/lean-mm/Export.lean
+          python3 strict/lean-mm/translate.py
+          python3 strict/lean-mm/rewrite.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lean-mm-evidence
+          path: lean-mm-evidence
+          if-no-files-found: error
+  verify:
+    needs: export
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        checker: [Metamath, Metamath-Knife, MMVerify]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: lean-mm-evidence
+          path: lean-mm-evidence
+      - name: Verify translated term and negative control
+        run: |
+          python3 strict/lean-mm/verify.py "${{ matrix.checker }}"
+          python3 strict/lean-mm/verify.py "${{ matrix.checker }}" rewrite
+  finite-leaves:
+    needs: harmonic-lean
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Independent exact enumeration and rational rank cross-check
+        run: |
+          set -o pipefail
+          python3 strict/lean-mm/check_finite_leaves.py | tee finite-leaves.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: finite-leaves
+          path: finite-leaves.json
