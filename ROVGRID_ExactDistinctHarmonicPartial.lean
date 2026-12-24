@@ -63,24 +63,24 @@ variable {G : Type*} [CommGroup G]
 
 theorem harmonic_recover (z : G) : z^3 / z^2 = z := by
   apply div_eq_iff_eq_mul.mpr
-  simp only [pow_succ, pow_zero, one_mul, mul_one]
+  simp only [pow_succ, pow_zero, one_mul]
   <;> ac_rfl
 theorem harmonic_closure (z : G) : (z^2)^3 = (z^3)^2 := by group
 
 theorem base_uv (x y : G) :
     (x*y)^2/(x*y^2) = x ∧ (x*y^2)/(x*y) = y := by
   constructor <;> apply div_eq_iff_eq_mul.mpr <;>
-    simp only [pow_succ, pow_zero, one_mul, mul_one] <;> ac_rfl
+    simp only [pow_succ, pow_zero, one_mul] <;> ac_rfl
 
 theorem base_uw (x y : G) :
     (x*y)^3/(x^2*y^3) = x ∧ (x^2*y^3)/(x*y)^2 = y := by
   constructor <;> apply div_eq_iff_eq_mul.mpr <;>
-    simp only [pow_succ, pow_zero, one_mul, mul_one] <;> ac_rfl
+    simp only [pow_succ, pow_zero, one_mul] <;> ac_rfl
 
 theorem base_vw (x y : G) :
     (x^2*y^3)^2/(x*y^2)^3 = x ∧ (x*y^2)^2/(x^2*y^3) = y := by
   constructor <;> apply div_eq_iff_eq_mul.mpr <;>
-    simp only [pow_succ, pow_zero, one_mul, mul_one] <;> ac_rfl
+    simp only [pow_succ, pow_zero, one_mul] <;> ac_rfl
 
 end Group
 
