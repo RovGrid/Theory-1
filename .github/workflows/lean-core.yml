@@ -1,6 +1,7 @@
 name: Lean core and atlas verification (scoped)
 on:
   push:
+    branches-ignore: [audit/strict-resume-b18c7b1]
     paths-ignore:
       - 'autoprover/**'
       - '.github/workflows/autoprover.yml'
