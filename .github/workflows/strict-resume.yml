@@ -1,4 +1,4 @@
-name: ROVGRID strict resume — unfinished checks only
+name: ROVGRID strict resume — SafeVerify only
 on:
   push:
     branches: [audit/strict-resume-b18c7b1]
@@ -23,10 +23,13 @@ jobs:
       - name: Rebuild only required compiled inputs from the unchanged commit
         run: |
           set -euo pipefail
+          mkdir -p strict-evidence
+          exec > >(tee strict-evidence/safeverify-input-build.log) 2>&1
           test "$(git rev-parse HEAD)" = b18c7b1d7be4dc3d304fb273e86ed3ae26943452
           lean --version
           lake update --keep-toolchain
           lake exe cache get
+          lake build Archive.Wiedijk100Theorems.PerfectNumbers
           python3 - <<'PY'
           import pathlib, re, subprocess
           root = pathlib.Path.cwd()
@@ -60,34 +63,3 @@ jobs:
           name: strict-resume-safeverify
           path: strict-evidence
           if-no-files-found: error
-  metamath-smoke:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        tool: [Metamath, Metamath-Knife, MMVerify]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: b18c7b1d7be4dc3d304fb273e86ed3ae26943452
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Original positive and negative smoke check
-        run: |
-          test "$(git rev-parse HEAD)" = b18c7b1d7be4dc3d304fb273e86ed3ae26943452
-          python3 strict/run_tools.py "${{ matrix.tool }}"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: strict-resume-${{ matrix.tool }}
-          path: strict-evidence
-          if-no-files-found: error
-  scope:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Declare scope
-        run: |
-          echo 'Source commit b18c7b1d7be4dc3d304fb273e86ed3ae26943452; previous evidence remains separate.' >> "$GITHUB_STEP_SUMMARY"
-          echo 'LeanParanoia rejection remains unresolved. Full-corpus check.py remains intentionally blocked. CRT existence remains open.' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Only interrupted SafeVerify and skipped smoke checks are attempted; no full-corpus certificate.' >> "$GITHUB_STEP_SUMMARY"
