@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   safeverify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -54,8 +54,61 @@ jobs:
           build("ROVGRID_V13_IntegratedChain")
           print("Compiled inputs:", sorted(built))
           PY
-      - name: Original SafeVerify frozen-reference comparison
-        run: python3 strict/run_tools.py SafeVerify
+      - name: Original SafeVerify frozen-reference comparison with live diagnostics
+        env:
+          MALLOC_ARENA_MAX: '2'
+          PYTHONUNBUFFERED: '1'
+        run: |
+          set -euo pipefail
+          mkdir -p strict-evidence
+          free -h
+          df -h .
+          swapon --show
+          # Add swap only if the host allows it and sufficient disk remains.
+          # This changes resources, not verification logic or acceptance rules.
+          if [ "$(df --output=avail -k . | tail -1 | tr -d ' ')" -gt 12582912 ] && [ "$(free -m | awk '/^Swap:/ {print $2}')" -lt 4096 ]; then
+            if sudo fallocate -l 8G /var/tmp/rovgrid-swap && sudo chmod 600 /var/tmp/rovgrid-swap && sudo mkswap /var/tmp/rovgrid-swap && sudo swapon /var/tmp/rovgrid-swap; then
+              echo 'Additional swap enabled'
+            else
+              echo 'Additional swap unavailable; continuing with existing resources'
+              sudo rm -f /var/tmp/rovgrid-swap
+            fi
+          fi
+          (
+            while true; do
+              date -u
+              free -m
+              for f in /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.events; do
+                if [ -r "$f" ]; then echo "$f"; cat "$f"; fi
+              done
+              ps -eo pid,rss,etime,comm --sort=-rss | head -12 || true
+              sleep 15
+            done
+          ) > >(tee strict-evidence/safeverify-resources.log) 2>&1 &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          python3 -u - <<'PY' 2>&1 | tee strict-evidence/safeverify-live.log
+          import importlib.util, subprocess, sys
+          spec = importlib.util.spec_from_file_location("original_runner", "strict/run_tools.py")
+          runner = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(runner)
+          original = runner.run
+          def run(args, cwd=runner.ROOT, stdin=None, allow_failure=False):
+              argv = list(map(str, args))
+              if len(argv) < 3 or not argv[2].endswith("/safe_verify"):
+                  return original(args, cwd=cwd, stdin=stdin, allow_failure=allow_failure)
+              assert argv[:2] == ["lake", "env"]
+              print("+", *argv, flush=True)
+              # Preserve exact verifier arguments, original 900-second limit,
+              # return-code check and original JSON validation. Stream output.
+              p = subprocess.run(["/usr/bin/time", "-v", *argv], cwd=cwd, input=stdin, text=True, timeout=900)
+              if p.returncode and not allow_failure:
+                  raise RuntimeError("nonzero exit: " + str(p.returncode))
+              return p
+          runner.run = run
+          sys.argv = ["strict/run_tools.py", "SafeVerify"]
+          sys.exit(runner.main())
+          PY
       - name: Preserve evidence even on failure
         if: always()
         uses: actions/upload-artifact@v4
