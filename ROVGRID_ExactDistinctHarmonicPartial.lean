@@ -64,7 +64,7 @@ variable {G : Type*} [CommGroup G]
 theorem harmonic_recover (z : G) : z^3 / z^2 = z := by
   apply div_eq_iff_eq_mul.mpr
   simp only [pow_succ, pow_zero, one_mul]
-  <;> ac_rfl
+  ac_rfl
 theorem harmonic_closure (z : G) : (z^2)^3 = (z^3)^2 := by group
 
 theorem base_uv (x y : G) :
