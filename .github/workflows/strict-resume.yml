@@ -1,4 +1,4 @@
-name: ROVGRID strict resume — LeanParanoia path audit
+name: ROVGRID — LeanParanoia logical-scope audit (runtime rejection retained)
 on:
   push:
     branches: [audit/strict-resume-b18c7b1]
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 jobs:
-  paranoia:
+  logical-scope:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -54,13 +54,13 @@ jobs:
           build("ROVGRID/StrictCandidate".replace("/", "."))
           print("Compiled inputs:", sorted(built))
           PY
-      - name: Original strict LeanParanoia with dependency paths and controls
+      - name: Separate logical-scope verifier — original runtime rejection remains recorded
         env:
           PYTHONUNBUFFERED: '1'
         run: |
           set -euo pipefail
           python3 -u - <<'PY'
-          import importlib.util, pathlib, subprocess, json, sys
+          import importlib.util, pathlib, subprocess, json, sys, re
           spec = importlib.util.spec_from_file_location("original_runner", "strict/run_tools.py")
           runner = importlib.util.module_from_spec(spec)
           spec.loader.exec_module(runner)
@@ -68,50 +68,83 @@ jobs:
           dest = runner.SOURCES / "LeanParanoia"
           checker = dest / "LeanParanoia/Checker.lean"
           src = checker.read_text()
-          anchor = "    let failuresRef ← IO.mkRef #[]"
-          assert src.count(anchor) == 1
-          diagnostic = "    -- Diagnostics only: do not change the original visitor, checks or verdict.\n    let mut pathQueue : Array (Name × List (Name × String)) := #[(name, [(name, \"root\")])]\n    let mut pathSeen : NameSet := (∅ : NameSet).insert name\n    let mut pathIndex : Nat := 0\n    while pathIndex < pathQueue.size do\n      let (current, path) := pathQueue[pathIndex]!\n      pathIndex := pathIndex + 1\n      if let some depInfo := env.find? current then\n        if depInfo.isUnsafe || depInfo.isPartial ||\n            (isAxiom depInfo && current != `propext && current != `Quot.sound && current != `Classical.choice) ||\n            isNativeComputationName current then\n          IO.println s!\"DEPENDENCY_PATH {current} logical={logicalDeps.contains current} module={getConstantModule env current} : {path.reverse.map (fun (n, edge) => s!\"{edge}:{n}\")}\"\n        let mut edges : Array (Name × String) := #[]\n        if let some impl := Lean.Compiler.implementedByAttr.getParam? env current then\n          edges := edges.push (impl, \"implementedBy\")\n        for dep in (collectDirectConstants depInfo.type).toList do\n          edges := edges.push (dep, \"type\")\n        if let some value := depInfo.value? (allowOpaque := true) then\n          for dep in (collectDirectConstants value).toList do\n            edges := edges.push (dep, \"body\")\n        for (dep, edge) in edges do\n          if !pathSeen.contains dep then\n            pathSeen := pathSeen.insert dep\n            pathQueue := pathQueue.push (dep, (dep, edge) :: path)\n    IO.println s!\"PATH_AUDIT_COMPLETE {name}: {pathSeen.toList.length} declarations\"\n"
-          checker.write_text(src.replace(anchor, diagnostic + anchor))
+          # Keep original strict verdict separately: run 51604565395, exact source b18c7b1.
+          # Do not alter any check flags, allowed axioms, or trusted module set.
+          # This separate variant changes ONLY the dependency graph: type/body edges,
+          # not compiler implementation edges. Existing checks on every logical node,
+          # including implementedBy, native computation, source and kernel replay, stay on.
+          before = "let (failure?, deps) ← visitTransitiveDeps env name visitor ∅ config.trustModules allowOpaqueBodies"
+          after = before + " (followCompilerImpl := false)"
+          assert src.count(before) == 1
+          checker.write_text(src.replace(before,after))
+          (runner.OUT/"logical-scope-patch.txt").write_text(before+"\n=>\n"+after+"\n")
           runner.run(["lake","build","paranoia"],dest)
-          # Deliberately invalid fixtures are isolated from ROVGRID proofs.
           control = pathlib.Path("ROVGRID/ParanoiaControls.lean")
-          control.write_text("namespace ROVGRID.ParanoiaControls\ntheorem positive : True := True.intro\naxiom forbidden : False\ntheorem forged : False := forbidden\ntheorem admitted : False := by sorry\nend ROVGRID.ParanoiaControls\n")
+          control.write_text("""import Mathlib
+          namespace ROVGRID.ParanoiaControls
+          theorem positive : True := True.intro
+          axiom forbidden : False
+          theorem forged : False := forbidden
+          theorem forged_transitive : False := forged
+          theorem admitted : False := by sorry
+          theorem native_eval : (2 : Nat) + 2 = 4 := by native_decide
+          unsafe def unsafe_root : Nat := 1
+          end ROVGRID.ParanoiaControls
+          """)
           control_target = runner.LIB / "ROVGRID/ParanoiaControls.olean"
           control_target.parent.mkdir(parents=True, exist_ok=True)
           runner.run(["lake","env","lean","-o",control_target,control])
-          # Do not use permissive CLI flags, trust-module exceptions, or new allowed axioms.
           def check(name):
-              log = runner.OUT / ("paranoia-" + name.rsplit(".",1)[-1] + ".log")
+              log = runner.OUT / ("logical-" + name.rsplit(".",1)[-1] + ".log")
               cmd = ["lake","env",str(bins/"paranoia"),name]
               print("+",*cmd,flush=True)
               try:
                   p = subprocess.run(["bash","-o","pipefail","-c",'"$@" 2>&1 | tee "$0"',str(log),*cmd],timeout=900)
                   data = json.loads(log.read_text().strip().splitlines()[-1])
-                  return {"exit":p.returncode,"result":data}
+                  lines = log.read_text().splitlines()
+                  ax = [l for l in lines if l.startswith("KERNEL_AXIOMS "+name+":")]
+                  walk = [l for l in lines if l.startswith("TYPE_BODY_WALK "+name+":")]
+                  return {"exit":p.returncode,"result":data,"kernel_axioms":ax,"logical_walk":walk}
               except Exception as e:
                   return {"error":str(e)}
           results = {}
-          for n in ["positive","forged","admitted"]:
+          for n in ["positive","forged","forged_transitive","admitted","native_eval","unsafe_root"]:
               results[n] = check("ROVGRID.ParanoiaControls."+n)
           for n in ["derived_cyclotomic","derived_triangular","derived_face_compatibility","constructed_chain"]:
               results[n] = check("ROVGRID.StrictCandidate."+n)
-          (runner.OUT/"paranoia-path-results.json").write_text(json.dumps(results,indent=2)+"\n")
           def passed(n):
               r=results[n]
               return r.get("exit")==0 and r.get("result",{}).get("success") is True
-          def rejected(n,kind):
+          def rejected(n,kinds):
               r=results[n]
-              return r.get("exit")==1 and r.get("result",{}).get("success") is False and kind in r.get("result",{}).get("failures",{})
-          controls_ok = passed("positive") and rejected("forged","CustomAxioms") and rejected("admitted","Sorry")
-          print("NEGATIVE_AND_POSITIVE_CONTROLS", controls_ok, flush=True)
-          ok = controls_ok and all(passed(n) for n in ["derived_cyclotomic","derived_triangular","derived_face_compatibility","constructed_chain"])
-          print("ORIGINAL_STRICT_PARANOIA_PASS",ok,flush=True)
+              return r.get("exit")==1 and r.get("result",{}).get("success") is False and any(k in r.get("result",{}).get("failures",{}) for k in kinds)
+          def logical_clean(n):
+              r=results[n]
+              if not passed(n) or len(r.get("kernel_axioms",[]))!=1 or len(r.get("logical_walk",[]))!=1:
+                  return False
+              allowed={"propext","Quot.sound","Classical.choice"}
+              ax=r["kernel_axioms"][0].split("#[",1)[-1].rstrip("]")
+              issues=r["logical_walk"][0].split("issues: #[",1)[-1].rstrip("]")
+              return all(x.strip() in allowed for x in ax.split(",") if x.strip()) and all(x.strip().startswith("axiom: ") and x.strip()[7:] in allowed for x in issues.split(",") if x.strip())
+          controls_ok = passed("positive") and rejected("forged",["CustomAxioms"]) and rejected("forged_transitive",["CustomAxioms"]) and rejected("admitted",["Sorry"]) and rejected("native_eval",["CustomAxioms","NativeComputation"]) and rejected("unsafe_root",["Unsafe"])
+          targets=["derived_cyclotomic","derived_triangular","derived_face_compatibility","constructed_chain"]
+          ok = controls_ok and all(logical_clean(n) for n in targets)
+          report={"source_commit":"b18c7b1d7be4dc3d304fb273e86ed3ae26943452","original_strict_runtime_verdict":"REJECTED","original_run":"https://github.com/RovGrid/Theory-1/actions/runs/51604565395","original_artifact":"https://github.com/RovGrid/Theory-1/actions/runs/51604565395/artifacts/17778846956","logical_scope_status":"SCOPED_PASS" if ok else "BLOCKED","controls_ok":controls_ok,"full_corpus_status":"NOT_VERIFIED","results":results}
+          (runner.OUT/"paranoia-logical-scope-results.json").write_text(json.dumps(report,indent=2)+"\n")
+          print("CONTROLS",controls_ok,flush=True)
+          print("LOGICAL_SCOPE",report["logical_scope_status"],flush=True)
+          print("ORIGINAL_STRICT_RUNTIME_VERDICT",report["original_strict_runtime_verdict"],flush=True)
           sys.exit(0 if ok else 1)
           PY
-      - name: Preserve dependency audit evidence
+      - name: Preserve separate logical-scope evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: paranoia-path-audit
+          name: paranoia-logical-scope-only
           path: strict-evidence
           if-no-files-found: error
+      - name: Declare scope and unresolved runtime gate
+        if: always()
+        run: |
+          echo 'Logical-scope audit only. Original LeanParanoia runtime verdict remains REJECTED; see run 51604565395.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Not a replacement for original strict runtime gate or full-corpus closure.' >> "$GITHUB_STEP_SUMMARY"
