@@ -1,0 +1,52 @@
+name: ROVGRID — isolated quadratic growth proof
+on:
+  push:
+    branches: [research/quadratic-growth-closure]
+    paths: ['research/quadratic-growth/**', '.github/workflows/quadratic-growth-proof.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rovgrid-quadratic-growth-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned environment
+        run: |
+          set -euo pipefail
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Verify only the new module and audit axioms
+        run: |
+          set -euo pipefail
+          cd rc-1.1
+          lean --version
+          lake exe cache get Mathlib.Tactic
+          mkdir -p ../growth-evidence
+          git rev-parse HEAD > ../growth-evidence/commit.txt
+          sha256sum ../research/quadratic-growth/QuadraticGrowthClosure.lean > ../growth-evidence/source.sha256
+          lake env lean ../research/quadratic-growth/QuadraticGrowthClosure.lean 2>&1 | tee ../growth-evidence/axioms.log
+          python3 - <<'PY'
+          import pathlib,re
+          t=pathlib.Path('../growth-evidence/axioms.log').read_text()
+          names=['growth_step','growth_nondecreasing','growth_double','square_step','strict_after','small_control','unique_positive_selection','zero_control','selected_parameters']
+          allowed={'propext','Classical.choice','Quot.sound'}
+          for n in names:
+              m=re.search(r"'ROVGRID\.QuadraticGrowthClosure\."+n+r"' (?:does not depend on any axioms|depends on axioms:\s*\[([^\]]*)\])",t)
+              assert m,n
+              assert set(x.strip() for x in (m.group(1) or '').split(',') if x.strip())<=allowed,(n,m.group(1))
+          print('9 named proofs audited; isolated scope only')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quadratic-growth-evidence
+          path: growth-evidence
+          if-no-files-found: error
