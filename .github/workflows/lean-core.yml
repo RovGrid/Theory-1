@@ -156,6 +156,24 @@ jobs:
           test "$(grep -Ec 'ROVGRID.V13Chain.* (depends on axioms:|does not depend on any axioms)' /tmp/v13-chain-shared.log)" -eq 10
           test "$(grep -Ec 'ROVGRID.V13Integrated.* (depends on axioms:|does not depend on any axioms)' /tmp/v13-chain-integrated.log)" -eq 3
 
+      - name: Verify dynamic cuboid distance-closure annex
+        run: |
+          set -o pipefail
+          lake env lean -DwarningAsError=true rc-integration/DynamicCuboidClosure.lean | tee /tmp/dynamic-cuboid-audit.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          expected = set("skeleton_counts diameter_bound opposite_witness full_distance_budget complete_address_counts".split())
+          seen = set()
+          for line in Path("/tmp/dynamic-cuboid-audit.log").read_text().splitlines():
+              m = re.fullmatch(r"'ROVGRID\.DynamicCuboidClosure\.(\w+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)", line)
+              if m:
+                  assert m[1] in expected and m[1] not in seen, line
+                  assert set(filter(None, (m[2] or "").replace(" ", "").split(","))) <= {"propext","Classical.choice","Quot.sound"}, line
+                  seen.add(m[1])
+          assert seen == expected, expected - seen
+          PY
+
       - name: Strict native kernel audit and negative controls
         id: strict_native
         run: python3 strict/native_check.py
