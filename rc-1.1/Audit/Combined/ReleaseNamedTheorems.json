@@ -58,5 +58,18 @@
     "one_impossible",
     "two_impossible",
     "three_equal_cubes"
+  ],
+  "QuadraticGrowthClosure": [
+    "growth_step",
+    "growth_nondecreasing",
+    "growth_double",
+    "square_step",
+    "strict_after",
+    "small_control",
+    "unique_positive_selection",
+    "zero_control",
+    "selected_parameters",
+    "selected_inverse",
+    "selected_return"
   ]
 }

@@ -10,7 +10,30 @@ concurrency:
   group: rc-final-six-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  growth-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the new module before expensive release replay
+        run: |
+          set -euo pipefail
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          python3 rc-1.1/prepare_export.py "$PWD/rc-growth-preflight"
+          cd rc-growth-preflight
+          lean --version
+          lake exe cache get Mathlib.Tactic
+          mkdir -p preflight-build
+          export LEAN_PATH="$PWD/preflight-build:$(lake env printenv LEAN_PATH)"
+          lean -j1 -o preflight-build/ROVGRID_TorusClosure.olean ROVGRID_TorusClosure.lean
+          lean -j1 -o preflight-build/GeneralTorus.olean GeneralTorus.lean
+          lean -j1 -o preflight-build/QuadraticGrowthClosure.olean QuadraticGrowthClosure.lean
   native-modules:
+    needs: growth-preflight
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -37,6 +60,7 @@ jobs:
           path: rc-1.1/combined_build/logs
           if-no-files-found: error
   export:
+    needs: growth-preflight
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -178,5 +202,5 @@ jobs:
           test "$NATIVE_MODULES" = success
           test "$EXPORT_RESULT" = success
           test "$KERNEL_RESULT" = success
-          echo 'MasterAll 172-module candidate: native module replay and six-kernel matrix succeeded on the same commit.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'MasterAll 173-module candidate: native module replay and six-kernel matrix succeeded on the same commit.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Separate legacy strict runtime gate, interpretation, author approval and publication are not certified by this result.' >> "$GITHUB_STEP_SUMMARY"

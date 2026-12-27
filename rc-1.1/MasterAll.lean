@@ -5,3 +5,4 @@ import ExactVesselReconstruction
 import IndependentTransitionCover
 import VesselLaplacian
 import HarmonicSelectionInternal
+import QuadraticGrowthClosure

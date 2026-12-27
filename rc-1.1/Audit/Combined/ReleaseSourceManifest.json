@@ -1244,9 +1244,16 @@
     "sha256": "235aa1e5966846c99eb4b737148035ef069ef49d061a403788d666937d4c219f",
     "dependencies": []
   },
+  "QuadraticGrowthClosure": {
+    "path": "annex/QuadraticGrowthClosure.lean",
+    "sha256": "47871798e8bff78014bef4556e1184fd0ae27aa2bce2a298fbc0ecde38612d92",
+    "dependencies": [
+      "GeneralTorus"
+    ]
+  },
   "MasterAll": {
     "path": "MasterAll.lean",
-    "sha256": "554851a050d2ff04eab5ccaeb4214156d772004ac7846e6afd9b00cae6fb9440",
+    "sha256": "ebaa6d4fdf317de393fc96d6cdbe67d7318d03acaaf28ef4936c2f1c2a63fc0e",
     "dependencies": [
       "FinalAll",
       "DynamicCuboidClosure",
@@ -1254,7 +1261,8 @@
       "ExactVesselReconstruction",
       "IndependentTransitionCover",
       "VesselLaplacian",
-      "HarmonicSelectionInternal"
+      "HarmonicSelectionInternal",
+      "QuadraticGrowthClosure"
     ]
   }
 }
