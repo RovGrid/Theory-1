@@ -1,0 +1,19 @@
+--- actual_rc/AfterFive/Core/AtlasExcerpt.lean	2026-12-27 18:14:52.130713423 +0700
++++ replay/patches/AtlasExcerpt.lean	2026-12-27 18:30:40.775927837 +0700
+@@ -1,9 +1,7 @@
+-import Std
+--- Verbatim excerpt of V93 lines 8350-8351 and 8363-8365, retaining attribution to ProofAtlas30.
+-namespace ROVGRID.ProofAtlas30
+-def matrixCells : List (Nat × Nat) :=
+-  (List.range 16).flatMap fun i => (List.range 16).map fun j => (i,j)
+-def swapReps := matrixCells.filter fun p => decide (p.1 ≤ p.2)
+-theorem c10 : swapReps.length=136 ∧
+-    (matrixCells.filter fun p => p.1 == p.2).length=16 := by decide +kernel
+-end ROVGRID.ProofAtlas30
++import ProofAtlas30Math
++/- Integration-only forwarding module.
++   The original AtlasExcerpt.lean repeats the three declarations
++   ROVGRID.ProofAtlas30.matrixCells, swapReps and c10 verbatim.
++   The canonical definitions and theorem are retained in ProofAtlas30Math.
++   Importing them once prevents a duplicate declaration in AllTogether.
++   Original supplied source is preserved unchanged. -/

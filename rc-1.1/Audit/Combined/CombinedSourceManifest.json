@@ -1,0 +1,1217 @@
+{
+  "ROVGRID_V13_ClosureAudit": {
+    "path": "Formal/ROVGRID_V13_ClosureAudit.lean",
+    "sha256": "b92770c7fb3177693cb5dc6e2c1ee9d7d86bb451dd9f3f355494b301707781f8",
+    "dependencies": []
+  },
+  "ROVGRID_CentralCompatibility": {
+    "path": "Formal/ROVGRID_CentralCompatibility.lean",
+    "sha256": "bf420c0f329df9c061721e394c15247a00761e20c44b81ea92bd30f5144a3d91",
+    "dependencies": []
+  },
+  "ROVGRID_BooleanDistinction": {
+    "path": "Formal/ROVGRID_BooleanDistinction.lean",
+    "sha256": "fe28cd676db587708223690f2db0a762311b17043cefa37ebe99da03233cd622",
+    "dependencies": []
+  },
+  "ROVGRID_Hopf160Concrete": {
+    "path": "Formal/ROVGRID_Hopf160Concrete.lean",
+    "sha256": "8961b2a0edb1708d762ee95d75667ad0da7ddfa08b6ddc4c0982da3505496aa1",
+    "dependencies": []
+  },
+  "FiberDeletion": {
+    "path": "Formal/FiberDeletion.lean",
+    "sha256": "c8c201dc0300f93ea3e7a1bea89e67c1dd34229fc24ad74ad53b55f31b7395d7",
+    "dependencies": []
+  },
+  "ContainmentV13": {
+    "path": "Formal/ContainmentV13.lean",
+    "sha256": "cf5df6bce7c16e48d48f30c4a89fdde4c309fcddd7bed9900618684d7d2eb8a0",
+    "dependencies": []
+  },
+  "ROVGRID_E8FoldBridge": {
+    "path": "Formal/ROVGRID_E8FoldBridge.lean",
+    "sha256": "cddf398f2c0aa99e13c4285025f21f494f720d3e74955e8bfbc7f77fed51438a",
+    "dependencies": []
+  },
+  "ROVGRID_BooleanLowerBound": {
+    "path": "Formal/ROVGRID_BooleanLowerBound.lean",
+    "sha256": "7355d7b2d18860b4f2d2e51c2d20b73de1b58714d0f4931387f9dcc68ec7a3bc",
+    "dependencies": []
+  },
+  "ROVGRID_TrigonometricEquivalence": {
+    "path": "Formal/ROVGRID_TrigonometricEquivalence.lean",
+    "sha256": "d3110764dc7c63659461e2cc9a8627985e08fec929ee2eba192a3b0296df9611",
+    "dependencies": []
+  },
+  "CentralAxis55": {
+    "path": "Formal/CentralAxis55.lean",
+    "sha256": "e2df587f8001994f2abc5e3fbd8b6737dd4f4df44c8abab27bdb8e9fa75d32e6",
+    "dependencies": []
+  },
+  "RovGrid12": {
+    "path": "Formal/RovGrid12.lean",
+    "sha256": "b51d41755fc8d889c00b019e4cbd644542f9ef252d48634447b43159c7ebb1e8",
+    "dependencies": []
+  },
+  "HarmonicDimension": {
+    "path": "Formal/HarmonicDimension.lean",
+    "sha256": "1356ba646e6628947fb85291b343495d660f816246849db75a86ae54049981c4",
+    "dependencies": []
+  },
+  "ResearchBridges20261225": {
+    "path": "Formal/ResearchBridges20261225.lean",
+    "sha256": "413f788064e2df85543af6d9a084044c9f05de9e20353546685c4dbbe6996bbb",
+    "dependencies": []
+  },
+  "ROVGRID_DynamicClosure": {
+    "path": "Formal/ROVGRID_DynamicClosure.lean",
+    "sha256": "aa14cda44020980c7b4a61db446b869d06a57ce283006aa048c8b4f8888cb89b",
+    "dependencies": []
+  },
+  "ROVGRID_Alpha": {
+    "path": "Formal/ROVGRID_Alpha.lean",
+    "sha256": "5464267bbc3ec1f7f1d3e46cedc6441f3d7a249cfa4797bc7543000a5a6f940d",
+    "dependencies": []
+  },
+  "ROVGRID_GenesisContainerUniqueness": {
+    "path": "Formal/ROVGRID_GenesisContainerUniqueness.lean",
+    "sha256": "773c36b42ca1b1c25d90780659538cbb7f935569005ef47e616c8c93b7cc190b",
+    "dependencies": []
+  },
+  "StructuralFunnel": {
+    "path": "Formal/StructuralFunnel.lean",
+    "sha256": "7bf55d6f5805dce436d72bdd5e5682b318e40fcbdf77a6adf62bf48352198538",
+    "dependencies": []
+  },
+  "ROVGRID_FoldingClosure": {
+    "path": "Formal/ROVGRID_FoldingClosure.lean",
+    "sha256": "bb87616728f44e7c03245bb09a9b820ef44854d8222785196266d7a4ab1cdda1",
+    "dependencies": []
+  },
+  "ROVGRID_DynamicsAudit": {
+    "path": "Formal/ROVGRID_DynamicsAudit.lean",
+    "sha256": "bc39db96a3c3dfcd8f76307cbdba3a07598383183e61ec3fb94ba9e02ba4e3da",
+    "dependencies": []
+  },
+  "DimensionalShellsCandidate": {
+    "path": "Formal/DimensionalShellsCandidate.lean",
+    "sha256": "04d3e0721055cc23716b31b21d186b39fc3236b8dfb04b54fc8e3b5b6f394d35",
+    "dependencies": []
+  },
+  "PrimeLucasReconstruction": {
+    "path": "Formal/PrimeLucasReconstruction.lean",
+    "sha256": "474f2fabc5ed0e45d7bdde9d618a60b45d6d21a6bc5c041e56cfec1f0103d9ed",
+    "dependencies": []
+  },
+  "ROVGRID_IntegralCanalization": {
+    "path": "Formal/ROVGRID_IntegralCanalization.lean",
+    "sha256": "7854f29c1af12d163194f6554a6b9c2a57675814d6a7dcaef8e3c16279547b26",
+    "dependencies": []
+  },
+  "VisualProofMath": {
+    "path": "Formal/VisualProofMath.lean",
+    "sha256": "ff712ca94ceee6c085a01770cdc856a143ea600804da201aec89145cefe63591",
+    "dependencies": []
+  },
+  "LeanLab": {
+    "path": "Formal/LeanLab.lean",
+    "sha256": "ecb1ccf04c9e0a757c0e89484e64773c95e10f728796d5257b0b8544c5a2db17",
+    "dependencies": []
+  },
+  "ROVGRID_IntegralCuboidClosure": {
+    "path": "Formal/ROVGRID_IntegralCuboidClosure.lean",
+    "sha256": "513ed62ac978c6ef8764c4a6be4c90de548c3b81edabf8632a31f170346d2a79",
+    "dependencies": []
+  },
+  "ROVGRID_GeometricInvariance": {
+    "path": "Formal/ROVGRID_GeometricInvariance.lean",
+    "sha256": "91fa113b80b75dcf8a5b637ecbde1e82b05d401e0369b7c485aa967341f5a6d7",
+    "dependencies": []
+  },
+  "ROVGRID_E8Phase": {
+    "path": "Formal/ROVGRID_E8Phase.lean",
+    "sha256": "8772f86f19843b8e1ffd7d62b0abe365ad0dc7fc807065f2a7a63c0211d5dd2c",
+    "dependencies": []
+  },
+  "GreekHebrewCycle": {
+    "path": "Formal/GreekHebrewCycle.lean",
+    "sha256": "2b138c1239c55ae4a8db2a04686faf9646d2deed090fb6e9f6e18177c9d7dac9",
+    "dependencies": []
+  },
+  "HarmonicAuditBridge": {
+    "path": "Formal/HarmonicAuditBridge.lean",
+    "sha256": "1c322041aad26a94c547c9bb594b293b8869d0b5d230813c782f01960266a931",
+    "dependencies": []
+  },
+  "ROVGRID_NecessityScale": {
+    "path": "Formal/ROVGRID_NecessityScale.lean",
+    "sha256": "8e609c3a6247928f3193d63abca0edabe9e241bd0e55cc19ad9530c7536938b6",
+    "dependencies": []
+  },
+  "ROVGRID_OEIS_Reduced": {
+    "path": "Formal/ROVGRID_OEIS_Reduced.lean",
+    "sha256": "008eb1252de4b2a089123bcb50f5d5b0efc6a22288e06fc0a8e6e1569265f57c",
+    "dependencies": []
+  },
+  "BaseInvariance20261225": {
+    "path": "Formal/BaseInvariance20261225.lean",
+    "sha256": "0116883e8303ad180c009f2bae36479a5661b77a3bf5840a97f4f8b1666a83ae",
+    "dependencies": []
+  },
+  "FiniteDynamics": {
+    "path": "Formal/FiniteDynamics.lean",
+    "sha256": "5b238cbccab3ab8c0ad201bd217293bdeb418b4adca389b6b5ffb3f94c0f1624",
+    "dependencies": []
+  },
+  "GeneralRationalClosure": {
+    "path": "Formal/GeneralRationalClosure.lean",
+    "sha256": "d212b310e1d953f136758aa2216a1fd13f01b07a2b523ba170924794bee465b0",
+    "dependencies": []
+  },
+  "RovGrid12Closure": {
+    "path": "Formal/RovGrid12Closure.lean",
+    "sha256": "86c32b73978ee8858438f8815f5b1c0a02b67ebafeb67569321428fe9cc80952",
+    "dependencies": []
+  },
+  "ROVGRID_GoldenBridge": {
+    "path": "Formal/ROVGRID_GoldenBridge.lean",
+    "sha256": "4872b8ff46e7300fe28ba83afa09a2afc511bc7f5d8325cbf6bf82c64b5b5af6",
+    "dependencies": []
+  },
+  "BinduDoubleSelection": {
+    "path": "Formal/BinduDoubleSelection.lean",
+    "sha256": "3698c4b1a17543fbd97086c66a8da850e28f5562706566382485a5eef921c7d0",
+    "dependencies": []
+  },
+  "CubicProjectionAppendix": {
+    "path": "Formal/CubicProjectionAppendix.lean",
+    "sha256": "0e10f10237e7b3f936c82c9be0d114018e0bc252b9197e491effd492a98017d4",
+    "dependencies": []
+  },
+  "HarmonicReconstruction": {
+    "path": "Formal/HarmonicReconstruction.lean",
+    "sha256": "7707f4fa7c0a22fbc07b4adf9cf7f83c92b459b918c4be7d914757c63117c1b9",
+    "dependencies": []
+  },
+  "EisensteinBridge": {
+    "path": "Formal/EisensteinBridge.lean",
+    "sha256": "fa03fd49cb181dafe447b38d5ed3fa292d94781f0b3a6997f0a5a79c7946174e",
+    "dependencies": []
+  },
+  "ROVGRID_Hopf160": {
+    "path": "Formal/ROVGRID_Hopf160.lean",
+    "sha256": "1dedafd5d156d435feaa59b81c983cd882b625ba240be7b141478a732b9cd13e",
+    "dependencies": []
+  },
+  "WitnessAndTriangle": {
+    "path": "Formal/WitnessAndTriangle.lean",
+    "sha256": "646e342bb1848110b86863f47785e577823ad149484716e074d69496cd85cca3",
+    "dependencies": []
+  },
+  "ROVGRID_AffineCubeE8": {
+    "path": "Formal/ROVGRID_AffineCubeE8.lean",
+    "sha256": "93be3fc5ecb45cf7a58538aa0ad2ab0f819554a210e134a288a9afcb2b7f8aab",
+    "dependencies": []
+  },
+  "ROVGRID_Complete": {
+    "path": "Formal/ROVGRID_Complete.lean",
+    "sha256": "5650c6ffd635b8659981a5ad7935426bc21fe1194895ae1583ca7c6044a8e01c",
+    "dependencies": []
+  },
+  "ROVGRID_Cyclic_Cognitive_Closure": {
+    "path": "Formal/ROVGRID_Cyclic_Cognitive_Closure.lean",
+    "sha256": "75dfe59c1ee3ace9a5346fd2a6d9d2a69f5d09956840d1ae285bedd4dea49801",
+    "dependencies": []
+  },
+  "DynamicClosureSpectrum": {
+    "path": "Formal/DynamicClosureSpectrum.lean",
+    "sha256": "c62870c5d024e3a6b206253600562956919e92f97513faf1fa42a701dec326ef",
+    "dependencies": []
+  },
+  "RovGrid12Integral": {
+    "path": "Formal/RovGrid12Integral.lean",
+    "sha256": "53a230f131ce4b97dbbfc711e77859d2db1da79c9e77160e8d4042ee033a1e7e",
+    "dependencies": []
+  },
+  "ROVGRID_E8Fingerprint": {
+    "path": "Formal/ROVGRID_E8Fingerprint.lean",
+    "sha256": "12df172572da10976ad1dfcf08cc85e3685a4f5abce8863ed1489e8f688e984e",
+    "dependencies": []
+  },
+  "AIQBKRSelection": {
+    "path": "Formal/AIQBKRSelection.lean",
+    "sha256": "d46250861643a2b1318f0255086292bc86f78d89377d95487dd7a9878a312340",
+    "dependencies": []
+  },
+  "ROVGRID_SpectralCanalization": {
+    "path": "Formal/ROVGRID_SpectralCanalization.lean",
+    "sha256": "e62ed375c98be3531f2de64c2a5c6a19462e83dc1f86de8887f4692c261fba35",
+    "dependencies": []
+  },
+  "ROVGRID_MinimalKernel": {
+    "path": "Formal/ROVGRID_MinimalKernel.lean",
+    "sha256": "f2eec7228f48a7e5c24e158aa3d0978ee0e149b4477dfd6f7c59aeb00b3aff36",
+    "dependencies": []
+  },
+  "ROVGRID_BinduNecessity": {
+    "path": "Formal/ROVGRID_BinduNecessity.lean",
+    "sha256": "d6a764ed8200d4798f9ea6b5143f48b4029a49460e9e558fa0d15457414358de",
+    "dependencies": []
+  },
+  "ROVGRID_MinimalAffineClosure": {
+    "path": "Formal/ROVGRID_MinimalAffineClosure.lean",
+    "sha256": "44df391d363c082d1e176a902c353dfe4c3e045b4108f7ab6ebce30ebbad5154",
+    "dependencies": []
+  },
+  "ReducedGeometricSelection": {
+    "path": "Formal/ReducedGeometricSelection.lean",
+    "sha256": "baca7698851caa12cbc33fc78346d881f16b24683eeafc1c7a5561b580e0c1bf",
+    "dependencies": []
+  },
+  "GeneralRationalClosureFurther": {
+    "path": "Formal/GeneralRationalClosureFurther.lean",
+    "sha256": "cb270d4605e0b1320f79aac15b09ad5bf14840cf4b15cbde7dc60382192d57ab",
+    "dependencies": []
+  },
+  "ROVGRID_GeneticSelection": {
+    "path": "Formal/ROVGRID_GeneticSelection.lean",
+    "sha256": "b3bd2b23e060ed0751670a3e7a3a4f45a3503032318b97b26f2d10d49edea66a",
+    "dependencies": []
+  },
+  "UniversalReconstruction": {
+    "path": "Formal/UniversalReconstruction.lean",
+    "sha256": "7f7580e01f417a24a38e3045dfd283956b5f38161f754d24f54aa349f426eb65",
+    "dependencies": []
+  },
+  "ROVGRID_GeometryExtension": {
+    "path": "Formal/ROVGRID_GeometryExtension.lean",
+    "sha256": "51289b6599b7ce91138cc70fbdb5017e0fd874f8c9a75a79a8ffe3fe5ba93f9c",
+    "dependencies": []
+  },
+  "ROVGRID_BinduIncidence": {
+    "path": "Formal/ROVGRID_BinduIncidence.lean",
+    "sha256": "0b6db306b03f518eb91637fd6a74477eb8792a589af376b5bb7841888526766a",
+    "dependencies": []
+  },
+  "ROVGRID_IdentifiabilityAudit": {
+    "path": "Formal/ROVGRID_IdentifiabilityAudit.lean",
+    "sha256": "27d3f938a02411423cdac8488bfd50ef409f70aab59b605a54603a624ec13e4f",
+    "dependencies": []
+  },
+  "PhasedCollision": {
+    "path": "Formal/PhasedCollision.lean",
+    "sha256": "6d65a0a3bb45d799fe41296db65b0f37b217bf3af08bf017638ded94726a7103",
+    "dependencies": []
+  },
+  "GeometryLab20261224": {
+    "path": "Formal/GeometryLab20261224.lean",
+    "sha256": "a20509c0f6181c83ffdbecd5d09a1631e39c30fef5b8776142416ab54e87cd15",
+    "dependencies": []
+  },
+  "RecoveredContainment": {
+    "path": "Formal/RecoveredContainment.lean",
+    "sha256": "732093fad20ed53278f639613c701a0039416d16e94fb605aa1cd5f0ae6ab581",
+    "dependencies": []
+  },
+  "LatestGeometry20261225": {
+    "path": "Formal/LatestGeometry20261225.lean",
+    "sha256": "5035577b29e79fc124f286f80e14c2ceadc04a56d0a004c4d9da4ffc6ee74c8c",
+    "dependencies": []
+  },
+  "Increment": {
+    "path": "Formal/Increment.lean",
+    "sha256": "fb445a9f9ee25aaabfbe325d90391feb3a66f45265edefbfb0feeb8c13f8749a",
+    "dependencies": []
+  },
+  "Spirit": {
+    "path": "Formal/Spirit.lean",
+    "sha256": "ea199876af662fc2e64bfb434bca4b27f3c4736f5d3b3e5a33e71e4070c406a4",
+    "dependencies": []
+  },
+  "Temporal": {
+    "path": "Formal/Temporal.lean",
+    "sha256": "5648df3c091a823c9f9ba8a99c14e8b95b7b00d32a1dce148febb28ade6165b8",
+    "dependencies": []
+  },
+  "Mirror20261224": {
+    "path": "Formal/Mirror20261224.lean",
+    "sha256": "49a65c34b5630dd2a4ca9a88afa6e3ae7ff725b2556d2214e9c51281be801136",
+    "dependencies": []
+  },
+  "Codex_Handoff": {
+    "path": "Formal/Codex_Handoff.lean",
+    "sha256": "e45b91127a20d8e1bee289e0700e52f14c8823d6973bf35f484508ba4d21d47f",
+    "dependencies": []
+  },
+  "RecoveredSymmetry": {
+    "path": "Formal/RecoveredSymmetry.lean",
+    "sha256": "d5a9b5760d3702a26b8c95169fdc06463d3b72e60a9d8822a01255da88019f3c",
+    "dependencies": []
+  },
+  "MomentCore": {
+    "path": "Formal/MomentCore.lean",
+    "sha256": "5d8462fd8d16bf72b475e9e2f306e9f4b3a49a0a3e625a3057fbc94202f1b905",
+    "dependencies": []
+  },
+  "JudgeIndependent": {
+    "path": "Formal/JudgeIndependent.lean",
+    "sha256": "78c31fda7aa72407bfe57e65b5590e69a4c238ac39149791f37da72c8b779ee3",
+    "dependencies": []
+  },
+  "RecoveredTranslation": {
+    "path": "Formal/RecoveredTranslation.lean",
+    "sha256": "74f1730c2470b8e682f0030d183ed8dfe8ec78d28814e960b5456cbea98c423a",
+    "dependencies": []
+  },
+  "LocalDimension": {
+    "path": "Formal/LocalDimension.lean",
+    "sha256": "6f1e31abb2d996561998491edcfc347d8ea86db8c625d56cb69cd3c25b38940c",
+    "dependencies": []
+  },
+  "PlanarMinimum": {
+    "path": "Formal/PlanarMinimum.lean",
+    "sha256": "c4dd0f75ee9356c065a89c5368102f770b6dce52e3cc5593b3c4ea617d118e5d",
+    "dependencies": []
+  },
+  "ROVGRID_AxisReverseComplement": {
+    "path": "Formal/ROVGRID_AxisReverseComplement.lean",
+    "sha256": "37ed32843f2ee56f7c67513470f74f8535ab311f7e129be526ec4b35858c3f1f",
+    "dependencies": []
+  },
+  "VesselCore": {
+    "path": "Formal/VesselCore.lean",
+    "sha256": "ae31d4524b6e902279f54f4b6d9533b1d930387b004c217508d2b68125ddc077",
+    "dependencies": []
+  },
+  "VesselOverlap": {
+    "path": "Formal/VesselOverlap.lean",
+    "sha256": "3aa2aae8ace493ba050525904a1231874e804fc57a1a9eb58d98d4d572c904d1",
+    "dependencies": []
+  },
+  "LetterValues": {
+    "path": "Formal/LetterValues.lean",
+    "sha256": "494510a38bd2c3c2402628c02e6496e9842b633edc99bbac26abba23215d0fdf",
+    "dependencies": [
+      "ROVGRID_V13_ClosureAudit"
+    ]
+  },
+  "ROVGRID_Euler_Totient": {
+    "path": "Formal/ROVGRID_Euler_Totient.lean",
+    "sha256": "0b6d18d79f5dccbfe542b4325118d5b916e650dcfe1c22af2aadc49a97b20b65",
+    "dependencies": [
+      "ROVGRID_Hopf160Concrete"
+    ]
+  },
+  "ROVGRID_TraceUniqueness": {
+    "path": "Formal/ROVGRID_TraceUniqueness.lean",
+    "sha256": "c0b5f490dbbbb93fa8e8666fc140c6eb7922608a6c77a9554fada0738b5b46dc",
+    "dependencies": [
+      "ROVGRID_Hopf160Concrete"
+    ]
+  },
+  "RecordedValues": {
+    "path": "Formal/RecordedValues.lean",
+    "sha256": "18e7eb9f8e307546b704a07fc93647e758c96330d97af45dd957aa86544e6241",
+    "dependencies": [
+      "ContainmentV13"
+    ]
+  },
+  "CipherTotals": {
+    "path": "Formal/CipherTotals.lean",
+    "sha256": "4122aad5ac77c86ab0f96772fd92e85fcdbb7e4b359de0d324c538a1bf65fac2",
+    "dependencies": [
+      "CentralAxis55"
+    ]
+  },
+  "ROVGRID_IndependentStructure": {
+    "path": "Formal/ROVGRID_IndependentStructure.lean",
+    "sha256": "9fa78b0e7d2d6017fd721615a2110045c1589a003c87f705455eba12d15872ba",
+    "dependencies": [
+      "ROVGRID_GenesisContainerUniqueness"
+    ]
+  },
+  "ROVGRID_ParityLock": {
+    "path": "Formal/ROVGRID_ParityLock.lean",
+    "sha256": "6ab63349b7e965a14f75e3549c8a54e36d4ffa427135492bf6f999af23a105a5",
+    "dependencies": [
+      "ROVGRID_AffineCubeE8"
+    ]
+  },
+  "OrdinalEnergy": {
+    "path": "Formal/OrdinalEnergy.lean",
+    "sha256": "09b44d4d8503d9c9c2f19352eb2546f1e7d0f3d4d0b2458fdff0e5a4713521b5",
+    "dependencies": [
+      "ROVGRID_Cyclic_Cognitive_Closure"
+    ]
+  },
+  "DynamicNestedClosure": {
+    "path": "Formal/DynamicNestedClosure.lean",
+    "sha256": "3dac9b74f9200d27b9458acaa0855f6562d4c802df4de39a6f4acb79737e4af1",
+    "dependencies": [
+      "DynamicClosureSpectrum"
+    ]
+  },
+  "ProofAtlas30Math": {
+    "path": "Formal/ProofAtlas30Math.lean",
+    "sha256": "17926307a503333473170591623d8cc67cebd8b7bd1db9de40f0000226d0550d",
+    "dependencies": [
+      "ROVGRID_AffineCubeE8",
+      "ROVGRID_DynamicClosure",
+      "ROVGRID_GeometricInvariance",
+      "ROVGRID_IntegralCanalization",
+      "ROVGRID_MinimalKernel"
+    ]
+  },
+  "ROVGRID_HopfEnumeration": {
+    "path": "Formal/ROVGRID_HopfEnumeration.lean",
+    "sha256": "4c60f0f6aa8691eda663db54c91fa431b568eba647edf50025e08203ca6366cb",
+    "dependencies": [
+      "ROVGRID_Hopf160Concrete",
+      "ROVGRID_MinimalKernel"
+    ]
+  },
+  "ROVGRID_GenesisGeometry": {
+    "path": "Formal/ROVGRID_GenesisGeometry.lean",
+    "sha256": "719cd4471e17e6581e24b17a5691488185bf63e06c8fae905ba6e68b6826ca07",
+    "dependencies": [
+      "ROVGRID_GeometryExtension",
+      "ROVGRID_MinimalKernel"
+    ]
+  },
+  "UnifiedBridge20261225": {
+    "path": "Formal/UnifiedBridge20261225.lean",
+    "sha256": "fb919852dc723e0af67ae090c626cecc86cdbef9b1163e7435a598ff9758886f",
+    "dependencies": [
+      "BaseInvariance20261225",
+      "GeometryLab20261224",
+      "LatestGeometry20261225"
+    ]
+  },
+  "Readings": {
+    "path": "Formal/Readings.lean",
+    "sha256": "ca3b822c87373dfb4cd29af026052c4f05766492f2e786860fad4b9407118eb0",
+    "dependencies": [
+      "Temporal"
+    ]
+  },
+  "DeltaContinuation": {
+    "path": "Formal/DeltaContinuation.lean",
+    "sha256": "3a23fb0d43bb7ae54b2a0d129eaf701edc1d25970251cb82600430558b4aa64b",
+    "dependencies": [
+      "Codex_Handoff"
+    ]
+  },
+  "Continuation": {
+    "path": "Formal/Continuation.lean",
+    "sha256": "be0d10e61a1489742e0cedaf00d309fe59a881ba90281283d6e8b28370e65dd0",
+    "dependencies": [
+      "JudgeIndependent",
+      "MomentCore",
+      "ROVGRID_OEIS_Reduced"
+    ]
+  },
+  "ROVGRID_AxisTenBitClosure": {
+    "path": "Formal/ROVGRID_AxisTenBitClosure.lean",
+    "sha256": "0eeb1e30533f9ce7d72b390b0bd497751fe1cdbc8758fc4603f62107f1ea8c3d",
+    "dependencies": [
+      "ROVGRID_AxisReverseComplement"
+    ]
+  },
+  "FoundationObstruction": {
+    "path": "Formal/FoundationObstruction.lean",
+    "sha256": "bf88822c696042e15093bd1be4fc5fcf516aab1425241015cf9ccb0f5fc1dbb5",
+    "dependencies": [
+      "LocalDimension",
+      "VesselCore"
+    ]
+  },
+  "VesselCyclic": {
+    "path": "Formal/VesselCyclic.lean",
+    "sha256": "8499962afd855a27f817f3ce18e9cc060a263d99aad30c772019d7a1c23e97ff",
+    "dependencies": [
+      "VesselCore",
+      "VesselOverlap"
+    ]
+  },
+  "ROVGRID_FoundationAudit": {
+    "path": "Formal/ROVGRID_FoundationAudit.lean",
+    "sha256": "16e29a0c20c7c5977987914183b16463f8235b34665eb0af6092b108138463cf",
+    "dependencies": [
+      "ROVGRID_AffineCubeE8",
+      "ROVGRID_BooleanDistinction",
+      "ROVGRID_Euler_Totient",
+      "ROVGRID_MinimalKernel"
+    ]
+  },
+  "E8SectionBridge": {
+    "path": "Formal/E8SectionBridge.lean",
+    "sha256": "9840858b02db8a114e08ad2f9df6c246246a1f40c4aafbbda5f44e63fc24a455",
+    "dependencies": [
+      "ROVGRID_AffineCubeE8",
+      "ROVGRID_ParityLock"
+    ]
+  },
+  "GlueBridge": {
+    "path": "Formal/GlueBridge.lean",
+    "sha256": "ec2e02cc2431d6608e536111173e8f3e9d4d30bd8fa7e14a0ece58851f950edf",
+    "dependencies": [
+      "ROVGRID_ParityLock"
+    ]
+  },
+  "ROVGRID_GenesisDNA": {
+    "path": "Formal/ROVGRID_GenesisDNA.lean",
+    "sha256": "cd0376c50774e5e06811f35b4c81037f85f09d21125235bbf9980d3b9e4b3de5",
+    "dependencies": [
+      "ROVGRID_GenesisGeometry",
+      "ROVGRID_GeometryExtension"
+    ]
+  },
+  "VesselSpatial": {
+    "path": "Formal/VesselSpatial.lean",
+    "sha256": "eb68ca9c90daafbc34bf4d76e3c1f5d5a18b21116c488a1ffc7f1dabb3edb498",
+    "dependencies": [
+      "VesselCyclic"
+    ]
+  },
+  "ROVGRID_Foundation2": {
+    "path": "Formal/ROVGRID_Foundation2.lean",
+    "sha256": "41ad14dab7fd2334e037873e3b41fae77ff83339c987fc3a90def97c40345ea1",
+    "dependencies": [
+      "ROVGRID_AffineCubeE8",
+      "ROVGRID_BooleanLowerBound",
+      "ROVGRID_FoundationAudit",
+      "ROVGRID_HopfEnumeration",
+      "ROVGRID_ParityLock"
+    ]
+  },
+  "ExchangeBridgeBase": {
+    "path": "Formal/ExchangeBridgeBase.lean",
+    "sha256": "fc57c500874d06eb23bf2cd869786f04288b2bc628aa8fd2dee4a8f6f01074bb",
+    "dependencies": [
+      "GlueBridge"
+    ]
+  },
+  "GlueClosureBridge": {
+    "path": "Formal/GlueClosureBridge.lean",
+    "sha256": "460f3d976a02889a2f3656fdd0c578b1affb583463f13e144f8064ab487f6e80",
+    "dependencies": [
+      "GlueBridge",
+      "RovGrid12Closure"
+    ]
+  },
+  "ROVGRID_GenesisIntegral": {
+    "path": "Formal/ROVGRID_GenesisIntegral.lean",
+    "sha256": "6dc4861353891d53ced22109dbab5b2a322a38a86a0e3ca32857feed36a1bc56",
+    "dependencies": [
+      "ROVGRID_GenesisContainerUniqueness",
+      "ROVGRID_GenesisDNA",
+      "ROVGRID_GenesisGeometry"
+    ]
+  },
+  "ROVGRID_CentralDynamics": {
+    "path": "Formal/ROVGRID_CentralDynamics.lean",
+    "sha256": "65e8690d7072bc3f477ed4a529be15ac3e9497cd55bb101b808370cb1c7ee5b0",
+    "dependencies": [
+      "ROVGRID_GenesisDNA"
+    ]
+  },
+  "VesselBridge": {
+    "path": "Formal/VesselBridge.lean",
+    "sha256": "1e9f78a9ee37e3d06db3b64c821907914e8a61b4b3422b4a2240d710461afa89",
+    "dependencies": [
+      "Continuation",
+      "VesselSpatial"
+    ]
+  },
+  "ROVGRID_SingleClosure": {
+    "path": "Formal/ROVGRID_SingleClosure.lean",
+    "sha256": "f58474ca54ec0d4d37b79828714394efdf7cd9cb69c94863b4f428f25ce6af9e",
+    "dependencies": [
+      "ROVGRID_Foundation2"
+    ]
+  },
+  "ROVGRID_NecessitySearch": {
+    "path": "Formal/ROVGRID_NecessitySearch.lean",
+    "sha256": "639d49622077bbd33bf8aecc108d16bbbf9d2c4395964837a6eaa82995a82399",
+    "dependencies": [
+      "ROVGRID_Foundation2"
+    ]
+  },
+  "Exchange_fixed_word_card": {
+    "path": "Formal/Exchange_fixed_word_card.lean",
+    "sha256": "b9f47b0fc5b083d3da6afcdb1459aaba9cc0674116623b93fa6445bb7b598cfe",
+    "dependencies": [
+      "ExchangeBridgeBase"
+    ]
+  },
+  "Exchange_low_closed": {
+    "path": "Formal/Exchange_low_closed.lean",
+    "sha256": "291e06232011ad86a206fe7cfd7a335312c77ee2cd06fc334706336cba74d614",
+    "dependencies": [
+      "ExchangeBridgeBase"
+    ]
+  },
+  "Exchange_word_involution_filter": {
+    "path": "Formal/Exchange_word_involution_filter.lean",
+    "sha256": "b02e26a892299f788d8056e12622b258aa4f089c0dee8308c6323975dc4f2ce5",
+    "dependencies": [
+      "ExchangeBridgeBase"
+    ]
+  },
+  "Exchange_word_closed": {
+    "path": "Formal/Exchange_word_closed.lean",
+    "sha256": "7c298562d05c36afbb9aa7ba6b78f61b2c7f17a9cf9941d86367da4e7ed80f60",
+    "dependencies": [
+      "ExchangeBridgeBase"
+    ]
+  },
+  "ExchangeUpperTables": {
+    "path": "Formal/ExchangeUpperTables.lean",
+    "sha256": "f95dfa9052d12037ac7ac61f0dbf2e5f3f6eb547d9e2b939dc4325b34bec4cda",
+    "dependencies": [
+      "ExchangeBridgeBase"
+    ]
+  },
+  "ExchangePairDefs": {
+    "path": "Formal/ExchangePairDefs.lean",
+    "sha256": "53a614716ee885d71108143a6a78ae942551005bf3ab5815f3f58d947b4ebe99",
+    "dependencies": [
+      "ExchangeBridgeBase"
+    ]
+  },
+  "GlueNonSplit": {
+    "path": "Formal/GlueNonSplit.lean",
+    "sha256": "4d4d10ca47c5542380b6e0131a2395958c0bb83dbc5f4324e94804247532f72f",
+    "dependencies": [
+      "GlueClosureBridge"
+    ]
+  },
+  "TextIntegral": {
+    "path": "Formal/TextIntegral.lean",
+    "sha256": "1397d2a0ef74f9de579cc037975fab3a8973a07f247e1a746d0aef7b06e9de17",
+    "dependencies": [
+      "ROVGRID_GenesisIntegral"
+    ]
+  },
+  "TheoryOfVessels": {
+    "path": "Formal/TheoryOfVessels.lean",
+    "sha256": "c32b3b1078114e28132b57d671f5a7bf3e745f267470ba64b3d68f29dd75cac9",
+    "dependencies": [
+      "VesselBridge"
+    ]
+  },
+  "ROVGRID_LatticeGap": {
+    "path": "Formal/ROVGRID_LatticeGap.lean",
+    "sha256": "1700e556339a40d5a6e8604c0640a62d65259e17c959c75790ffa262cef6b71e",
+    "dependencies": [
+      "ROVGRID_SingleClosure"
+    ]
+  },
+  "ROVGRID_RationalIntegralClosure": {
+    "path": "Formal/ROVGRID_RationalIntegralClosure.lean",
+    "sha256": "035276e17037950ddfe364036dc02ef6abc7bf846f444db6b38aabeddaca18db",
+    "dependencies": [
+      "ROVGRID_SingleClosure"
+    ]
+  },
+  "ExchangeTable_upper_involution_filter": {
+    "path": "Formal/ExchangeTable_upper_involution_filter.lean",
+    "sha256": "f38cffe70720a20222aafa879c79659e9869c1a3f24e7a524962cd27e8b669b6",
+    "dependencies": [
+      "ExchangeBridgeBase",
+      "ExchangeUpperTables"
+    ]
+  },
+  "ExchangeTable_upper_closed": {
+    "path": "Formal/ExchangeTable_upper_closed.lean",
+    "sha256": "d19ad31db6f903e843c54e3e3f42835bcf1b1e4271c3eaa6e7c1cceb5f2f9523",
+    "dependencies": [
+      "ExchangeBridgeBase",
+      "ExchangeUpperTables"
+    ]
+  },
+  "ExchangeTable_fixed_upper_card": {
+    "path": "Formal/ExchangeTable_fixed_upper_card.lean",
+    "sha256": "e6e6c01a15c8d5edef1b09bfec786223cbb37aef0fb512d9f93e953d1f2956fc",
+    "dependencies": [
+      "ExchangeBridgeBase",
+      "ExchangeUpperTables"
+    ]
+  },
+  "Exchange_word_pair_surj": {
+    "path": "Formal/Exchange_word_pair_surj.lean",
+    "sha256": "86acfa04208ee57d06ea6bf3909e4fda70509d6e7400084aa152d9feb9caffbb",
+    "dependencies": [
+      "ExchangePairDefs"
+    ]
+  },
+  "ExchangeTable_upper_pair_surj": {
+    "path": "Formal/ExchangeTable_upper_pair_surj.lean",
+    "sha256": "e6f974a2e85d897c137af131124326d5fd7c4449c591c8436a646d208bc99420",
+    "dependencies": [
+      "ExchangePairDefs",
+      "ExchangeUpperTables"
+    ]
+  },
+  "ROVGRIDUnifiedLocal": {
+    "path": "Formal/ROVGRIDUnifiedLocal.lean",
+    "sha256": "5f01d0807bea469132d4bbe2ed4d4b2e21711ea4573c403c02d55f3dd241467d",
+    "dependencies": [
+      "FoundationObstruction",
+      "LocalDimension",
+      "PlanarMinimum",
+      "TheoryOfVessels"
+    ]
+  },
+  "ROVGRID_CombinatorialPairs": {
+    "path": "Formal/ROVGRID_CombinatorialPairs.lean",
+    "sha256": "88a4f090b4e3c77eeca215e0d3b506bc45525d750d620862336368ccf8e850d9",
+    "dependencies": [
+      "ROVGRID_LatticeGap"
+    ]
+  },
+  "ROVGRID_GeometricAtlas": {
+    "path": "Formal/ROVGRID_GeometricAtlas.lean",
+    "sha256": "b3015f9e95bf30265e86c966cd22237da3911571f0947fdad14ab4c0fe1a82e1",
+    "dependencies": [
+      "ROVGRID_AffineCubeE8",
+      "ROVGRID_Alpha",
+      "ROVGRID_BooleanDistinction",
+      "ROVGRID_DynamicClosure",
+      "ROVGRID_E8FoldBridge",
+      "ROVGRID_E8Phase",
+      "ROVGRID_Foundation2",
+      "ROVGRID_GeneticSelection",
+      "ROVGRID_GeometryExtension",
+      "ROVGRID_Hopf160Concrete",
+      "ROVGRID_HopfEnumeration",
+      "ROVGRID_IntegralCanalization",
+      "ROVGRID_LatticeGap",
+      "ROVGRID_MinimalKernel",
+      "ROVGRID_RationalIntegralClosure",
+      "ROVGRID_SingleClosure"
+    ]
+  },
+  "ExchangeBridge": {
+    "path": "Formal/ExchangeBridge.lean",
+    "sha256": "b7be8614c9be9176bcba3721a1716cc782c618d328deb788c70024f21e4fa5d6",
+    "dependencies": [
+      "ExchangeTable_fixed_upper_card",
+      "ExchangeTable_upper_closed",
+      "ExchangeTable_upper_involution_filter",
+      "ExchangeTable_upper_pair_surj",
+      "Exchange_fixed_word_card",
+      "Exchange_low_closed",
+      "Exchange_word_closed",
+      "Exchange_word_involution_filter",
+      "Exchange_word_pair_surj"
+    ]
+  },
+  "StrictChain": {
+    "path": "Formal/StrictChain.lean",
+    "sha256": "b85fd50445aadb3d54d55d8eecaa0f0f055e2f405ba2198382e62519ed2c1a30",
+    "dependencies": [
+      "ROVGRID_GeometricAtlas",
+      "ROVGRID_V13_ClosureAudit"
+    ]
+  },
+  "ROVGRID_V13_IntegratedChain": {
+    "path": "Formal/ROVGRID_V13_IntegratedChain.lean",
+    "sha256": "b5ab3d233f3794e0d1b907e1597b98ff08602ef891409eba35f63dd88c945fb8",
+    "dependencies": [
+      "ROVGRID_GeometricAtlas",
+      "ROVGRID_V13_ClosureAudit"
+    ]
+  },
+  "FullMathematics": {
+    "path": "Formal/FullMathematics.lean",
+    "sha256": "b6c34df762a8f2c7c55a92dd65da638c6d382fb8af1d629faf91bba242695ca9",
+    "dependencies": [
+      "AIQBKRSelection",
+      "BaseInvariance20261225",
+      "Codex_Handoff",
+      "ContainmentV13",
+      "Continuation",
+      "DeltaContinuation",
+      "DynamicClosureSpectrum",
+      "DynamicNestedClosure",
+      "EisensteinBridge",
+      "FiberDeletion",
+      "FiniteDynamics",
+      "GeneralRationalClosure",
+      "GeneralRationalClosureFurther",
+      "GreekHebrewCycle",
+      "HarmonicAuditBridge",
+      "HarmonicDimension",
+      "HarmonicReconstruction",
+      "Increment",
+      "JudgeIndependent",
+      "LeanLab",
+      "Mirror20261224",
+      "MomentCore",
+      "PhasedCollision",
+      "PrimeLucasReconstruction",
+      "ROVGRID_Alpha",
+      "ROVGRID_AxisReverseComplement",
+      "ROVGRID_AxisTenBitClosure",
+      "ROVGRID_BooleanDistinction",
+      "ROVGRID_BooleanLowerBound",
+      "ROVGRID_CentralCompatibility",
+      "ROVGRID_Complete",
+      "ROVGRID_Cyclic_Cognitive_Closure",
+      "ROVGRID_DynamicClosure",
+      "ROVGRID_DynamicsAudit",
+      "ROVGRID_GenesisContainerUniqueness",
+      "ROVGRID_GeneticSelection",
+      "ROVGRID_GoldenBridge",
+      "ROVGRID_IdentifiabilityAudit",
+      "ROVGRID_IndependentStructure",
+      "ROVGRID_MinimalKernel",
+      "ROVGRID_NecessityScale",
+      "ROVGRID_OEIS_Reduced",
+      "ROVGRID_SpectralCanalization",
+      "ROVGRID_V13_ClosureAudit",
+      "RecoveredContainment",
+      "RecoveredTranslation",
+      "ResearchBridges20261225",
+      "RovGrid12",
+      "RovGrid12Closure",
+      "RovGrid12Integral",
+      "Spirit",
+      "StructuralFunnel",
+      "UniversalReconstruction",
+      "VesselCore"
+    ]
+  },
+  "FullGeometry": {
+    "path": "Formal/FullGeometry.lean",
+    "sha256": "649b1e2b9c183c0ebece2ce509d13d60e645ba391e8060ffdfbe22bc12ce3561",
+    "dependencies": [
+      "BinduDoubleSelection",
+      "CentralAxis55",
+      "CubicProjectionAppendix",
+      "DimensionalShellsCandidate",
+      "E8SectionBridge",
+      "ExchangeBridge",
+      "ExchangeBridgeBase",
+      "ExchangePairDefs",
+      "ExchangeTable_fixed_upper_card",
+      "ExchangeTable_upper_closed",
+      "ExchangeTable_upper_involution_filter",
+      "ExchangeTable_upper_pair_surj",
+      "ExchangeUpperTables",
+      "Exchange_fixed_word_card",
+      "Exchange_low_closed",
+      "Exchange_word_closed",
+      "Exchange_word_involution_filter",
+      "Exchange_word_pair_surj",
+      "FoundationObstruction",
+      "GeometryLab20261224",
+      "GlueBridge",
+      "GlueClosureBridge",
+      "GlueNonSplit",
+      "LatestGeometry20261225",
+      "LocalDimension",
+      "PlanarMinimum",
+      "ProofAtlas30Math",
+      "ROVGRIDUnifiedLocal",
+      "ROVGRID_AffineCubeE8",
+      "ROVGRID_BinduIncidence",
+      "ROVGRID_BinduNecessity",
+      "ROVGRID_CentralDynamics",
+      "ROVGRID_CombinatorialPairs",
+      "ROVGRID_E8Fingerprint",
+      "ROVGRID_E8FoldBridge",
+      "ROVGRID_E8Phase",
+      "ROVGRID_Euler_Totient",
+      "ROVGRID_FoldingClosure",
+      "ROVGRID_Foundation2",
+      "ROVGRID_FoundationAudit",
+      "ROVGRID_GenesisDNA",
+      "ROVGRID_GenesisGeometry",
+      "ROVGRID_GenesisIntegral",
+      "ROVGRID_GeometricAtlas",
+      "ROVGRID_GeometricInvariance",
+      "ROVGRID_GeometryExtension",
+      "ROVGRID_Hopf160",
+      "ROVGRID_Hopf160Concrete",
+      "ROVGRID_HopfEnumeration",
+      "ROVGRID_IntegralCanalization",
+      "ROVGRID_IntegralCuboidClosure",
+      "ROVGRID_LatticeGap",
+      "ROVGRID_MinimalAffineClosure",
+      "ROVGRID_NecessitySearch",
+      "ROVGRID_ParityLock",
+      "ROVGRID_RationalIntegralClosure",
+      "ROVGRID_SingleClosure",
+      "ROVGRID_TraceUniqueness",
+      "ROVGRID_TrigonometricEquivalence",
+      "ROVGRID_V13_IntegratedChain",
+      "RecoveredSymmetry",
+      "ReducedGeometricSelection",
+      "StrictChain",
+      "TheoryOfVessels",
+      "UnifiedBridge20261225",
+      "VesselBridge",
+      "VesselCyclic",
+      "VesselOverlap",
+      "VesselSpatial",
+      "VisualProofMath",
+      "WitnessAndTriangle"
+    ]
+  },
+  "FullAtlas": {
+    "path": "Formal/FullAtlas.lean",
+    "sha256": "6ad21b9ada2fb099354d79f39ffc19f80d991ac75535de18dacbca434375213f",
+    "dependencies": [
+      "CipherTotals",
+      "LetterValues",
+      "OrdinalEnergy",
+      "Readings",
+      "RecordedValues",
+      "Temporal",
+      "TextIntegral"
+    ]
+  },
+  "FullAggregate": {
+    "path": "Formal/FullAggregate.lean",
+    "sha256": "168bfb29a64bac7fbf51ae885c9b1ba115248ebead8be7af5f609496660a97b5",
+    "dependencies": [
+      "FullAtlas",
+      "FullGeometry",
+      "FullMathematics"
+    ]
+  },
+  "LocalMathematics": {
+    "path": "Formal/LocalMathematics.lean",
+    "sha256": "8a977bd70d14e98086e89d270f6614bdf1441cacf8a24454af9144d9472ee803",
+    "dependencies": [
+      "Codex_Handoff",
+      "Increment",
+      "JudgeIndependent",
+      "Mirror20261224",
+      "MomentCore",
+      "PhasedCollision",
+      "ROVGRID_AxisReverseComplement",
+      "ROVGRID_AxisTenBitClosure",
+      "RecoveredContainment",
+      "RecoveredTranslation",
+      "Spirit",
+      "VesselCore"
+    ]
+  },
+  "LocalGeometry": {
+    "path": "Formal/LocalGeometry.lean",
+    "sha256": "4bbfa60123a0dfb64765a49e58b391adf1318b31bbf4fd265f06b29448854e0f",
+    "dependencies": [
+      "FoundationObstruction",
+      "GeometryLab20261224",
+      "LatestGeometry20261225",
+      "LocalDimension",
+      "PlanarMinimum",
+      "RecoveredSymmetry",
+      "VesselCyclic",
+      "VesselOverlap",
+      "VesselSpatial"
+    ]
+  },
+  "LocalAtlas": {
+    "path": "Formal/LocalAtlas.lean",
+    "sha256": "ed927f24b4074455adf703b224357e3fa3010bbbaafc42b02bd9fc3cbc469594",
+    "dependencies": [
+      "Readings",
+      "Temporal"
+    ]
+  },
+  "LocalAggregate": {
+    "path": "Formal/LocalAggregate.lean",
+    "sha256": "e36b3340c3ced3b2f2aa8cbac92444bdbea84194318e6616efe2ff33b52f59a9",
+    "dependencies": [
+      "LocalAtlas",
+      "LocalGeometry",
+      "LocalMathematics"
+    ]
+  },
+  "Proofs": {
+    "path": "AfterFive/Core/Proofs.lean",
+    "sha256": "39ab4f806ecb3e63d7fbf430819de6461bb55947014c812868fb48169e63b669",
+    "dependencies": []
+  },
+  "Algebra": {
+    "path": "AfterFive/Core/Algebra.lean",
+    "sha256": "4c61cabd1a978688b47c3a6eb064f88a060b4935a3a420084456bdced98298f8",
+    "dependencies": [
+      "Proofs"
+    ]
+  },
+  "Support": {
+    "path": "AfterFive/Core/Support.lean",
+    "sha256": "3162c970bb8d2bd368a6d365d03182fc2ae1856738f455310f019700489779b2",
+    "dependencies": []
+  },
+  "Main": {
+    "path": "AfterFive/Core/Main.lean",
+    "sha256": "794c3dfd675c659085b46b6475757e8a5d96cc4a2decd64b3ef3962725d8c260",
+    "dependencies": [
+      "Support"
+    ]
+  },
+  "Axis": {
+    "path": "AfterFive/Core/Axis.lean",
+    "sha256": "57327b2cfb0ed6bfdc245bfa7273b6d6def53ddfb357013f1a5c62f55b9e4373",
+    "dependencies": [
+      "Main"
+    ]
+  },
+  "Link": {
+    "path": "AfterFive/Core/Link.lean",
+    "sha256": "ca16c4e0cbe4b843b7b14159e9ee1e4f056ab6d2633f0a6d3e619715559da33a",
+    "dependencies": [
+      "Algebra",
+      "Axis",
+      "ROVGRID_AxisReverseComplement"
+    ]
+  },
+  "AtlasExcerpt": {
+    "path": "AfterFive/Core/AtlasExcerpt.lean",
+    "sha256": "ad75f60fb0c6a8588805a1b7506485e8469185f8c6182a78158eac7cb763d911",
+    "dependencies": [
+      "ProofAtlas30Math"
+    ]
+  },
+  "BinaryExchange": {
+    "path": "AfterFive/Core/BinaryExchange.lean",
+    "sha256": "fe87adff3e7175784c1c8715492b8d0f22d63658395492b8608bff206037e7f0",
+    "dependencies": [
+      "AtlasExcerpt"
+    ]
+  },
+  "FiveLaws": {
+    "path": "AfterFive/Core/FiveLaws.lean",
+    "sha256": "3ae08cbbdf05ca61a0a4f84b31d49f42b6d5353f7815311761e5b0a6cd54d9df",
+    "dependencies": [
+      "BinaryExchange",
+      "Link"
+    ]
+  },
+  "CoreMaster": {
+    "path": "AfterFive/Core/CoreMaster.lean",
+    "sha256": "9b7ff5e73810449b684c2d9ed39ef6bedc96e25b232cf6276f039d8fce33f4e6",
+    "dependencies": [
+      "FiveLaws"
+    ]
+  },
+  "AfterFive": {
+    "path": "AfterFive/AfterFive.lean",
+    "sha256": "859498cd982ddeaabce043276786222865e6d737af23a68c548cc998ba57c2ce",
+    "dependencies": [
+      "FiveLaws"
+    ]
+  },
+  "Torus": {
+    "path": "AfterFive/Torus.lean",
+    "sha256": "49ad0a8953c1a434d08e02e9bf58ea1278bec5649b617e557bc13b3d00539255",
+    "dependencies": []
+  },
+  "Relations": {
+    "path": "AfterFive/Relations.lean",
+    "sha256": "38773e54f371ca90dfaececece1162b069267ef6c3e091fac7ca970b39952bce",
+    "dependencies": []
+  },
+  "Integrated": {
+    "path": "AfterFive/Integrated.lean",
+    "sha256": "a70cdfc360c855466db290cd1228dbb456272938b7d58010f41eadb5d206b0cb",
+    "dependencies": [
+      "AfterFive",
+      "CoreMaster",
+      "LocalAggregate",
+      "Relations",
+      "Torus"
+    ]
+  },
+  "SourceFirst": {
+    "path": "DotSupplement/SourceFirst.lean",
+    "sha256": "736e02faaecc3d54367ab00d3b5b1ec45a9f6ebf2aad422556960bacb3146f1f",
+    "dependencies": []
+  },
+  "ROVGRID_TorusClosure": {
+    "path": "DotSupplement/ROVGRID_TorusClosure.lean",
+    "sha256": "8f1dabc712bf965829543791b2f68fd12bc198d86b392ccb8260657d4a083eab",
+    "dependencies": []
+  },
+  "GeneralTorus": {
+    "path": "DotSupplement/GeneralTorus.lean",
+    "sha256": "2f8980bd7f060a826d4c3923e2f230197f12c3b206fdae1314efbcea9e0da7de",
+    "dependencies": [
+      "ROVGRID_TorusClosure"
+    ]
+  },
+  "CycleGrowth": {
+    "path": "DotSupplement/CycleGrowth.lean",
+    "sha256": "a70a519aab5caa79785bb691f5cdaae56bab6d7d4d150f35c05b07915abc6c5a",
+    "dependencies": [
+      "SourceFirst"
+    ]
+  },
+  "Mathematics": {
+    "path": "DotSupplement/Mathematics.lean",
+    "sha256": "dd52a536006c047784ad4bc00e747868c1875826df1f9288b51230f64c13ff74",
+    "dependencies": [
+      "CycleGrowth",
+      "GeneralTorus",
+      "Increment",
+      "SourceFirst",
+      "Spirit"
+    ]
+  },
+  "Geometry": {
+    "path": "DotSupplement/Geometry.lean",
+    "sha256": "ee446494aa70e6c33e738b9707a5dbc83dff236e970b2dc343047fe979935362",
+    "dependencies": [
+      "Mathematics"
+    ]
+  },
+  "Theology": {
+    "path": "DotSupplement/Theology.lean",
+    "sha256": "943248022a90a98fa9aed4eb2cf3b5b7ff933b0b56e9d75e604f081c0e25019a",
+    "dependencies": [
+      "Mathematics",
+      "Temporal"
+    ]
+  },
+  "IntegratedSupplement": {
+    "path": "DotSupplement/IntegratedSupplement.lean",
+    "sha256": "fd69091d2e0e28188a39ef7db3ca34e14a6c701ddfbea6a8525a72bcf647ff80",
+    "dependencies": [
+      "Geometry",
+      "Mathematics",
+      "Theology"
+    ]
+  },
+  "AllTogether": {
+    "path": "AllTogether.lean",
+    "sha256": "4e2390f9ba780af51e63aa699ad21dc99736f047f4ee60523e4951efccb19def",
+    "dependencies": [
+      "FullAggregate",
+      "Integrated",
+      "IntegratedSupplement"
+    ]
+  },
+  "AuthorUpdates": {
+    "path": "DotSupplement/AuthorUpdates.lean",
+    "sha256": "ddcbaf0cddb72719c69ff7f22a3f69be4398a759b864e54e5f15b4ec9d036278",
+    "dependencies": [
+      "SourceFirst",
+      "GeneralTorus"
+    ]
+  },
+  "FinalAll": {
+    "path": "FinalAll.lean",
+    "sha256": "bfede682b07e8ee589efc5fd9aa363478d1c4823d6277a40c0b98d55eb31d0a3",
+    "dependencies": [
+      "AllTogether",
+      "AuthorUpdates"
+    ]
+  }
+}

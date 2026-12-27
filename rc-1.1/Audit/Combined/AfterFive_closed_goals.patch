@@ -1,0 +1,20 @@
+--- actual_rc/AfterFive/AfterFive.lean	2026-12-27 18:14:52.130156392 +0700
++++ replay/patches/AfterFive.lean	2026-12-27 18:32:31.841071195 +0700
+@@ -21,7 +21,7 @@
+     n^5 = 2^2 * (n^2)^2 ↔ n = 4 := by
+   rw [show n^5 = n*(n^2)^2 by grind]
+   exact ⟨fun h => Nat.eq_of_mul_eq_mul_right (Nat.pow_pos (Nat.pow_pos hn)) h,
+-    by intro h; rw [h]⟩
++    by intro h; rw [h] <;> decide⟩
+ 
+ theorem joint (n a : Nat) (hn : 0<n) (ha : 0<a) :
+     (2^a = (2*a)^2 ∧ n^2 = 2*a ∧ n^5 = 2^(a+2)) ↔ (n=4 ∧ a=8) := by
+@@ -41,7 +41,7 @@
+   have o := (Laws.selection r (by omega)).1.mpr t
+   have c := Laws.closure r o
+   refine ⟨o, ?_, ?_, ?_, c.1⟩
+-  · rw [c.2.1,e]
++  · rw [c.2.1,e] <;> decide
+   · rw [c.2.2.2.2.2.1,e] <;> decide
+   · rw [c.2.2.2.2.2.2.2.1,e] <;> decide
+ 

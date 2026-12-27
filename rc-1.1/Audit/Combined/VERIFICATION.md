@@ -1,0 +1,17 @@
+# ROVGRID 1.1 — Structural Selection, unified release candidate
+## Evidence as of 2026-12-27 11:54 UTC (18:54 Thailand)
+Pinned Lean 4.36.0, Mathlib revision fc4f59e577feb1a4956671bc04ac18aaaf8cd842. Source and proof-object provenance are recorded in the manifest and receipts. The original 255 entries were preserved, except the three documented integration overlays, with their original source copies retained. The other private chat's five added files were incorporated; the two incoming ZIP archives had no contradictory source changes.
+
+### Actual local results
+- 41-target uploaded source subset: compilation and leanchecker PASS.
+- 163-name combined corpus: 71 source modules freshly re-elaborated (including the fresh integrated subset and repaired modules); 92 restored using exact source closure, lock and proof-object hashes. All active sources have an accepted compiled object. The actual AllTogether aggregate compiled, its own kernel replay passed, and the full imported-environment axiom audit passed.
+- AuthorUpdates: 19 explicit named mathematical theorems, compiled and leanchecker PASS independently. FinalAll imports AllTogether and AuthorUpdates; compilation and its own leanchecker PASS.
+- FinalAll imported-environment axiom audit: 165 module/target names, 6,531 theorem/axiom rows (including generated auxiliary theorems and one identical duplicate). Zero blocked axioms. This count is not a claim of 6,531 independent new discoveries.
+- Exact 5,000,000 regression assertions, 728,064 torus addresses, census and scoped Z3 checks: PASS, with logs. These are computational checks, not theorems or physical experiments.
+- Native project replay from one external dependency environment of all 7,862 old project declarations (6,490 unique theorem-kind declarations; 42 unsafe/partial support declarations that the kernel replay intentionally excludes): process killed by resource limitation (exit 137), after extraction and exact duplicate validation. This is **not** a proof rejection, but also **not** a complete kernel replay PASS. A smaller sequential per-module replay is underway; the package supplies a reproducible low-memory verifier. The final aggregate's own leanchecker verifies its own declarations, not automatically every imported proof, so it cannot replace this check.
+- Prior scoped SymLean, Z3 and Metamath certificates must retain their original scope; full translation to Metamath is not asserted.
+- Independent GitHub run 52102737767: export PASS, six kernel replay jobs in progress. Strict run 52103247949: in progress. These runs have a different source revision/configuration; certificates must be reconciled with this exact candidate. The past strict rejection cannot be dismissed without a matching successful rerun.
+
+## Decision
+**GO for frozen-source independent review. NOT YET GO for all-engine certified publication.**
+The mathematical manuscript and the three-layer source scope are integrated. No new speculative hypothesis is needed for this release. Remaining release gates are reproducibility, per-module kernel completion, independent-engine certificates on matching scope, and strict proof dependency repair verification. Open scientific and theological questions are explicitly separate and do not require additions to the defined mathematical release. The unit alone does not imply the universal topology, physical discreteness, or dimensionality of reality. The author's symbolic interpretation is preserved as such. See CODEX_FINAL_REVIEW.md.

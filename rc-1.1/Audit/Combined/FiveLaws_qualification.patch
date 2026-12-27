@@ -1,0 +1,13 @@
+--- actual_rc/AfterFive/Core/FiveLaws.lean	2026-12-27 18:14:52.131747026 +0700
++++ replay/patches/FiveLaws.lean	2026-12-27 18:31:56.232146306 +0700
+@@ -21,8 +21,8 @@
+   rw [b,t]
+   simp; omega
+ 
+-theorem compatibility {F : Type} [Field F] [IsCharP F 0] [LE F] [LT F]
+-    [Std.IsLinearOrder F] [Std.LawfulOrderLT F] [OrderedRing F]
++theorem compatibility {F : Type} [Lean.Grind.Field F] [Lean.Grind.IsCharP F 0] [LE F] [LT F]
++    [Std.IsLinearOrder F] [Std.LawfulOrderLT F] [Lean.Grind.OrderedRing F]
+     (a : F) (ha : 0 < a) :
+     (gap a=0 ↔ a=3) ∧ (gap a=0 ↔ C (a+1)=2*(a+1)^3+2*(S a-1)) ∧
+     (gap a=0 → H a=37 ∧ S a=73 ∧ H a*S a=2701 ∧ P (a+1)=1024 ∧
