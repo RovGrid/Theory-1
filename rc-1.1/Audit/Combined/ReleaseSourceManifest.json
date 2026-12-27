@@ -1226,7 +1226,7 @@
   },
   "ExactVesselReconstruction": {
     "path": "annex/ExactVesselReconstruction.lean",
-    "sha256": "73ddcf90de2d283cadd5d93662e8264cf120565efc843d089152767e12cd7f82",
+    "sha256": "4b0327c935adffda0ab6b95ae82a19c43c2d38374d5f56609e153ec99bca6554",
     "dependencies": []
   },
   "IndependentTransitionCover": {

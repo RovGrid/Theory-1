@@ -53,7 +53,7 @@ theorem extreme_projection_criterion (p q y : Nat) (hy : 0 < y) :
       (0 < p ∧ y ∣ p ∧ y ∣ q ∧ p < y*y ∧ y*y < q) := by
   constructor
   · rintro ⟨x,z,hx,hxy,hyz,hp,hq⟩
-    exact ⟨by rw [← hp]; positivity, ⟨x,by omega⟩, ⟨z,hq.symm⟩,
+    exact ⟨by rw [← hp]; positivity, ⟨x, hp.symm.trans (Nat.mul_comm x y)⟩, ⟨z,hq.symm⟩,
       by rw [← hp]; exact Nat.mul_lt_mul_of_pos_right hxy hy,
       by rw [← hq]; exact Nat.mul_lt_mul_of_pos_left hyz hy⟩
   · rintro ⟨hp,⟨x,hx⟩,⟨z,hz⟩,hlo,hhi⟩
