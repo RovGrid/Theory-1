@@ -1,0 +1,62 @@
+{
+  "DynamicCuboidClosure": [
+    "skeleton_counts",
+    "diameter_bound",
+    "opposite_witness",
+    "full_distance_budget",
+    "complete_address_counts"
+  ],
+  "ROVGRID_RadialSelection": [
+    "norm_from_counts",
+    "two_shells_select",
+    "uniform_shell_iff",
+    "square_exception",
+    "projection_in_plane",
+    "projected_vertices",
+    "projected_count",
+    "hexagon_geometry",
+    "tetra_geometry",
+    "normalized_ratios",
+    "dimension_four_counterexample"
+  ],
+  "ExactVesselReconstruction": [
+    "reconstruct",
+    "exact_reconstruction",
+    "witness_projections",
+    "witness_not_full",
+    "witness_count",
+    "extreme_projection_criterion",
+    "extremes_product",
+    "extreme_concrete",
+    "extreme_faces_sum",
+    "restricted_fermat_factor",
+    "restricted_fermat_select",
+    "anchor_cuboid",
+    "step_mod",
+    "ordered_two_cycle",
+    "two_cycle_iff"
+  ],
+  "IndependentTransitionCover": [
+    "self_mem_line",
+    "line_clique",
+    "edge_line_unique",
+    "line_eq_of_mem",
+    "clique_edge_subset",
+    "maximal_edge_line",
+    "line_maximal_of_edge",
+    "concrete_invariants"
+  ],
+  "VesselLaplacian": [
+    "constant_mode",
+    "contrast_mode",
+    "axis_conserves",
+    "separable_mode",
+    "spectrum_arithmetic",
+    "frame_face_volume"
+  ],
+  "HarmonicSelectionInternal": [
+    "one_impossible",
+    "two_impossible",
+    "three_equal_cubes"
+  ]
+}

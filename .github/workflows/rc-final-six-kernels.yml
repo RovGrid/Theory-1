@@ -1,4 +1,4 @@
-name: ROVGRID 1.1 — frozen FinalAll replay
+name: ROVGRID 1.1 — MasterAll release replay
 on:
   push:
     branches: [audit/rovgrid-1.1-rc-integration]
@@ -56,7 +56,7 @@ jobs:
           mkdir -p "$PWD/rc-export-evidence"
           evidence="$PWD/rc-export-evidence"
           git rev-parse HEAD > "$evidence/commit.txt"
-          cp rc-1.1/Audit/Combined/CombinedSourceManifest.json "$evidence/scope.json"
+          cp rc-1.1/Audit/Combined/ReleaseSourceManifest.json "$evidence/scope.json"
           cp rc-export-work/lakefile.toml "$evidence/lakefile.toml"
           cd rc-export-work
           lean --version | tee "$evidence/lean-version.txt"
@@ -113,7 +113,7 @@ jobs:
           export PATH="$HOME/.elan/bin:$PATH"
           mkdir -p kernel-evidence
           test "$(cat input-export/commit.txt)" = "$(git rev-parse HEAD)"
-          cmp input-export/scope.json rc-1.1/Audit/Combined/CombinedSourceManifest.json
+          cmp input-export/scope.json rc-1.1/Audit/Combined/ReleaseSourceManifest.json
           (cd input-export && zstd -d --rm export.ndjson.zst && sha256sum -c export.sha256)
           cp input-export/{commit.txt,scope.json,export.sha256,checker-sha256.txt} kernel-evidence/
           python3 rc-1.1/prepare_export.py "$PWD/rc-replay-work"
@@ -178,5 +178,5 @@ jobs:
           test "$NATIVE_MODULES" = success
           test "$EXPORT_RESULT" = success
           test "$KERNEL_RESULT" = success
-          echo 'Frozen 165-module corpus: native module replay and six-kernel matrix succeeded on the same commit.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'MasterAll 172-module candidate: native module replay and six-kernel matrix succeeded on the same commit.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Separate legacy strict runtime gate, interpretation, author approval and publication are not certified by this result.' >> "$GITHUB_STEP_SUMMARY"

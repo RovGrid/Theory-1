@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess, os, json, hashlib, concurrent.futures
 root=Path(__file__).resolve().parent
 audit=root/'Audit/Combined'
-manifest=json.loads((audit/'CombinedSourceManifest.json').read_text())
+manifest=json.loads((audit/'ReleaseSourceManifest.json').read_text())
 out=root/'combined_build';out.mkdir(exist_ok=True)
 logs=out/'logs';logs.mkdir(exist_ok=True)
 for n,m in manifest.items():
@@ -40,8 +40,8 @@ for n in manifest:
  print('KERNEL',n,e,flush=True)
  assert e==0,n
 for name,cmd in [
- ('aggregate_leanchecker',['leanchecker','FinalAll']),
- ('axioms',['lean','-j1',str(audit/'AuditAll.lean')])
+ ('aggregate_leanchecker',['leanchecker','MasterAll']),
+ ('axioms',['lean','-j1',str(audit/'AuditMaster.lean')])
 ]:
  with (logs/(name+'.log')).open('w') as f:
   e=subprocess.run(cmd,cwd=root,env=env,stdout=f,stderr=subprocess.STDOUT).returncode
