@@ -1,7 +1,7 @@
 name: ROVGRID Lake multi-kernel audit
 on:
   push:
-    branches-ignore: [audit/rovgrid-1.1-rc-integration, research/dependency-closed-six-kernels]
+    branches-ignore: [audit/rovgrid-1.1-rc-integration, research/dependency-closed-six-kernels, ops/cancel-obsolete-full-replay-52149201338]
     paths:
       - '**.lean'
       - 'lakefile.toml'

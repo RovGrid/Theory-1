@@ -1,0 +1,31 @@
+name: Cancel obsolete full export run 52149201338
+on:
+  push:
+    branches: [ops/cancel-obsolete-full-replay-52149201338]
+    paths: ['.github/workflows/cancel-obsolete-full-replay.yml']
+permissions:
+  actions: write
+  contents: read
+jobs:
+  cancel-old-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Cancel only the explicitly authorized obsolete run
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=RovGrid/Theory-1
+          id=52149201338
+          run="$(gh api "repos/$repo/actions/runs/$id")"
+          test "$(jq -r .head_sha <<<"$run")" = a08b99f20133573c2b484fdb8eee927eb15723d1
+          test "$(jq -r .head_branch <<<"$run")" = audit/rovgrid-1.1-rc-integration
+          if [ "$(jq -r .status <<<"$run")" = completed ]; then
+            echo 'Target already completed; no action required'
+          else
+            gh api --method POST "repos/$repo/actions/runs/$id/cancel"
+            echo "Cancellation requested for $id only"
+          fi
+          gh api "repos/$repo/actions/runs/$id" --jq '{id,status,conclusion}'
