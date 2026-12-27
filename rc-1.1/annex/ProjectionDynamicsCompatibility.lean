@@ -88,8 +88,9 @@ theorem one_bit_necessary {B : Type*} (label : Cube → B)
     (h : Function.Injective (fun x => (project x,label x))) :
     label low ≠ label high := by
   intro e
+  have hp : project low = project high := by decide
   have he : (project low,label low) = (project high,label high) :=
-    Prod.ext (by decide) e
+    Prod.ext hp e
   exact (by decide : low ≠ high) (h he)
 
 theorem mixed_flip_rejected : ¬ Compatible project (flip (true,false,false)) := by
