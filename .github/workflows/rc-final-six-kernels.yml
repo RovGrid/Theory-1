@@ -12,7 +12,7 @@ concurrency:
 jobs:
   native-modules:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,7 +38,7 @@ jobs:
           if-no-files-found: error
   export:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,11 +84,12 @@ jobs:
           compression-level: 0
           if-no-files-found: error
   kernel:
-    needs: export
+    needs: [export, native-modules]
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 360
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         engine: [native, leanchecker-paranoid, lean4lean, nanoda, con-leche, con-ron]
     steps:
@@ -99,7 +100,7 @@ jobs:
         with:
           name: final-exact-export
           path: input-export
-      - name: Replay exact hashed export
+      - name: Replay one kernel from the exact hashed export
         env:
           ENGINE: ${{ matrix.engine }}
         shell: bash
@@ -123,10 +124,11 @@ jobs:
           input="$(realpath ../input-export)"
           evidence="$(realpath ../kernel-evidence)"
           export_file="$input/export.ndjson"
+          { date -u; free -h; df -h "$PWD" "$input"; nproc; } | tee "$evidence/runner-resources.txt"
           # Every engine binary must be byte-identical to the export environment.
           sha256sum -c "$input/checker-sha256.txt"
           if [ "$ENGINE" = native ]; then
-            lake check --from-export "$export_file" 2>&1 | tee "$evidence/check.log"
+            /usr/bin/time -v -o "$evidence/check-resources.txt" lake check --from-export "$export_file" 2>&1 | tee "$evidence/check.log"
           else
             case "$ENGINE" in
               leanchecker-paranoid) cmd=("$bin/leanchecker-paranoid" --silent --from-export "$export_file");;
@@ -140,7 +142,7 @@ jobs:
           Path(sys.argv[2]).write_text(json.dumps({
               "use_stdin": False, "export_file_path": sys.argv[1],
               "permitted_axioms": ["propext","Classical.choice","Quot.sound"],
-              "unpermitted_axiom_hard_error": False, "num_threads": 4,
+              "unpermitted_axiom_hard_error": False, "num_threads": 2,
               "nat_extension": True, "string_extension": True}))
           PY
                 cmd=("$bin/nanoda_bin" "$input/nanoda.json");;
@@ -148,7 +150,7 @@ jobs:
               *) exit 2;;
             esac
             sha256sum "${cmd[0]}" | tee "$evidence/engine-sha256.txt"
-            bwrap --ro-bind / / --tmpfs /home --tmpfs /root --tmpfs /run/user --tmpfs /tmp --dir /tmp/home \
+            /usr/bin/time -v -o "$evidence/check-resources.txt" bwrap --ro-bind / / --tmpfs /home --tmpfs /root --tmpfs /run/user --tmpfs /tmp --dir /tmp/home \
               --dev /dev --proc /proc --clearenv --ro-bind "$prefix" "$prefix" \
               --ro-bind "$input" "$input" --setenv HOME /tmp/home \
               --setenv LEAN_ABORT_ON_PANIC 1 --tmpfs /run --tmpfs /var --unshare-all --die-with-parent \

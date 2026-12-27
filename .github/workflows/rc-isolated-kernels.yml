@@ -1,8 +1,7 @@
 name: ROVGRID 1.1 — isolated kernel replay
 on:
-  push:
-    branches: [audit/rovgrid-1.1-rc-integration]
-    paths: ['.github/workflows/rc-isolated-kernels.yml', 'ROVGRID_*.lean', 'strict/StrictChain.lean', 'ROVGRID/StrictCandidate.lean']
+  # Historical root-only coverage remains available on demand. The RC uses
+  # rc-final-six-kernels.yml as its sole automatic full replay path.
   workflow_dispatch:
 permissions:
   contents: read
@@ -119,9 +118,10 @@ jobs:
   kernel:
     needs: export
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 360
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         engine: [native, leanchecker-paranoid, lean4lean, nanoda, con-leche, con-ron]
     steps:
@@ -168,7 +168,7 @@ jobs:
           Path("input-export/nanoda.json").write_text(json.dumps({
               "use_stdin": False, "export_file_path": sys.argv[1],
               "permitted_axioms": ["propext","Classical.choice","Quot.sound"],
-              "unpermitted_axiom_hard_error": False, "num_threads": 4,
+              "unpermitted_axiom_hard_error": False, "num_threads": 2,
               "nat_extension": True, "string_extension": True}))
           PY
                 cmd=("$bin/nanoda_bin" "$PWD/input-export/nanoda.json");;

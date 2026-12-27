@@ -1,6 +1,7 @@
 name: ROVGRID Lake multi-kernel audit
 on:
   push:
+    branches-ignore: [audit/rovgrid-1.1-rc-integration]
     paths:
       - '**.lean'
       - 'lakefile.toml'
