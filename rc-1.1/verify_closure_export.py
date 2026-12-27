@@ -4,16 +4,22 @@ import collections,json,pathlib,sys
 p=pathlib.Path(sys.argv[1])
 manifest=json.loads((p/'scope.json').read_text())
 roots={}
+occurrences=[]
 modules=[]
 for line in (p/'export.log').open():
     if line.startswith('MODULE|'): modules.append(line.strip().split('|',1)[1])
     if line.startswith('ROOT|'):
         r=json.loads(line.split('|',1)[1])
         k=tuple(r['name'])
-        assert k not in roots,k
-        roots[k]=r
+        assert r['identity_verified'] is True, ('unverified identity',r)
+        if k in roots:
+            old=roots[k]
+            assert (old['display'],old['audited'])==(r['display'],r['audited']), ('inconsistent root',k)
+        else:
+            roots[k]=r
+        occurrences.append(r)
 assert len(modules)==len(manifest) and set(modules)==set(manifest)
-assert roots and all(r['module'] in manifest for r in roots.values())
+assert roots and all(r['module'] in manifest for r in occurrences)
 names={0:()}
 found=set()
 axioms=set()
@@ -38,8 +44,8 @@ with (p/'export.ndjson').open() as f:
                 for v in obj['inductive'][key]: declaration(v,key)
 assert found==set(roots),('missing roots',list(set(roots)-found)[:20])
 assert axioms <= {('propext',),('Classical','choice'),('Quot','sound')},axioms
-rows=sorted((r['module'],r['display']) for r in roots.values() if r['audited'])
+rows=sorted((r['module'],r['display']) for r in occurrences if r['audited'])
 assert rows
-receipt={'module_count':len(modules),'root_count':len(roots),'exported_declarations':n,'export_bytes':(p/'export.ndjson').stat().st_size,'axioms':[list(a) for a in sorted(axioms)],'audited_rows':rows}
+receipt={'module_count':len(modules),'root_count':len(roots),'root_occurrences':len(occurrences),'repeated_root_occurrences':len(occurrences)-len(roots),'exported_declarations':n,'export_bytes':(p/'export.ndjson').stat().st_size,'axioms':[list(a) for a in sorted(axioms)],'audited_rows':rows}
 (p/'coverage.json').write_text(json.dumps(receipt,indent=2)+'\n')
 print({k:v for k,v in receipt.items() if k!='audited_rows'},flush=True)

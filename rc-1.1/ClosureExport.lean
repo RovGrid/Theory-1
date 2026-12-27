@@ -12,6 +12,7 @@ def main : IO Unit := do
   initSearchPath (← findSysroot)
   let env ← importModules #[{module := `MasterAll}] {}
   let mut roots : List Name := []
+  let mut unique : NameSet := {}
   let mut seen : List String := []
   for i in [:env.header.moduleNames.size] do
     let mod := env.header.moduleNames[i]!.toString
@@ -22,9 +23,19 @@ def main : IO Unit := do
         if c.isTheorem || c.isAxiom || (!c.isUnsafe && !c.name.isInternal) then
           if c.isUnsafe then
             throw (IO.userError s!"Unsafe theorem or axiom: {c.name}")
-          roots := c.name :: roots
+          -- The final environment is the identity authority. Compare full
+          -- ConstantInfo, including the proof/type, before sharing a root.
+          let some final := env.find? c.name
+            | throw (IO.userError s!"Root missing from final environment: {mod}|{c.name}")
+          unless c == final do
+            throw (IO.userError s!"Root identity mismatch: {mod}|{c.name}")
+          unless unique.contains c.name do
+            unique := unique.insert c.name
+            roots := c.name :: roots
+          -- Retain every module occurrence, even for an already selected root.
           let record := Json.mkObj [("module", toJson mod), ("name", toJson (nameParts c.name)),
-            ("display", toJson c.name.toString), ("audited", toJson (c.isTheorem || c.isAxiom))]
+            ("display", toJson c.name.toString), ("audited", toJson (c.isTheorem || c.isAxiom)),
+            ("identity_verified", toJson true)]
           IO.eprintln ("ROOT|" ++ record.compress)
   unless seen.length == sourceModules.length && sourceModules.all (fun n => seen.contains n) do
     throw (IO.userError "Not all manifest modules present")
