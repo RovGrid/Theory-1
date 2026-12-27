@@ -12,7 +12,7 @@ centering along the all-ones direction gives the squared radial norm. -/
 theorem norm_from_counts (d k : ℚ) (hd : d ≠ 0) :
     (d-k)*(1-(d-2*k)/d)^2 + k*(-1-(d-2*k)/d)^2 = radialSq d k := by
   unfold radialSq
-  field_simp [hd] <;> ring
+  field_simp [hd]; ring
 
 theorem two_shells_select (d : ℚ) (hd : 3 ≤ d) :
     radialSq d 1 = radialSq d 2 ↔ d = 3 := by
@@ -45,7 +45,7 @@ theorem uniform_shell_iff (d : ℕ) (hd : 3 ≤ d) :
 theorem square_exception :
     ∀ k : ℕ, 0 < k → k < 2 → radialSq 2 (k : ℚ) = radialSq 2 1 := by
   intro k hk hkd
-  interval_cases k <;> norm_num [radialSq]
+  interval_cases k; norm_num [radialSq]
 
 abbrev V := ℤ × ℤ × ℤ
 def cube : List V :=
