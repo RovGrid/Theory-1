@@ -26,12 +26,18 @@ jobs:
           python3 rc-1.1/prepare_export.py "$PWD/rc-growth-preflight"
           cd rc-growth-preflight
           lean --version
-          lake exe cache get Mathlib.Tactic
+          lake exe cache get
           mkdir -p preflight-build
           export LEAN_PATH="$PWD/preflight-build:$(lake env printenv LEAN_PATH)"
           lean -j1 -o preflight-build/ROVGRID_TorusClosure.olean ROVGRID_TorusClosure.lean
           lean -j1 -o preflight-build/GeneralTorus.olean GeneralTorus.lean
           lean -j1 -o preflight-build/QuadraticGrowthClosure.olean QuadraticGrowthClosure.lean
+          for mod in IndependentTransitionCover DynamicCuboidClosure ROVGRID_RadialSelection LocalCommutationReconstruction ProjectionDynamicsCompatibility ReversibleCreationSelection; do
+            lean -j1 -o "preflight-build/$mod.olean" "$mod.lean"
+            leanchecker "$mod"
+          done
+          printf '%s\n' 'import QuadraticGrowthClosure' 'import LocalCommutationReconstruction' 'import ProjectionDynamicsCompatibility' 'import ReversibleCreationSelection' > PreflightCombined.lean
+          lean -j1 PreflightCombined.lean
   native-modules:
     needs: growth-preflight
     runs-on: ubuntu-latest
@@ -202,5 +208,5 @@ jobs:
           test "$NATIVE_MODULES" = success
           test "$EXPORT_RESULT" = success
           test "$KERNEL_RESULT" = success
-          echo 'MasterAll 173-module candidate: native module replay and six-kernel matrix succeeded on the same commit.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'MasterAll 176-module candidate: native module replay and six-kernel matrix succeeded on the same commit.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Separate legacy strict runtime gate, interpretation, author approval and publication are not certified by this result.' >> "$GITHUB_STEP_SUMMARY"

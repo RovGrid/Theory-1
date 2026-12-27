@@ -1251,9 +1251,29 @@
       "GeneralTorus"
     ]
   },
+  "LocalCommutationReconstruction": {
+    "path": "annex/LocalCommutationReconstruction.lean",
+    "sha256": "b41a8756b40e08e5b1babe32a3d9858f879646272c0212eae4ba37f9971184db",
+    "dependencies": [
+      "IndependentTransitionCover",
+      "DynamicCuboidClosure"
+    ]
+  },
+  "ProjectionDynamicsCompatibility": {
+    "path": "annex/ProjectionDynamicsCompatibility.lean",
+    "sha256": "000b56fa413f449421d52b5149d9755636262a02d7a15202a01fe8df2f226d1f",
+    "dependencies": [
+      "ROVGRID_RadialSelection"
+    ]
+  },
+  "ReversibleCreationSelection": {
+    "path": "annex/ReversibleCreationSelection.lean",
+    "sha256": "14c9e4951284bb7d4737fcb6c30561cbeb367575f2a06b8a8430f828954825da",
+    "dependencies": []
+  },
   "MasterAll": {
     "path": "MasterAll.lean",
-    "sha256": "ebaa6d4fdf317de393fc96d6cdbe67d7318d03acaaf28ef4936c2f1c2a63fc0e",
+    "sha256": "7b2003d915447a69bec12f6e5a8409cd917c9bdde296ed8c5b332a32a0a4f81f",
     "dependencies": [
       "FinalAll",
       "DynamicCuboidClosure",
@@ -1262,7 +1282,10 @@
       "IndependentTransitionCover",
       "VesselLaplacian",
       "HarmonicSelectionInternal",
-      "QuadraticGrowthClosure"
+      "QuadraticGrowthClosure",
+      "LocalCommutationReconstruction",
+      "ProjectionDynamicsCompatibility",
+      "ReversibleCreationSelection"
     ]
   }
 }
