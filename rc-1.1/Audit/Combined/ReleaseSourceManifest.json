@@ -1251,9 +1251,24 @@
       "GeneralTorus"
     ]
   },
+  "LocalCommutationReconstruction": {
+    "path": "annex/LocalCommutationReconstruction.lean",
+    "sha256": "b41a8756b40e08e5b1babe32a3d9858f879646272c0212eae4ba37f9971184db",
+    "dependencies": [
+      "IndependentTransitionCover",
+      "DynamicCuboidClosure"
+    ]
+  },
+  "ProjectionDynamicsCompatibility": {
+    "path": "annex/ProjectionDynamicsCompatibility.lean",
+    "sha256": "f9e44eaa534a2994ffea397f2cdc22c5d69017ff72dd8bc4c4bc5deacf791cce",
+    "dependencies": [
+      "ROVGRID_RadialSelection"
+    ]
+  },
   "MasterAll": {
     "path": "MasterAll.lean",
-    "sha256": "ebaa6d4fdf317de393fc96d6cdbe67d7318d03acaaf28ef4936c2f1c2a63fc0e",
+    "sha256": "ece8aa772264fe51b7da4e6ef18c6103326502a4eefbc100deea19e75e94285c",
     "dependencies": [
       "FinalAll",
       "DynamicCuboidClosure",
@@ -1262,7 +1277,9 @@
       "IndependentTransitionCover",
       "VesselLaplacian",
       "HarmonicSelectionInternal",
-      "QuadraticGrowthClosure"
+      "QuadraticGrowthClosure",
+      "LocalCommutationReconstruction",
+      "ProjectionDynamicsCompatibility"
     ]
   }
 }

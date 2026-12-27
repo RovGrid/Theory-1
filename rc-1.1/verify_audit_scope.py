@@ -6,7 +6,7 @@ audit=root/'Audit/Combined'
 old=json.loads((audit/'CombinedSourceManifest.json').read_text())
 m=json.loads((audit/'ReleaseSourceManifest.json').read_text())
 expected=json.loads((audit/'ReleaseNamedTheorems.json').read_text())
-assert len(old)==165 and len(m)==173 and all(m[n]==v for n,v in old.items())
+assert len(old)==165 and len(m)==175 and all(m[n]==v for n,v in old.items())
 lines=(root/'combined_build/logs/axioms.log').read_text().splitlines()
 modules=[x.split('|',1)[1] for x in lines if x.startswith('MODULE|')]
 assert len(modules)==len(m) and set(modules)==set(m)

@@ -4,7 +4,7 @@ from pathlib import Path
 import json, hashlib, re, shutil, sys
 root=Path(__file__).resolve().parent
 m=json.loads((root/'Audit/Combined/ReleaseSourceManifest.json').read_text())
-assert len(m)==173 and 'MasterAll' in m
+assert len(m)==175 and 'MasterAll' in m
 old=json.loads((root/'Audit/Combined/CombinedSourceManifest.json').read_text())
 assert len(old)==165 and all(m[n]==v for n,v in old.items())
 assert all(set(v['dependencies']) <= set(m) for v in m.values())

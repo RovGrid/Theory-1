@@ -71,5 +71,31 @@
     "selected_parameters",
     "selected_inverse",
     "selected_return"
+  ],
+  "LocalCommutationReconstruction": [
+    "step_symm",
+    "reach_trans",
+    "reach_symm",
+    "transport",
+    "component_product",
+    "full_product_of_connected",
+    "square_of_components",
+    "local_global_iff",
+    "vessel_card",
+    "vessel_reconstruction"
+  ],
+  "ProjectionDynamicsCompatibility": [
+    "dynamics_iff",
+    "dynamics_unique",
+    "flip_involution",
+    "fiber_classification",
+    "flip_classification",
+    "projection_size",
+    "no_unlabeled_recovery",
+    "one_bit_suffices",
+    "exact_recovery",
+    "one_bit_necessary",
+    "mixed_flip_rejected",
+    "projected_flip_iff"
   ]
 }
