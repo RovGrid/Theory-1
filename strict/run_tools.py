@@ -11,9 +11,9 @@ TOOLS={t["name"]:t for t in LOCK["tools"]}
 SOURCES=pathlib.Path(os.environ.get("RUNNER_TEMP",str(ROOT/".strict-tools")))/"rovgrid-tools"
 SOURCES.mkdir(parents=True,exist_ok=True)
 LIB=ROOT/".lake/build/lib/lean"
-def run(args, cwd=ROOT, stdin=None, allow_failure=False):
+def run(args, cwd=ROOT, stdin=None, allow_failure=False, env=None):
     print("+",*map(str,args),flush=True)
-    p=subprocess.run(list(map(str,args)),cwd=cwd,input=stdin,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=900)
+    p=subprocess.run(list(map(str,args)),cwd=cwd,input=stdin,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=900,env=env)
     print(p.stdout,flush=True)
     if p.returncode and not allow_failure: raise RuntimeError("nonzero exit: "+str(p.returncode))
     return p
@@ -87,15 +87,31 @@ def build_lean(name):
     let (_, logicalDeps) ← visitTransitiveDeps env name logicalVisitor (allowOpaqueBodies := true) (followCompilerImpl := false)
     IO.println s!"TYPE_BODY_WALK {name}: {logicalDeps.toList.length} declarations; issues: {← logicalIssues.get}"
 """+anchor)
+        # Keep the original runtime audit as the default. A second explicitly
+        # scoped mode follows every logical edge and every non-core replacement.
+        traversal="      let (failure?, deps) ← visitTransitiveDeps env name visitor ∅ config.trustModules allowOpaqueBodies"
+        assert checker.count(traversal)==1
+        checker=checker.replace(traversal,"""      let proofScope := (← IO.getEnv "ROVGRID_PARANOIA_SCOPE") == some "proof"
+      let (failure?, deps) ← visitTransitiveDeps env name visitor ∅ config.trustModules allowOpaqueBodies (skipCoreImpl := proofScope)""")
         p.write_text(checker)
         helper=dest/"LeanParanoia/Helpers.lean"
         source=helper.read_text()
         before="(allowOpaqueBodies : Bool := true) : IO (Option CheckFailure × NameSet) := do"
         assert source.count(before)==1
-        source=source.replace(before,"(allowOpaqueBodies : Bool := true) (followCompilerImpl : Bool := true) : IO (Option CheckFailure × NameSet) := do")
+        source=source.replace(before,"(allowOpaqueBodies : Bool := true) (followCompilerImpl : Bool := true) (skipCoreImpl : Bool := false) : IO (Option CheckFailure × NameSet) := do")
         before="match Lean.Compiler.implementedByAttr.getParam? env current with"
         assert source.count(before)==1
-        source=source.replace(before,"match (if followCompilerImpl then Lean.Compiler.implementedByAttr.getParam? env current else none) with")
+        source=source.replace(before,"""match (if followCompilerImpl then Lean.Compiler.implementedByAttr.getParam? env current else none) with""")
+        edge="                | some implName => pending.enqueueIfNew skip implName"
+        assert source.count(edge)==1
+        source=source.replace(edge,"""                | some implName =>
+                  let isPinnedCore (n : Name) : Bool :=
+                    match getConstantModule env n with
+                    | some m => let r := moduleRoot m; r == `Init || r == `Lean || r == `Std
+                    | none => false
+                  if skipCoreImpl && isPinnedCore current && isPinnedCore implName then
+                    pending
+                  else pending.enqueueIfNew skip implName""")
         helper.write_text(source)
         # Pin the legacy replay library before applying the 4.36 API port.
         p=dest/"lakefile.toml"
@@ -162,13 +178,58 @@ def lean_tool(name):
         run(["lake","env",bins/"depviz","--roots","strict.StrictChain","--json-out",OUT/"depviz.json","--dot-out",OUT/"depviz.dot"])
         if not (OUT/"depviz.json").stat().st_size: raise RuntimeError("empty graph")
     elif name=="LeanParanoia":
-        failures=[]
-        for n in ["derived_triangular","derived_cyclotomic","derived_face_compatibility","constructed_chain"]:
-            p=run(["lake","env",bins/"paranoia","ROVGRID.StrictCandidate."+n],allow_failure=True)
-            (OUT/("paranoia-"+n+".log")).write_text(p.stdout)
-            if p.returncode or not json.loads(p.stdout.strip().splitlines()[-1]).get("success"):
-                failures.append(n)
-        if failures: raise RuntimeError("legacy checker rejected: "+", ".join(failures))
+        # The proof and original runtime results are separate evidence. Never
+        # turn a runtime failure into a success for the existing strict gate.
+        targets=["derived_triangular","derived_cyclotomic","derived_face_compatibility","constructed_chain"]
+        prefix="ROVGRID.StrictCandidate."
+        allowed={"propext","Classical.choice","Quot.sound"}
+        runtime_env=os.environ.copy()
+        runtime_env.pop("ROVGRID_PARANOIA_SCOPE",None)
+        proof_env={**runtime_env,"ROVGRID_PARANOIA_SCOPE":"proof"}
+        def audit(label, theorem, env):
+            p=run(["lake","env",bins/"paranoia",theorem],allow_failure=True,env=env)
+            (OUT/("paranoia-"+label+".log")).write_text(p.stdout)
+            lines=p.stdout.strip().splitlines()
+            verdict=json.loads(lines[-1])
+            if not isinstance(verdict.get("success"),bool) or verdict["success"] != (p.returncode==0):
+                raise RuntimeError("inconsistent Paranoia verdict: "+label)
+            marker="KERNEL_AXIOMS "+theorem+": #["
+            axiom_lines=[line for line in lines if line.startswith(marker) and line.endswith("]")]
+            if len(axiom_lines)!=1:
+                raise RuntimeError("missing kernel axiom report: "+label)
+            axioms={a.strip() for a in axiom_lines[0][len(marker):-1].split(",") if a.strip()}
+            return {"success":verdict["success"],"failures":verdict.get("failures",{}),"kernel_axioms":sorted(axioms)}
+        # Compile a separate fixture; it is never imported by the project proofs.
+        fixture="strict/fixtures/ParanoiaControls.lean"
+        target=LIB/"strict/fixtures/ParanoiaControls.olean"
+        target.parent.mkdir(parents=True,exist_ok=True)
+        run(["lake","env","lean","-DwarningAsError=true","-o",target,fixture])
+        controls={}
+        for n in ["good","bad_direct","bad_transitive"]:
+            v=audit("proof-control-"+n,"strict.fixtures.ParanoiaControls."+n,proof_env)
+            controls[n]=v
+            if n=="good":
+                if not v["success"] or not set(v["kernel_axioms"])<=allowed:
+                    raise RuntimeError("positive control rejected")
+            else:
+                if v["success"] or not (set(v["kernel_axioms"])-allowed) or not v["failures"].get("CustomAxioms"):
+                    raise RuntimeError("forbidden axiom control not rejected: "+n)
+        results={}
+        for n in targets:
+            proof=audit("proof-"+n,prefix+n,proof_env)
+            runtime=audit("runtime-"+n,prefix+n,runtime_env)
+            results[n]={"proof":proof,"runtime":runtime}
+        proof_ok=all(v["proof"]["success"] and set(v["proof"]["kernel_axioms"])<=allowed for v in results.values())
+        runtime_ok=all(v["runtime"]["success"] and set(v["runtime"]["kernel_axioms"])<=allowed for v in results.values())
+        report={"scope":"four candidate theorems, pinned core implementation edges separated only in proof mode",
+                "proof_status":"SCOPED_PASS" if proof_ok else "BLOCKED",
+                "runtime_status":"SCOPED_PASS" if runtime_ok else "BLOCKED",
+                "controls":controls,"theorems":results}
+        (OUT/"paranoia-dual-audit.json").write_text(json.dumps(report,indent=2)+"\n")
+        print("PARANOIA_PROOF_SCOPE:",report["proof_status"],flush=True)
+        print("PARANOIA_RUNTIME_SCOPE:",report["runtime_status"],flush=True)
+        if not proof_ok or not runtime_ok:
+            raise RuntimeError("Paranoia scope incomplete; see separate proof and runtime evidence")
     elif name=="SafeVerify":
         # Compile the independently frozen reference source, then compare its declarations.
         target=OUT/"reference"; target.mkdir(exist_ok=True)
