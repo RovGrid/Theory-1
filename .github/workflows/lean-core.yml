@@ -109,6 +109,20 @@ jobs:
           for module in ROVGRID_GeometryExtension ROVGRID_E8Phase ROVGRID_E8FoldBridge ROVGRID_DynamicClosure ROVGRID_GeneticSelection ROVGRID_RationalIntegralClosure ROVGRID_Alpha; do
             lake env lean -DwarningAsError=true -o ".lake/build/lib/lean/${module}.olean" "${module}.lean"
           done
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_RadialSelection.olean ROVGRID_RadialSelection.lean | tee /tmp/radial-selection-audit.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          names = set("norm_from_counts two_shells_select uniform_shell_iff square_exception projection_in_plane projected_vertices projected_count hexagon_geometry tetra_geometry normalized_ratios dimension_four_counterexample".split())
+          seen = set()
+          for line in Path("/tmp/radial-selection-audit.log").read_text().splitlines():
+              m = re.fullmatch(r"'ROVGRID\.RadialSelection\.(\w+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)", line)
+              if m:
+                  assert m[1] in names and m[1] not in seen, line
+                  assert set(filter(None, (m[2] or "").replace(" ", "").split(","))) <= {"propext","Classical.choice","Quot.sound"}, line
+                  seen.add(m[1])
+          assert seen == names, names - seen
+          PY
           lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ROVGRID_GeometricAtlas.olean ROVGRID_GeometricAtlas.lean | tee /tmp/geometric-atlas-audit.log
           if grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/geometric-atlas-audit.log; then exit 1; fi
           test "$(grep -Ec 'ROVGRID.GeometricAtlas.* (depends on axioms:|does not depend on any axioms)' /tmp/geometric-atlas-audit.log)" -eq 18

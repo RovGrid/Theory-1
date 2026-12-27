@@ -2,7 +2,7 @@ name: ROVGRID 1.1 — isolated kernel replay
 on:
   push:
     branches: [audit/rovgrid-1.1-rc-integration]
-    paths: ['.github/workflows/rc-isolated-kernels.yml']
+    paths: ['.github/workflows/rc-isolated-kernels.yml', 'ROVGRID_*.lean', 'strict/StrictChain.lean', 'ROVGRID/StrictCandidate.lean']
   workflow_dispatch:
 permissions:
   contents: read
@@ -45,7 +45,7 @@ jobs:
               (("/" not in p and (p.startswith("ROVGRID_") or p == "LeanLab.lean")) or
                p in {"strict/StrictChain.lean", "ROVGRID/StrictCandidate.lean"}) and p not in excluded)
           assert {"LeanLab.lean", "strict/StrictChain.lean", "ROVGRID_V13_IntegratedChain.lean",
-                  "ROVGRID_GeometricAtlas.lean", "ROVGRID_VisualProof.lean"} <= set(selected)
+                  "ROVGRID_GeometricAtlas.lean", "ROVGRID_VisualProof.lean", "ROVGRID_RadialSelection.lean"} <= set(selected)
           # Complete is the historical exact union of LastProof and Phase.
           # Importing all three at once creates duplicate Lean declarations.
           # Fail closed unless both entire legacy bodies are present verbatim.
