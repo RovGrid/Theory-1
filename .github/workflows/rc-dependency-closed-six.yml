@@ -1,0 +1,236 @@
+name: ROVGRID — dependency-closed six-kernel replay
+on:
+  push:
+    branches: [research/dependency-closed-six-kernels]
+    paths: ['rc-1.1/**', '.github/workflows/rc-dependency-closed-six.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rc-dependency-closed-six-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  growth-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the new module before expensive release replay
+        run: |
+          set -euo pipefail
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          python3 rc-1.1/prepare_export.py "$PWD/rc-growth-preflight"
+          cd rc-growth-preflight
+          lean --version
+          lake exe cache get
+          mkdir -p preflight-build
+          export LEAN_PATH="$PWD/preflight-build:$(lake env printenv LEAN_PATH)"
+          lean -j1 -o preflight-build/ROVGRID_TorusClosure.olean ROVGRID_TorusClosure.lean
+          lean -j1 -o preflight-build/GeneralTorus.olean GeneralTorus.lean
+          lean -j1 -o preflight-build/QuadraticGrowthClosure.olean QuadraticGrowthClosure.lean
+          for mod in IndependentTransitionCover DynamicCuboidClosure ROVGRID_RadialSelection LocalCommutationReconstruction ProjectionDynamicsCompatibility ReversibleCreationSelection; do
+            lean -j1 -o "preflight-build/$mod.olean" "$mod.lean"
+            leanchecker "$mod"
+          done
+          printf '%s\n' 'import QuadraticGrowthClosure' 'import LocalCommutationReconstruction' 'import ProjectionDynamicsCompatibility' 'import ReversibleCreationSelection' > PreflightCombined.lean
+          lean -j1 PreflightCombined.lean
+  native-modules:
+    needs: growth-preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pinned environment and exact source replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd rc-1.1
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          lean --version
+          lake exe cache get
+          lake exe cache get Archive.Wiedijk100Theorems.PerfectNumbers
+          python3 verify_combined.py
+          python3 verify_audit_scope.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-native-modules
+          path: rc-1.1/combined_build/logs
+          if-no-files-found: error
+  export:
+    needs: growth-preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Export exact frozen source set in sandbox
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap zstd
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          python3 rc-1.1/prepare_export.py "$PWD/rc-export-work"
+          mkdir -p "$PWD/rc-export-evidence"
+          evidence="$PWD/rc-export-evidence"
+          git rev-parse HEAD > "$evidence/commit.txt"
+          cp rc-1.1/Audit/Combined/ReleaseSourceManifest.json "$evidence/scope.json"
+          cp rc-export-work/lakefile.toml "$evidence/lakefile.toml"
+          cp rc-1.1/ClosureExport.lean rc-export-work/
+          cd rc-export-work
+          lean --version | tee "$evidence/lean-version.txt"
+          lake exe cache get
+          lake exe cache get Archive.Wiedijk100Theorems.PerfectNumbers
+          prefix="$(lean --print-prefix)"
+          for tool in leanexport leanchecker leanchecker-paranoid lean4lean nanoda_bin con-leche con-ron; do
+            test -x "$prefix/bin/$tool"
+            sha256sum "$prefix/bin/$tool"
+          done | tee "$evidence/checker-sha256.txt"
+          mkdir -p .lake
+          bwrap --ro-bind / / --tmpfs /home --tmpfs /root --tmpfs /run/user --tmpfs /tmp --dir /tmp/home \
+            --dev /dev --proc /proc --clearenv --ro-bind "$PWD" "$PWD" --ro-bind "$prefix" "$prefix" \
+            --bind "$PWD/.lake" "$PWD/.lake" --setenv PATH "$prefix/bin:/usr/bin:/bin" \
+            --setenv HOME /tmp/home --setenv LEAN_ABORT_ON_PANIC 1 \
+            --tmpfs /run --tmpfs /var --unshare-all --die-with-parent --new-session --chdir "$PWD" \
+            -- /bin/bash -c 'set -euo pipefail; lake build >&2; lake env lean --run ClosureExport.lean' > "$evidence/export.ndjson" 2> "$evidence/export.log"
+          test -s "$evidence/export.ndjson"
+          python3 ../rc-1.1/verify_closure_export.py "$evidence"
+          (cd "$evidence" && sha256sum export.ndjson > export.sha256 && zstd -T2 -3 --rm export.ndjson)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-exact-export
+          path: rc-export-evidence
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: closure-root-coverage
+          path: rc-export-evidence/coverage.json
+          if-no-files-found: error
+  kernel:
+    needs: [export, native-modules]
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        engine: [native, leanchecker-paranoid, lean4lean, nanoda, con-leche, con-ron]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: final-exact-export
+          path: input-export
+      - name: Replay one kernel from the exact hashed export
+        env:
+          ENGINE: ${{ matrix.engine }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap zstd
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          mkdir -p kernel-evidence
+          test "$(cat input-export/commit.txt)" = "$(git rev-parse HEAD)"
+          cmp input-export/scope.json rc-1.1/Audit/Combined/ReleaseSourceManifest.json
+          (cd input-export && zstd -d --rm export.ndjson.zst && sha256sum -c export.sha256)
+          cp input-export/{commit.txt,scope.json,export.sha256,checker-sha256.txt} kernel-evidence/
+          python3 rc-1.1/prepare_export.py "$PWD/rc-replay-work"
+          cd rc-replay-work
+          lean --version | tee ../kernel-evidence/lean-version.txt
+          prefix="$(lean --print-prefix)"
+          bin="$prefix/bin"
+          input="$(realpath ../input-export)"
+          evidence="$(realpath ../kernel-evidence)"
+          export_file="$input/export.ndjson"
+          { date -u; free -h; df -h "$PWD" "$input"; nproc; } | tee "$evidence/runner-resources.txt"
+          # Every engine binary must be byte-identical to the export environment.
+          sha256sum -c "$input/checker-sha256.txt"
+          if [ "$ENGINE" = native ]; then
+            /usr/bin/time -v -o "$evidence/check-resources.txt" lake check --from-export "$export_file" 2>&1 | tee "$evidence/check.log"
+          else
+            case "$ENGINE" in
+              leanchecker-paranoid) cmd=("$bin/leanchecker-paranoid" --silent --from-export "$export_file");;
+              lean4lean) cmd=("$bin/lean4lean" --import "$export_file");;
+              nanoda)
+                python3 - "$export_file" "$input/nanoda.json" <<'PY'
+          import json,sys
+          from pathlib import Path
+          # Same policy as the existing isolated workflow; the separate native and
+          # full FinalAll axiom gates are mandatory for the aggregate verdict.
+          Path(sys.argv[2]).write_text(json.dumps({
+              "use_stdin": False, "export_file_path": sys.argv[1],
+              "permitted_axioms": ["propext","Classical.choice","Quot.sound"],
+              "unpermitted_axiom_hard_error": True, "num_threads": 2,
+              "nat_extension": True, "string_extension": True}))
+          PY
+                cmd=("$bin/nanoda_bin" "$input/nanoda.json");;
+              con-leche|con-ron) cmd=("$bin/$ENGINE" "$export_file");;
+              *) exit 2;;
+            esac
+            sha256sum "${cmd[0]}" | tee "$evidence/engine-sha256.txt"
+            /usr/bin/time -v -o "$evidence/check-resources.txt" bwrap --ro-bind / / --tmpfs /home --tmpfs /root --tmpfs /run/user --tmpfs /tmp --dir /tmp/home \
+              --dev /dev --proc /proc --clearenv --ro-bind "$prefix" "$prefix" \
+              --ro-bind "$input" "$input" --setenv HOME /tmp/home \
+              --setenv LEAN_ABORT_ON_PANIC 1 --tmpfs /run --tmpfs /var --unshare-all --die-with-parent \
+              --new-session --chdir /tmp -- "${cmd[@]}" 2>&1 | tee "$evidence/check.log"
+          fi
+          printf 'ACCEPTED %s\n' "$ENGINE" | tee "$evidence/verdict.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-${{ matrix.engine }}-evidence
+          path: kernel-evidence
+          if-no-files-found: error
+  exact-corpus-gate:
+    if: always()
+    needs: [native-modules, export, kernel]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: final-native-modules
+          path: native-audit
+      - uses: actions/download-artifact@v4
+        with:
+          name: closure-root-coverage
+          path: root-coverage
+      - name: Require every gate, without treating cancellation as acceptance
+        env:
+          NATIVE_MODULES: ${{ needs.native-modules.result }}
+          EXPORT_RESULT: ${{ needs.export.result }}
+          KERNEL_RESULT: ${{ needs.kernel.result }}
+        run: |
+          set -euo pipefail
+          test "$NATIVE_MODULES" = success
+          test "$EXPORT_RESULT" = success
+          test "$KERNEL_RESULT" = success
+          python3 - <<'PY'
+          import json,pathlib
+          r=json.loads(pathlib.Path('root-coverage/coverage.json').read_text())
+          a=list(pathlib.Path('native-audit').rglob('axioms.log'))
+          assert len(a)==1,a
+          rows=sorted([x.split('|',3)[1:3] for x in a[0].read_text().splitlines() if x.startswith('ROW|')])
+          assert r['module_count']==176 and r['audited_rows']==rows, 'Root coverage differs from native audit'
+          print('All native-audited theorem and axiom declarations are present in the dependency-closed export.')
+          PY
+          echo 'MasterAll 176-module candidate: dependency-closed export, native audit and six-kernel replay succeeded on the same commit.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Separate legacy strict runtime gate, interpretation, author approval and publication are not certified by this result.' >> "$GITHUB_STEP_SUMMARY"
