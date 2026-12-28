@@ -49,7 +49,7 @@ theorem necessary_fiber_compatibility {X Y Z W : Type}
 abbrev Relative := Int × Int
 abbrev Transfer := Int × Int × Int
 def toForm (p : Relative) : Transfer := (p.1-p.2, p.2, -p.1)
-def toInformation (p : Transfer) : Relative := (p.1+p.2,p.2)
+def toInformation (p : Transfer) : Relative := (p.1+p.2.1,p.2.1)
 def zeroSum (p : Transfer) : Prop := p.1+p.2.1+p.2.2=0
 theorem form_zero_sum (p : Relative) : zeroSum (toForm p) := by
   simp [zeroSum,toForm] <;> omega
