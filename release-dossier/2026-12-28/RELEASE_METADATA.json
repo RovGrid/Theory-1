@@ -1,0 +1,17 @@
+{
+  "source_commit": "d9ac377e3561c27a0a51ac42cd44a14021474876",
+  "verification_run": 52324895723,
+  "modules": 203,
+  "baseline_audit_rows": 6815,
+  "new_audit_rows": 723,
+  "total_audit_rows": 7538,
+  "exported_declarations": 66539,
+  "unique_export_roots": 9060,
+  "exact_type_preservation": 21,
+  "checks_passed": 11,
+  "kernels_passed": 6,
+  "export_artifact": 18062713538,
+  "export_zip_sha256": "704646b6168691314845da23965ad8a4f3774067f7aa210d4b04f46cf4f15b48",
+  "publication": "not authorized; documentation only",
+  "scope": "exact formal candidate; not full semantic verification of all prose or external research"
+}
