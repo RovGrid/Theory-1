@@ -1,0 +1,104 @@
+[
+  {
+    "module": "ProjectedEvolution.lean",
+    "source": "ROVGRID_Projected_Evolution_26_Lean436.zip",
+    "path": "ProjectedEvolution.lean",
+    "sha256": "71f61c36770be86bae84925c4f2f8ae306588bbc25b76e20950db8af3e02c998"
+  },
+  {
+    "module": "SpectralGeometricBridge.lean",
+    "source": "ROVGRID_Projected_Evolution_26_Lean436.zip",
+    "path": "SpectralGeometricBridge.lean",
+    "sha256": "b9030cab09044ab6a98ac4118fd920d78512c9de8a7ded33653e41e1cda0d0d3"
+  },
+  {
+    "module": "TensorSpectralBridge.lean",
+    "source": "ROVGRID_Projected_Evolution_26_Lean436.zip",
+    "path": "TensorSpectralBridge.lean",
+    "sha256": "73f92409fef64fa1c64e31aa2aa945be13a35638054616f2f750cf67f6c866eb"
+  },
+  {
+    "module": "SimultaneousBridge.lean",
+    "source": "ROVGRID_Projected_Evolution_26_Lean436.zip",
+    "path": "SimultaneousBridge.lean",
+    "sha256": "f8f0a4e6b8af1f2b6564de543aab6d636d0b5e9233c5540a03893cf7bea1aa2e"
+  },
+  {
+    "module": "GridWordBridge.lean",
+    "source": "ROVGRID_Projected_Evolution_26_Lean436.zip",
+    "path": "GridWordBridge.lean",
+    "sha256": "73eae745b1d55f841f30bb27953202467155e0df12a32aad7a6a1fd10b4d9af6"
+  },
+  {
+    "module": "NormBridge.lean",
+    "source": "ROVGRID_Projected_Evolution_26_Lean436.zip",
+    "path": "NormBridge.lean",
+    "sha256": "3fc35fd710b0faa685ccca37f20a18f14787823be680fac5858885ff31b80681"
+  },
+  {
+    "module": "OfficialDictionary.lean",
+    "source": "ROVGRID_Projected_Evolution_26_Lean436.zip",
+    "path": "OfficialDictionary.lean",
+    "sha256": "c2ce43a906dde16c750eb971d5b6488c3778e1654a1190f96c3ee81a88dd87c5"
+  },
+  {
+    "module": "OrbitReconstruction.lean",
+    "source": "ROVGRID_Projected_Evolution_26_Lean436.zip",
+    "path": "OrbitReconstruction.lean",
+    "sha256": "064e8d54796f7995b640c1de98b0d2a06eed1200747e66b161377fb615c38821"
+  },
+  {
+    "module": "SourceRelationClosure.lean",
+    "source": "ROVGRID_Source_Relation_Closure_Lean436.zip",
+    "path": "SourceRelationClosure.lean",
+    "sha256": "5fed0406d7e2fc3171e36588bdc30cd57a2cf57d91edb5c932ced00811a5055b"
+  },
+  {
+    "module": "HexOverlap.lean",
+    "source": "ROVGRID_HexOverlap_Lean436.zip",
+    "path": "HexOverlap.lean",
+    "sha256": "48e66669a944daab54bb3cc04c3ef379ba56783e6b96e00c8d66af55da867ff1"
+  },
+  {
+    "module": "NativeScalarKernel.lean",
+    "source": "ROVGRID_Native_Compression_Increment2.zip",
+    "path": "split/NativeScalarKernel.lean",
+    "sha256": "e00a4563695c27183d2c69943e352a7ea73a34a0a4f9e70b0b30f66b9ba5dc02"
+  },
+  {
+    "module": "CommonSelectionKernel.lean",
+    "source": "ROVGRID_Native_Compression_Increment2.zip",
+    "path": "split/CommonSelectionKernel.lean",
+    "sha256": "c642bd3b08318455693e228472115ac2dd3775fcc916bde3be0ab76d61a7618e"
+  },
+  {
+    "module": "GeometryCompressionBridge.lean",
+    "source": "ROVGRID_Native_Compression_Increment2.zip",
+    "path": "lean/GeometryCompressionBridge.lean",
+    "sha256": "70d10b04a53b9555d4aacf0f6024279f10d1d8e8200bfefc900a41bf6da856e3"
+  },
+  {
+    "module": "LocalDimensionBridge.lean",
+    "source": "ROVGRID_Native_Compression_Increment2.zip",
+    "path": "lean/LocalDimensionBridge.lean",
+    "sha256": "9e2077d58ee5321431c70f42487eb5ace92aed62ce68379f75c4e3825ed10171"
+  },
+  {
+    "module": "ReadoutDuplicateBridge.lean",
+    "source": "ROVGRID_Native_Compression_Increment2.zip",
+    "path": "lean/ReadoutDuplicateBridge.lean",
+    "sha256": "cc5daad3212813d69745b7d2df2180bf15e183408ca56373567dbe7307afeabb"
+  },
+  {
+    "module": "Fold.lean",
+    "source": "ROVGRID-Research-Fold.zip",
+    "path": "supplement/Fold.lean",
+    "sha256": "76f86e49b5af793d7f1adbb206a3d2794c8276e12a954d41ab4a5b6a66daed34"
+  },
+  {
+    "module": "ROVGRID_RadialClosureCandidate.lean",
+    "source": "ROVGRID_AlphaGeometry2_Foundation_20261227.zip",
+    "path": "deliver/ROVGRID_RadialClosureCandidate.lean",
+    "sha256": "21023e87c2e1f22fe021d6444c90ebb37d3b06421274b01f5188978d8975a7d1"
+  }
+]
