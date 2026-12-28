@@ -10,4 +10,4 @@ def main : IO Unit := do
         if c.isTheorem || c.isAxiom || (!c.isUnsafe && !c.name.isInternal) then
           roots := c.name :: roots
   if roots.isEmpty then throw (IO.userError "empty root scope")
-  dumpEnv env (some roots.reverse)
+  LeanExport.dumpEnv env (some roots.reverse)

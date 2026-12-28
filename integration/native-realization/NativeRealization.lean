@@ -40,7 +40,10 @@ theorem necessary_fiber_compatibility {X Y Z W : Type}
     (A : X → Z) (f : X → Y) (g : Z → W) (B : Y → W)
     (commutes : ∀ x, g (A x) = B (f x)) (x z : X)
     (h : f x = f z) : g (A x) = g (A z) := by
-  rw [commutes, commutes, h]
+  calc
+    g (A x) = B (f x) := commutes x
+    _ = B (f z) := congrArg B h
+    _ = g (A z) := (commutes z).symm
 
 -- Relative advancement uses a representative with third coordinate zero.
 abbrev Relative := Int × Int
@@ -49,23 +52,20 @@ def toForm (p : Relative) : Transfer := (p.1-p.2, p.2, -p.1)
 def toInformation (p : Transfer) : Relative := (p.1+p.2,p.2)
 def zeroSum (p : Transfer) : Prop := p.1+p.2.1+p.2.2=0
 theorem form_zero_sum (p : Relative) : zeroSum (toForm p) := by
-  simp [zeroSum,toForm]
-  omega
+  simp [zeroSum,toForm] <;> omega
 theorem recover_information (p : Relative) : toInformation (toForm p)=p := by
   rcases p with ⟨u,v⟩
-  simp [toInformation,toForm]
+  simp [toInformation,toForm] <;> omega
 theorem recover_form (p : Transfer) (hp : zeroSum p) : toForm (toInformation p)=p := by
   rcases p with ⟨x,y,z⟩
   simp [zeroSum] at hp
-  simp [toInformation,toForm]
-  omega
+  simp [toInformation,toForm] <;> omega
 def addRelative (p q : Relative) : Relative := (p.1+q.1,p.2+q.2)
 def addTransfer (p q : Transfer) : Transfer :=
   (p.1+q.1,p.2.1+q.2.1,p.2.2+q.2.2)
 theorem preserves_step (p q : Relative) :
     toForm (addRelative p q)=addTransfer (toForm p) (toForm q) := by
-  simp [toForm,addRelative,addTransfer]
-  omega
+  simp [toForm,addRelative,addTransfer] <;> omega
 def relativeMoves : List Relative :=
   [(1,0),(0,1),(-1,-1),(-1,0),(0,-1),(1,1)]
 def transferMoves : List Transfer :=
@@ -97,11 +97,10 @@ def squareAddress (a : Int) (p : Relative) : Prop :=
 theorem overlap_address_iff (a : Int) (p : Relative) :
     overlap a p ↔ squareAddress a (address p) := by
   rcases p with ⟨x,y⟩
-  simp [overlap,hex,squareAddress,address]
-  omega
+  simp [overlap,hex,squareAddress,address] <;> omega
 theorem overlap_inverse (p : Relative) : fromAddress (address p)=p := by
   rcases p with ⟨x,y⟩
-  simp [fromAddress,address]
+  simp [fromAddress,address] <;> omega
 theorem address_inverse (p : Relative) : address (fromAddress p)=p := by
   rcases p with ⟨x,y⟩
   simp [fromAddress,address]

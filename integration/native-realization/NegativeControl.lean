@@ -1,5 +1,4 @@
 import NativeRealization
 open ROVGRID.NativeRealization
--- False claim: occupancy determines every threshold.
-example : ∃ f : Bool → Bool, ∀ n, f (occupied n)=threshold 2 n := by
-  decide
+-- A false concrete equality; decide must reject it, not fail to synthesize a decision procedure.
+example : occupied 1 ≠ occupied 2 := by decide
