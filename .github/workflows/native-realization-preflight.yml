@@ -31,7 +31,7 @@ jobs:
           leanchecker NativeRealization 2>&1 | tee evidence/native.log
           lean --run Export.lean > evidence/export.ndjson
           test -s evidence/export.ndjson
-          leanchecker-paranoid --silent --from-export evidence/export.ndjson 2>&1 | tee evidence/paranoid.log
+          "$(lean --print-prefix)/bin/leanchecker-paranoid" --silent --from-export evidence/export.ndjson 2>&1 | tee evidence/paranoid.log
           if lean NegativeControl.lean > evidence/negative.log 2>&1; then
             echo 'Negative control unexpectedly accepted'; exit 1
           fi
