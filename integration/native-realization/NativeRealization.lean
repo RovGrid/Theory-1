@@ -103,7 +103,7 @@ theorem overlap_inverse (p : Relative) : fromAddress (address p)=p := by
   simp [fromAddress,address] <;> omega
 theorem address_inverse (p : Relative) : address (fromAddress p)=p := by
   rcases p with ⟨x,y⟩
-  simp [fromAddress,address]
+  simp [fromAddress,address] <;> omega
 theorem address_realization (a : Int) (p : Relative) (h : squareAddress a p) :
     overlap a (fromAddress p) := by
   rw [overlap_address_iff,address_inverse]
