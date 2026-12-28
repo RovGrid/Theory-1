@@ -1,0 +1,20 @@
+{
+  "source_commit": "d9ac377e3561c27a0a51ac42cd44a14021474876",
+  "verification_run": 52324895723,
+  "sections_reviewed": 92,
+  "named_anchor_occurrences": 211,
+  "unique_named_anchors": 143,
+  "module_level_references": 27,
+  "local_exact_source_files": 196,
+  "remote_source_files_read": 7,
+  "external_records": 17,
+  "external_source_groups": 21,
+  "external_license_missing_groups": [
+    "02_six-birds-quantum",
+    "09_NTIL",
+    "16_lonely-runner-14-lean4"
+  ],
+  "new_kernel_certified_theorems_in_this_review": 0,
+  "independent_computational_check_groups": 13,
+  "status": "Section-level review, selected written mathematical proofs, and bounded external comparisons; no extension of the existing kernel certificate."
+}
