@@ -77,7 +77,9 @@ theorem tagged_injective : Function.Injective taggedWord := by
   intro w v h
   apply Prod.ext
   · apply wordToOverlap_injective
-    exact Prod.ext (congrArg Prod.fst h) (congrArg (fun p : ROVGRID.UnifiedThreeLayers.Tagged => p.2.1) h)
+    have h1 := congrArg (fun p : ROVGRID.UnifiedThreeLayers.Tagged => p.1) h
+    have h2 := congrArg (fun p : ROVGRID.UnifiedThreeLayers.Tagged => p.2.1) h
+    exact Prod.ext h1 h2
   · exact congrArg (fun p : ROVGRID.UnifiedThreeLayers.Tagged => p.2.2) h
 
 theorem tagged_surjective : Function.Surjective taggedWord := by
