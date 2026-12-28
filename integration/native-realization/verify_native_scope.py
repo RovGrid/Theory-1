@@ -6,7 +6,7 @@ old=set(json.loads((p/'old-modules.json').read_text()))
 lines=(p/'logs/axioms.log').read_text().splitlines()
 assert not any(x.startswith('BLOCK|') for x in lines)
 mods=[x.split('|',1)[1] for x in lines if x.startswith('MODULE|')]
-assert len(mods)==len(scope)==197 and set(mods)==set(scope)
+assert len(mods)==len(scope)==203 and set(mods)==set(scope)
 rows=sorted(x.split('|',3)[1:3] for x in lines if x.startswith('ROW|'))
 frozen=[r for r in rows if r[0] in old]
 assert len(frozen)==6815,len(frozen)

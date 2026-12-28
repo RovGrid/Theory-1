@@ -100,5 +100,35 @@
     "source": "ROVGRID_AlphaGeometry2_Foundation_20261227.zip",
     "path": "deliver/ROVGRID_RadialClosureCandidate.lean",
     "sha256": "21023e87c2e1f22fe021d6444c90ebb37d3b06421274b01f5188978d8975a7d1"
+  },
+  {
+    "module": "Research17.lean",
+    "source": "ROVGRID_1.1_Unified_Research_2026-12-28.zip",
+    "path": "rovgrid_today_candidate/originals/ROVGRID_1.1_Research17.md :: exact Branch.lean fenced block",
+    "sha256": "c573141efe9b62e1e5ce05a9749a8dad32641c590caa16985f70b2dce31a9fcb"
+  },
+  {
+    "module": "Bridge.lean",
+    "source": "ROVGRID-Research-Fold.zip",
+    "path": "ROVGRID-Lite-Research.zip!Bridge.lean",
+    "sha256": "23b3cd56273b90dddfecc3f1baeb739c3cc95b8dc79e2193db8fa9ee2fc123f2"
+  },
+  {
+    "module": "Connect.lean",
+    "source": "ROVGRID-Research-Fold.zip",
+    "path": "ROVGRID-Overlap.zip!Connect.lean",
+    "sha256": "a08f51ed60f90e676731cee4a11a024b2d7b84ab82c19c8fcb23bdd699f3be0d"
+  },
+  {
+    "module": "Overlap.lean",
+    "source": "ROVGRID-Research-Fold.zip",
+    "path": "ROVGRID-Overlap.zip!Overlap.lean",
+    "sha256": "8a6d7ff54aba07e2386288701fe2d5c5772c2bc2c369eb8bcce30fc1660fc2dc"
+  },
+  {
+    "module": "DualBalanceSelection.lean",
+    "source": "ROVGRID_1.1_Source_First_Three_Layers_RC_20261227.zip",
+    "path": "Frozen_Master/Master/EquivalentFormulations/DualBalanceSelection/DualBalanceSelection.lean",
+    "sha256": "544fded7bee83a14681e996e1f7ea10e9a54bf466a180575364d953ee63c173a"
   }
 ]

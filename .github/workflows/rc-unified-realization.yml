@@ -1,4 +1,4 @@
-name: ROVGRID — unified 197-module release candidate
+name: ROVGRID — unified 203-module release candidate
 on:
   push:
     branches: [integration/native-realization-20261228]
@@ -73,6 +73,16 @@ jobs:
           done < build-order.txt
           lake env lean -j1 AuditMaster.lean 2>&1 | tee logs/axioms.log
           python3 ../integration/native-realization/verify_native_scope.py "$PWD"
+          # Fresh exact-type insertion for every mapping in the original 21-row archive.
+          cp ../integration/native-realization/AllTypePreservation.lean .
+          lake env lean -j1 -o .lake/build/lib/lean/AllTypePreservation.olean AllTypePreservation.lean 2>&1 | tee logs/all-types.log
+          test "$(grep -c 'EXACT_OLD_TYPE_ACCEPTED' logs/all-types.log)" -eq 21
+          lake env "$bin/leanchecker" AllTypePreservation 2>&1 | tee logs/all-types-native.log
+          lake env "$bin/leanchecker-paranoid" AllTypePreservation 2>&1 | tee logs/all-types-paranoid.log
+          sed 's/source_first_selection_reconstructed/source_first_pair_reconstructed/' AllTypePreservation.lean > NegativeAllTypePreservation.lean
+          if lake env lean -j1 NegativeAllTypePreservation.lean > logs/negative-types.log 2>&1; then exit 1; fi
+          grep -q 'declaration type mismatch' logs/negative-types.log
+          echo '21/21 exact old declaration types and negative control: PASS'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -243,8 +253,8 @@ jobs:
           a=list(pathlib.Path('native-audit').rglob('axioms.log'))
           assert len(a)==1,a
           rows=sorted([x.split('|',3)[1:3] for x in a[0].read_text().splitlines() if x.startswith('ROW|')])
-          assert r['module_count']==197 and r['audited_rows']==rows, 'Root coverage differs from native audit'
+          assert r['module_count']==203 and r['audited_rows']==rows, 'Root coverage differs from native audit'
           print('All native-audited theorem and axiom declarations are present in the dependency-closed export.')
           PY
-          echo 'UnifiedMaster 197-module candidate: dependency-closed export, native audit and six-kernel replay succeeded on the same commit.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'UnifiedMaster 203-module candidate: dependency-closed export, native audit and six-kernel replay succeeded on the same commit.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Separate legacy strict runtime gate, interpretation, author approval and publication are not certified by this result.' >> "$GITHUB_STEP_SUMMARY"

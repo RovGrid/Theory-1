@@ -12,14 +12,14 @@ assert len(old)==176
 m={k:dict(v) for k,v in old.items()}
 sources={k:rc/v['path'] for k,v in old.items()}
 prov=json.loads((here/'supplement/ARCHIVE_PROVENANCE.json').read_text())
-assert len(prov)==17
+assert len(prov)==22
 for a in prov:
     n=Path(a['module']).stem
     assert n not in sources
     p=here/'supplement'/a['module']
     assert hashlib.sha256(p.read_bytes()).hexdigest()==a['sha256'],n
     sources[n]=p
-for n in ['NativeRealization','UnifiedThreeLayers','FeedbackProvenance','UnifiedMaster']:
+for n in ['NativeRealization','UnifiedThreeLayers','FeedbackProvenance','OverlapExchangeBridge','UnifiedMaster']:
     assert n not in sources
     sources[n]=here/('NativeRealization.lean' if n=='NativeRealization' else 'supplement/'+n+'.lean')
 assert hashlib.sha256(sources['NativeRealization'].read_bytes()).hexdigest()=='e37764a19f213ee44a550f8c8f7d5f88b54f93eaa47c8bb6d4628bb89feda7fc'
@@ -30,7 +30,7 @@ for n,p in sources.items():
     else:
         imports=[i.split('--')[0].strip() for i in re.findall(r'^import\s+([^\n]+)',data.decode(),re.M)]
         m[n]={'path':str(p.relative_to(repo)),'sha256':sha,'dependencies':[i for i in imports if i in sources]}
-assert len(m)==197
+assert len(m)==203
 seen=set(); active=set(); order=[]
 def visit(n):
     assert n not in active,('cycle',n)
