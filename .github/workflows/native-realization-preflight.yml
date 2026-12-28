@@ -1,0 +1,51 @@
+name: ROVGRID — native realization integration preflight
+on:
+  push:
+    branches: [integration/native-realization-20261228]
+    paths: ['integration/native-realization/**', '.github/workflows/native-realization-preflight.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pinned source and isolated proof check
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --exit-code 535d2a1087fd5921af496bf874b33ea94257bf56 -- rc-1.1
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          cd integration/native-realization
+          mkdir -p evidence
+          lean --version | tee evidence/version.txt
+          lean -o NativeRealization.olean NativeRealization.lean 2>&1 | tee evidence/axioms.log
+          export LEAN_PATH="$PWD"
+          leanchecker NativeRealization 2>&1 | tee evidence/native.log
+          lean --run Export.lean > evidence/export.ndjson
+          test -s evidence/export.ndjson
+          leanchecker-paranoid --silent --from-export evidence/export.ndjson 2>&1 | tee evidence/paranoid.log
+          if lean NegativeControl.lean > evidence/negative.log 2>&1; then
+            echo 'Negative control unexpectedly accepted'; exit 1
+          fi
+          grep -q 'error:' evidence/negative.log
+          python3 - <<'PY'
+          import re
+          s=open('evidence/axioms.log').read()
+          allowed={'propext','Classical.choice','Quot.sound'}
+          for x in re.findall(r'depends on axioms: \[(.*?)\]',s):
+              assert set(x.split(', ')) <= allowed, x
+          assert 'sorryAx' not in s
+          PY
+          sha256sum NativeRealization.lean evidence/export.ndjson > evidence/hashes.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-realization-evidence
+          path: integration/native-realization/evidence
