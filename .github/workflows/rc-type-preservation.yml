@@ -1,0 +1,54 @@
+name: ROVGRID — archived exact type-preservation gate
+on:
+  push:
+    branches: [integration/native-realization-20261228]
+    paths: ['.github/workflows/rc-type-preservation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a9380230a85465284111f383d66e259ca0be30c0
+          persist-credentials: false
+      - name: Reconstruct exact candidate and replay archived kernel insertion audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$PWD/type-evidence"
+          evidence="$PWD/type-evidence"
+          git rev-parse HEAD > "$evidence/candidate-commit.txt"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          python3 integration/native-realization/prepare_unified.py "$PWD/rc-types"
+          cd rc-types
+          lean --version | tee "$evidence/lean-version.txt"
+          lake exe cache get
+          lake exe cache get Archive.Wiedijk100Theorems.PerfectNumbers
+          lake build +CommonSelectionKernel 2>&1 | tee "$evidence/build.log"
+          printf '%s' 'aW1wb3J0IExlYW4KaW1wb3J0IENvbW1vblNlbGVjdGlvbktlcm5lbApvcGVuIExlYW4gRWxhYiBDb21tYW5kCi0tIFRoZSBvbGQgZGVjbGFyYXRpb24gdHlwZSBpcyByZWFkIGRpcmVjdGx5IGZyb20gdGhlIGVsYWJvcmF0ZWQgZW52aXJvbm1lbnQuCi0tIEtlcm5lbCBpbnNlcnRpb24gb2YgYSBuZXcgcHJvb2YgYXQgdGhhdCBleGFjdCB0eXBlIHZhbGlkYXRlcyBjb21wYXRpYmlsaXR5LgpydW5fY21kIGRvCiAgbGV0IHBhaXJzIDo9IFsKICAgIChgYFJPVkdSSUQuU291cmNlRmlyc3Quc291cmNlX3NlbGVjdGlvbiwgYGBST1ZHUklELk5hdGl2ZUNvbXByZXNzaW9uLnNvdXJjZV9maXJzdF9zZWxlY3Rpb25fcmVjb25zdHJ1Y3RlZCksCiAgICAoYGBST1ZHUklELlJldmlldy5zZWxlY3RlZCwgYGBST1ZHUklELk5hdGl2ZUNvbXByZXNzaW9uLnJldmlld19zZWxlY3RlZF9yZWNvbnN0cnVjdGVkKSwKICAgIChgYFJPVkdSSUQuUmV2aWV3LnN0YXJTZWxlY3RlZCwgYGBST1ZHUklELk5hdGl2ZUNvbXByZXNzaW9uLnJldmlld19zdGFyX3JlY29uc3RydWN0ZWQpLAogICAgKGBgUk9WR1JJRC5Tb3VyY2VGaXJzdC5wYWlyX2JhbGFuY2VfZmFjdG9yLCBgYFJPVkdSSUQuTmF0aXZlQ29tcHJlc3Npb24uc291cmNlX2ZpcnN0X3BhaXJfcmVjb25zdHJ1Y3RlZCksCiAgICAoYGBST1ZHUklELlNvdXJjZUZpcnN0LnN0YWJpbGl6ZXJfc2FtZV9kaXNjcmVwYW5jeSwgYGBST1ZHUklELk5hdGl2ZUNvbXByZXNzaW9uLnNvdXJjZV9maXJzdF9zdGFiaWxpemVyX3JlY29uc3RydWN0ZWQpLAogICAgKGBgUk9WR1JJRC5Tb3VyY2VGaXJzdC5zaGVsbF9zcXVhcmVfZGlmZmVyZW5jZSwgYGBST1ZHUklELk5hdGl2ZUNvbXByZXNzaW9uLnNvdXJjZV9maXJzdF9zaGVsbF9yZWNvbnN0cnVjdGVkKSwKICAgIChgYFJPVkdSSUQuU291cmNlRmlyc3Quc2hlbGxfc3F1YXJlX3NlbGVjdCwgYGBST1ZHUklELk5hdGl2ZUNvbXByZXNzaW9uLnNvdXJjZV9maXJzdF9zaGVsbF9zZWxlY3RfcmVjb25zdHJ1Y3RlZCksCiAgICAoYGBST1ZHUklELlNvdXJjZUZpcnN0LmpvaW50X3NvdXJjZV9zZWxlY3Rpb24sIGBgUk9WR1JJRC5OYXRpdmVDb21wcmVzc2lvbi5zb3VyY2VfZmlyc3Rfam9pbnRfcmVjb25zdHJ1Y3RlZCldCiAgZm9yIChvbGQsbmV3KSBpbiBwYWlycyBkbwogICAgbGV0IGVudiDihpAgZ2V0RW52CiAgICBsZXQgc29tZSBjIDo9IGVudi5maW5kPyBvbGQgfCB0aHJvd0Vycm9yICJvbGQgZGVjbGFyYXRpb24gbWlzc2luZyIKICAgIGxldCBzb21lIGQgOj0gZW52LmZpbmQ/IG5ldyB8IHRocm93RXJyb3IgIm5ldyBkZWNsYXJhdGlvbiBtaXNzaW5nIgogICAgdW5sZXNzIGMubGV2ZWxQYXJhbXMgPT0gZC5sZXZlbFBhcmFtcyBkbyB0aHJvd0Vycm9yICJ1bml2ZXJzZSBtaXNtYXRjaCIKICAgIGxldCBwcm9vZiA6PSBta0NvbnN0IG5ldyAoYy5sZXZlbFBhcmFtcy5tYXAgbWtMZXZlbFBhcmFtKQogICAgbGV0IG5hbWUgOj0gTmFtZS5zdHIgYFJPVkdSSUQuTmF0aXZlQ29tcHJlc3Npb24uVHlwZVByZXNlcnZlZCBvbGQudG9TdHJpbmcKICAgIGxpZnRDb3JlTSA8fCBhZGREZWNsICgudGhtRGVjbCB7bmFtZSwgbGV2ZWxQYXJhbXMgOj0gYy5sZXZlbFBhcmFtcywgdHlwZSA6PSBjLnR5cGUsIHZhbHVlIDo9IHByb29mfSkKICAgIGxvZ0luZm8gbSEiRVhBQ1RfT0xEX1RZUEVfQUNDRVBURUQge29sZH0gLT4ge25ld30iCg==' | base64 -d > TypePreservation.lean
+          echo '9bfaaeebbe4334915ed95dc35da340d37fcbf66e9d31b6de8b19383ea951ba26  TypePreservation.lean' | sha256sum -c -
+          cp TypePreservation.lean "$evidence/"
+          lake env lean -o .lake/build/lib/lean/TypePreservation.olean TypePreservation.lean 2>&1 | tee "$evidence/types.log"
+          test "$(grep -c 'EXACT_OLD_TYPE_ACCEPTED' "$evidence/types.log")" -eq 8
+          bin="$(lean --print-prefix)/bin"
+          lake env "$bin/leanchecker" TypePreservation 2>&1 | tee "$evidence/native.log"
+          lake env "$bin/leanchecker-paranoid" TypePreservation 2>&1 | tee "$evidence/paranoid.log"
+          sed 's/source_first_selection_reconstructed/source_first_pair_reconstructed/' TypePreservation.lean > NegativeTypePreservation.lean
+          if lake env lean NegativeTypePreservation.lean > "$evidence/negative.log" 2>&1; then
+            echo 'Incorrect substitute was accepted' >&2
+            exit 1
+          fi
+          grep -E 'type mismatch|kernel|universe mismatch' "$evidence/negative.log"
+          echo '8/8 archived exact declaration types accepted; incorrect substitution rejected.' | tee "$evidence/verdict.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exact-type-preservation-evidence
+          path: type-evidence/
+          if-no-files-found: error
