@@ -74,13 +74,8 @@ theorem local_label (r : Nat) (hr : 0<r) (a : Address r) :
     label r (localFlip r a) = mirrorAt r (label r a) := by
   rcases a with i | (i | i)
   all_goals simp only [localFlip,label,revIndex,mirrorAt]
-  · rw [if_pos i.isLt]
-  · have hi := i.isLt
-    rw [if_neg (by omega : ¬r+1+i.val<r),if_pos (by omega : r+1+i.val<2*r)]
-    omega
-  · have hi := i.isLt
-    rw [if_neg (by omega : ¬2*r+1+i.val<r),if_neg (by omega : ¬2*r+1+i.val<2*r)]
-    omega
+  all_goals have hi := i.isLt
+  all_goals split <;> try split <;> omega
 
 def global (r : Nat) (w : Assignment r) : Assignment r := w ∘ globalFlip r
 def localAction (r : Nat) (w : Assignment r) : Assignment r := w ∘ localFlip r
@@ -194,7 +189,12 @@ def localFolding (r : Nat) : Folding (Address r) (LData r) where
     rcases a with i | (i | i) <;> simp [lFold,lSection,half_section]
   representative a := by
     rcases a with i | (i | i) <;> rcases half_representative i with h | h
-    all_goals first | (left; simp [lFold,lSection,h]) | (right; simp [lFold,lSection,localFlip,h])
+    · left; simp [lFold,lSection,h]
+    · right; simp [lFold,lSection,localFlip,h]
+    · left; simp [lFold,lSection,h]
+    · right; simp [lFold,lSection,localFlip,h]
+    · left; simp [lFold,lSection,h]
+    · right; simp [lFold,lSection,localFlip,h]
 
 -- The exact original selected word, with the original geometric readAt.
 def wordCodec : Five.Word ≃ Assignment SourceFirst.AAA where
@@ -301,7 +301,10 @@ def repFixed (f : X → X) :
     {x : Rep f // ¬ rank x.val < rank (f x.val)} ≃ Fixed f where
   toFun x := ⟨x.val.val,rank_injective (by
     have h := x.val.property; have h' := x.property; omega)⟩
-  invFun x := ⟨⟨x.val,by rw [x.property]⟩,by rw [x.property]; exact lt_irrefl _⟩
+  invFun x := ⟨⟨x.val,by rw [x.property]⟩,by
+    change ¬ rank x.val < rank (f x.val)
+    rw [x.property]
+    exact lt_irrefl _⟩
   left_inv x := by apply Subtype.ext; apply Subtype.ext; rfl
   right_inv x := by apply Subtype.ext; rfl
 
@@ -324,14 +327,16 @@ theorem twice_formula (n c : Nat) (hn : 0<n) (hc : 0<c) :
     2*(2^(n-1)+2^(c-1)) = 2^n+2^c := by
   have h := Nat.pow_succ 2 (n-1)
   have j := Nat.pow_succ 2 (c-1)
-  rw [show n-1+1=n by omega] at h
-  rw [show c-1+1=c by omega] at j
+  rw [show (n-1).succ=n by omega] at h
+  rw [show (c-1).succ=c by omega] at j
   omega
 
 theorem global_classes (r : Nat) (hr : 0<r) :
     Fintype.card (Rep (global r)) = q r := by
   have h := twice_representatives (global r) (global_involutive r)
-  rw [assignment_card r hr,global_fixed_card r hr] at h
+  have ha := assignment_card r hr
+  have hf := global_fixed_card r hr
+  simp only [← Nat.card_eq_fintype_card] at h ha hf ⊢
   have j := twice_formula (free r) (gCycles r) (by unfold free; omega)
     (by unfold gCycles free; omega)
   unfold q
@@ -340,7 +345,9 @@ theorem global_classes (r : Nat) (hr : 0<r) :
 theorem local_classes (r : Nat) (hr : 0<r) :
     Fintype.card (Rep (localAction r)) = l r := by
   have h := twice_representatives (localAction r) (local_involutive r)
-  rw [assignment_card r hr,local_fixed_card r hr] at h
+  have ha := assignment_card r hr
+  have hf := local_fixed_card r hr
+  simp only [← Nat.card_eq_fintype_card] at h ha hf ⊢
   have j := twice_formula (free r) (lCycles r) (by unfold free; omega)
     (by unfold lCycles; omega)
   unfold l
@@ -349,7 +356,10 @@ theorem local_classes (r : Nat) (hr : 0<r) :
 theorem class_gap_selection (r : Nat) (hr : 0<r) :
     Fintype.card (Rep (localAction r))-Fintype.card (Rep (global r))=free r ↔
       Orbit.first (r:Int) := by
-  rw [local_classes r hr,global_classes r hr]
+  have hl := local_classes r hr
+  have hg := global_classes r hr
+  simp only [← Nat.card_eq_fintype_card] at hl hg ⊢
+  rw [hl,hg]
   change gap r=free r ↔ _
   rw [gap_selection r hr,Orbit.minimal]
   have h := SourceFirst.unit_values.2.2
