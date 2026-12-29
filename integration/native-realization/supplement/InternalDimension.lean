@@ -381,10 +381,15 @@ theorem beta2_growth (n : Nat) :
     bettiCount (n+4) 2=bettiCount (n+3) 2+2^n*(n+3)*(n+2) := by
   have h1 := beta2_shift n
   have h2 := beta2_shift (n+1)
+  change bettiCount (n+4) 2+1=2^(n+1)*((n+1)^2+(n+1)+2) at h2
   have e : 2^(n+1)*((n+1)^2+(n+1)+2)=
       2^n*(n^2+n+2)+2^n*(n+3)*(n+2) := by rw [pow_succ]; ring
-  rw [e,← h1] at h2
-  omega
+  have he : bettiCount (n+4) 2+1=(bettiCount (n+3) 2+2^n*(n+3)*(n+2))+1 := by
+    calc
+      _ = 2^(n+1)*((n+1)^2+(n+1)+2) := h2
+      _ = 2^n*(n^2+n+2)+2^n*(n+3)*(n+2) := e
+      _ = _ := by rw [← h1]; ac_rfl
+  exact Nat.add_right_cancel he
 
 theorem beta2_values :
     [bettiCount 2 2,bettiCount 3 2,bettiCount 4 2,bettiCount 5 2,
@@ -397,7 +402,7 @@ def SameReadout {I : Type*} {X : I→Type*} (P : Set (Set I))
 
 theorem recovery_iff {I : Type*} {X : I→Type*} (P : Set (Set I))
     (a b : ∀ i, X i) (different : ∀ i, a i≠b i) :
-    (∀ x y, SameReadout P x y → x=y) ↔ Covers P := by
+    (∀ x y : ∀ i, X i, SameReadout P x y → x=y) ↔ Covers P := by
   classical
   constructor
   · intro h i
@@ -662,7 +667,7 @@ theorem k4_basis_duality : ∀ s : Fin 6→Bool,
 
 -- Final independent balance and address construction. 888 is a conclusion.
 theorem joint_growth_dimension (A m I B : Int) (d q : Nat)
-    (hA : 0<A) (hm : 0<m) (hd : 2≤d) (hq : 2≤q)
+    (hA : 0 < A) (hm : 0 < m) (hd : 2≤d) (hq : 2≤q)
     (hB : B=m*A) (hI : 2*(I-1)=m*A*(A-1))
     (hg : I-1=B) (hr : nOne d q=nTwo d q ∧ nMax d q=1) :
     A=3 ∧ d=3 ∧ q=2 := by
@@ -670,7 +675,7 @@ theorem joint_growth_dimension (A m I B : Int) (d q : Nat)
   exact ⟨ha,(joint_dimension_binary d q hd hq).mp hr⟩
 
 theorem selected_address (A m I B : Int) (d q : Nat)
-    (hA : 0<A) (hm : 0<m) (hd : 2≤d) (hq : 2≤q)
+    (hA : 0 < A) (hm : 0 < m) (hd : 2≤d) (hq : 2≤q)
     (hB : B=m*A) (hI : 2*(I-1)=m*A*(A-1))
     (hg : I-1=B) (hr : nOne d q=nTwo d q ∧ nMax d q=1) :
     A=3 ∧ q^d=8 ∧
