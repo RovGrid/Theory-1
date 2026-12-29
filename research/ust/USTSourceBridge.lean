@@ -34,7 +34,9 @@ theorem source_growth_balance (A m I : Int)
 
 theorem source_shell (x y : Int) :
     evalOp .shell x y=(x+1)^3-x^3 := by
-  exact (ROVGRID.Vessels.cube_shell x).symm
+  rw [ROVGRID.Vessels.cube_shell]
+  unfold evalOp
+  ring
 
 theorem source_hex_shell (a : Nat) (y : Int) :
     evalOp .shell (a:Int) y=(ROVGRID.HexOverlap.hexCount a:Int) := by
