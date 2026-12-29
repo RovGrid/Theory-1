@@ -20,11 +20,11 @@ theorem label_mem (r : Nat) (hr : 0<r) (a : Address r) :
   have h : label r a < 3*r+1 ∧ label r a ≠ r ∧ label r a ≠ 2*r := by
     rcases a with i | (i | i) <;> simp only [label]
     all_goals have hi := i.isLt; omega
-  apply List.mem_filter.mpr
-  exact ⟨List.mem_range.mpr h.1, by simp [h.2.1,h.2.2]⟩
+  simp [Axis.free, Axis.indices, h.1, h.2.1, h.2.2]
 
 theorem label_complete (r : Nat) (hr : 0<r) (i : Nat) (h : i ∈ Axis.free r) :
     ∃ a : Address r, label r a = i := by
+  unfold Axis.free Axis.indices at h
   have hf := List.mem_filter.mp h
   have hb : i < 3*r+1 := List.mem_range.mp hf.1
   have hn1 : i ≠ r := by intro e; have z := hf.2; simp [e] at z
@@ -199,9 +199,9 @@ def localFolding (r : Nat) : Folding (Address r) (LData r) where
 -- The exact original selected word, with the original geometric readAt.
 def wordCodec : Five.Word ≃ Assignment SourceFirst.AAA where
   toFun w a := Axis.readAt w (label SourceFirst.AAA a)
-  invFun w := (w (.inl 0),w (.inl 1),w (.inl 2),
-    w (.inr (.inl 0)),w (.inr (.inl 1)),
-    w (.inr (.inr 0)),w (.inr (.inr 1)),w (.inr (.inr 2)))
+  invFun w := (w (.inl ⟨0,by decide⟩),w (.inl ⟨1,by decide⟩),w (.inl ⟨2,by decide⟩),
+    w (.inr (.inl ⟨0,by decide⟩)),w (.inr (.inl ⟨1,by decide⟩)),
+    w (.inr (.inr ⟨0,by decide⟩)),w (.inr (.inr ⟨1,by decide⟩)),w (.inr (.inr ⟨2,by decide⟩)))
   left_inv w := by rcases w with ⟨a,b,c,d,e,f,g,h⟩; rfl
   right_inv w := by
     funext a
@@ -352,7 +352,8 @@ theorem class_gap_selection (r : Nat) (hr : 0<r) :
   rw [local_classes r hr,global_classes r hr]
   change gap r=free r ↔ _
   rw [gap_selection r hr,Orbit.minimal]
-  simp [triple,SourceFirst.AAA,SourceFirst.pair,SourceFirst.unit]
+  have h := SourceFirst.unit_values.2.2
+  change r = SourceFirst.AAA ↔ (r:Int)=3
   omega
 
 theorem class_gap_consequence (r : Nat) (h : Orbit.first (r:Int)) :

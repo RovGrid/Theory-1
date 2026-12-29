@@ -51,11 +51,11 @@ theorem source_chain_reflections (d r : Nat) (hd : 0<d)
   refine ⟨s.1,s.2.1,ho,(NecessityAudit.gap_orbit_positive r rp).2 ho,
     (SourceCapacity.capacity_review_iff r).2 ho,?_,?_,
     ReflectionBridge.class_gap_consequence r hr,?_⟩
-  · rw [ReflectionBridge.global_classes r rp,s.2.2.2.2.2.2.2.2.1]
-    decide
+  · rw [ReflectionBridge.global_classes r rp,s.2.1]
+    decide +kernel
   · rw [ReflectionBridge.local_classes r rp,s.2.1]
-    decide
-  · exact c.2.2.2.2.2.2.2.2.1
+    decide +kernel
+  · exact (Link.counts r ho).2.2.2.2.2
 end
 
 #print axioms source_chain
