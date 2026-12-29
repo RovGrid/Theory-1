@@ -41,9 +41,8 @@ theorem five_hex_rows_all (r : Nat) :
 -- Same defect in Review and the unit-derived SourceFirst namespace.
 theorem gap_source_factor (a : Int) :
     Review.gap a = SourceFirst.psi a * Review.f a := by
-  rw [Review.factor]
-  simp [SourceFirst.psi, SourceFirst.threeI, SourceFirst.AAA,
-    SourceFirst.pair, SourceFirst.unit]
+  simpa [SourceFirst.psi, SourceFirst.threeI, SourceFirst.AAA,
+    SourceFirst.pair, SourceFirst.unit] using (Review.factor a)
 
 -- Stronger sign information on the entire nonnegative integer domain.
 theorem review_factor_positive (r : Nat) : 0 < Review.f (r : Int) := by
@@ -66,8 +65,7 @@ theorem gap_zero_iff_defect (r : Nat) :
 theorem gap_orbit_positive (r : Nat) (hr : 0 < r) :
     Review.gap (r : Int) = 0 ↔ Orbit.one (r : Int) := by
   rw [gap_zero_iff_defect, SourceFirst.source_selection (r : Int) (by omega),
-    Orbit.singleOrbit]
-  rfl
+    Orbit.singleOrbit] <;> rfl
 
 -- No hidden positivity premise: characterize the excluded boundary as well.
 theorem gap_orbit_all (r : Nat) :
@@ -103,10 +101,8 @@ theorem source_readout (r : Nat) (h : Orbit.one (r : Int)) :
     Review.H (r : Int) = 37 ∧ Review.S (r : Int) = 73 := by
   have t := ((Five.growth r).2.2 h).2.2
   refine ⟨t.1, t.2.1, t.2.2, ?_, ?_⟩
-  · rw [review_H_all, t.1]
-    rfl
-  · rw [review_S_all, t.2.1]
-    rfl
+  · rw [review_H_all, t.1] <;> rfl
+  · rw [review_S_all, t.2.1] <;> rfl
 
 theorem five_definitional_readout :
     Five.H SourceFirst.AAA = 37 ∧ Five.S SourceFirst.AAA = 73 := by
