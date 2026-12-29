@@ -49,12 +49,17 @@ theorem source_chain_reflections (d r : Nat) (hd : 0<d)
   have rp : 0<r := by have e := (Orbit.singleOrbit _).mp ho; omega
   have c := Laws.closure r ho
   refine ⟨s.1,s.2.1,ho,(NecessityAudit.gap_orbit_positive r rp).2 ho,
-    (SourceCapacity.capacity_review_iff r).2 ho,?_,?_,
-    ReflectionBridge.class_gap_consequence r hr,?_⟩
-  · rw [ReflectionBridge.global_classes r rp,s.2.1]
+    (SourceCapacity.capacity_review_iff r).2 ho,?_,?_,?_,?_⟩
+  · have hg := ReflectionBridge.global_classes r rp
+    simp only [← Nat.card_eq_fintype_card] at hg ⊢
+    rw [hg,s.2.1]
     decide +kernel
-  · rw [ReflectionBridge.local_classes r rp,s.2.1]
+  · have hl := ReflectionBridge.local_classes r rp
+    simp only [← Nat.card_eq_fintype_card] at hl ⊢
+    rw [hl,s.2.1]
     decide +kernel
+  · have hg := ReflectionBridge.class_gap_consequence r hr
+    simpa only [← Nat.card_eq_fintype_card] using hg
   · exact (Link.counts r ho).2.2.2.2.2
 end
 

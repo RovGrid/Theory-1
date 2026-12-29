@@ -73,9 +73,21 @@ def mirrorAt (r i : Nat) : Nat :=
 theorem local_label (r : Nat) (hr : 0<r) (a : Address r) :
     label r (localFlip r a) = mirrorAt r (label r a) := by
   rcases a with i | (i | i)
-  all_goals simp only [localFlip,label,revIndex,mirrorAt]
-  all_goals have hi := i.isLt
-  all_goals split <;> try split <;> omega
+  · change r-1-i.val = (if i.val<r then r-1-i.val else
+      if i.val<2*r then 3*r-i.val else 5*r+1-i.val)
+    rw [if_pos i.isLt]
+  · change r+1+(r-1-1-i.val) =
+      (if r+1+i.val<r then r-1-(r+1+i.val) else
+        if r+1+i.val<2*r then 3*r-(r+1+i.val) else 5*r+1-(r+1+i.val))
+    have hi := i.isLt
+    rw [if_neg (by omega : ¬r+1+i.val<r), if_pos (by omega : r+1+i.val<2*r)]
+    omega
+  · change 2*r+1+(r-1-i.val) =
+      (if 2*r+1+i.val<r then r-1-(2*r+1+i.val) else
+        if 2*r+1+i.val<2*r then 3*r-(2*r+1+i.val) else 5*r+1-(2*r+1+i.val))
+    have hi := i.isLt
+    rw [if_neg (by omega : ¬2*r+1+i.val<r), if_neg (by omega : ¬2*r+1+i.val<2*r)]
+    omega
 
 def global (r : Nat) (w : Assignment r) : Assignment r := w ∘ globalFlip r
 def localAction (r : Nat) (w : Assignment r) : Assignment r := w ∘ localFlip r
