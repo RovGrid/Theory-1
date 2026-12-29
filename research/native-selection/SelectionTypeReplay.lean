@@ -20,8 +20,8 @@ example (x y : Int) :
 example (p : Int × Int × Int) :
     p.1+p.2.1+p.2.2=0 ↔ ∃ x y, transfer x y=p := transfer_complete p
 example (r : Int) (p : Orbit.P) :
-    face r p ↔ ∃ i, 0≤i ∧ i≤3*r ∧ p=point r i := face_chart r p
-example (r i : Int) (hr : 0<r) : Orbit.disk r (point r i) ↔ r≤i ∧ i≤2*r := overlap r i hr
+    face r p ↔ ∃ i : Int, (0 ≤ i) ∧ (i ≤ 3 * r) ∧ p = point r i := face_chart r p
+example (r i : Int) (hr : 0<r) : Orbit.disk r (point r i) ↔ (r ≤ i) ∧ (i ≤ 2 * r) := overlap r i hr
 example (r i : Int) (hr : 0<r) :
     (Orbit.disk r (point r i) ∧
       (¬ Orbit.disk r (point r (i-1)) ∨ ¬ Orbit.disk r (point r (i+1)))) ↔
