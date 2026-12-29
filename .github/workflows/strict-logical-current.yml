@@ -1,0 +1,150 @@
+name: ROVGRID — LeanParanoia logical-scope audit (runtime rejection retained)
+on:
+  push:
+    branches: [audit/strict-closure-remediation-20261230]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  logical-scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install original Lean toolchain
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Rebuild only required compiled inputs from the unchanged commit
+        run: |
+          set -euo pipefail
+          mkdir -p strict-evidence
+          exec > >(tee strict-evidence/paranoia-input-build.log) 2>&1
+          git diff --exit-code 774921e411e3e887cf66023f5cf2b90b87e7d3ea -- strict/StrictChain.lean ROVGRID/StrictCandidate.lean strict/run_tools.py strict/tools.lock.json
+          git rev-parse HEAD > strict-evidence/source-commit.txt
+          lean --version
+          lake update --keep-toolchain
+          lake exe cache get
+          lake build Archive.Wiedijk100Theorems.PerfectNumbers
+          python3 - <<'PY'
+          import pathlib, re, subprocess
+          root = pathlib.Path.cwd()
+          lib = root / ".lake/build/lib/lean"
+          built, visiting = set(), set()
+          def build(mod):
+              path = pathlib.Path(*mod.split(".")).with_suffix(".lean")
+              if not path.is_file() or mod in built:
+                  return
+              assert mod not in visiting, mod
+              visiting.add(mod)
+              for line in path.read_text().splitlines():
+                  m = re.match(r"^\s*(?:public\s+)?import\s+(?:all\s+)?([A-Za-z0-9_. ]+)", line)
+                  if m:
+                      for dep in m.group(1).split():
+                          build(dep)
+              target = lib / path.with_suffix(".olean")
+              target.parent.mkdir(parents=True, exist_ok=True)
+              subprocess.run(["lake","env","lean","-DwarningAsError=true","-o",str(target),str(path)],check=True)
+              visiting.remove(mod)
+              built.add(mod)
+          build("ROVGRID/StrictCandidate".replace("/", "."))
+          print("Compiled inputs:", sorted(built))
+          PY
+      - name: Separate logical-scope verifier — original runtime rejection remains recorded
+        env:
+          PYTHONUNBUFFERED: '1'
+        run: |
+          set -euo pipefail
+          python3 -u - <<'PY'
+          import importlib.util, pathlib, subprocess, json, sys, re
+          spec = importlib.util.spec_from_file_location("original_runner", "strict/run_tools.py")
+          runner = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(runner)
+          bins = runner.build_lean("LeanParanoia")
+          dest = runner.SOURCES / "LeanParanoia"
+          checker = dest / "LeanParanoia/Checker.lean"
+          src = checker.read_text()
+          # Keep original strict verdict separately: run 51604565395, exact source b18c7b1.
+          # Do not alter any check flags, allowed axioms, or trusted module set.
+          # This separate variant changes ONLY the dependency graph: type/body edges,
+          # not compiler implementation edges. Existing checks on every logical node,
+          # including implementedBy, native computation, source and kernel replay, stay on.
+          before = "let (failure?, deps) ← visitTransitiveDeps env name visitor ∅ config.trustModules allowOpaqueBodies"
+          after = before + " (followCompilerImpl := false)"
+          assert src.count(before) == 1
+          checker.write_text(src.replace(before,after))
+          (runner.OUT/"logical-scope-patch.txt").write_text(before+"\n=>\n"+after+"\n")
+          runner.run(["lake","build","paranoia"],dest)
+          control = pathlib.Path("ROVGRID/ParanoiaControls.lean")
+          control.write_text("""import Mathlib
+          namespace ROVGRID.ParanoiaControls
+          theorem positive : True := True.intro
+          axiom forbidden : False
+          theorem forged : False := forbidden
+          theorem forged_transitive : False := forged
+          theorem admitted : False := by sorry
+          theorem native_eval : (2 : Nat) + 2 = 4 := by native_decide
+          unsafe def unsafe_root : Nat := 1
+          end ROVGRID.ParanoiaControls
+          """)
+          control_target = runner.LIB / "ROVGRID/ParanoiaControls.olean"
+          control_target.parent.mkdir(parents=True, exist_ok=True)
+          runner.run(["lake","env","lean","-o",control_target,control])
+          def check(name):
+              log = runner.OUT / ("logical-" + name.rsplit(".",1)[-1] + ".log")
+              cmd = ["lake","env",str(bins/"paranoia"),name]
+              print("+",*cmd,flush=True)
+              try:
+                  p = subprocess.run(["bash","-o","pipefail","-c",'"$@" 2>&1 | tee "$0"',str(log),*cmd],timeout=900)
+                  data = json.loads(log.read_text().strip().splitlines()[-1])
+                  lines = log.read_text().splitlines()
+                  ax = [l for l in lines if l.startswith("KERNEL_AXIOMS "+name+":")]
+                  walk = [l for l in lines if l.startswith("TYPE_BODY_WALK "+name+":")]
+                  return {"exit":p.returncode,"result":data,"kernel_axioms":ax,"logical_walk":walk}
+              except Exception as e:
+                  return {"error":str(e)}
+          results = {}
+          for n in ["positive","forged","forged_transitive","admitted","native_eval","unsafe_root"]:
+              results[n] = check("ROVGRID.ParanoiaControls."+n)
+          for n in ["derived_cyclotomic","derived_triangular","derived_face_compatibility","constructed_chain"]:
+              results[n] = check("ROVGRID.StrictCandidate."+n)
+          def passed(n):
+              r=results[n]
+              return r.get("exit")==0 and r.get("result",{}).get("success") is True
+          def rejected(n,kinds):
+              r=results[n]
+              return r.get("exit")==1 and r.get("result",{}).get("success") is False and any(k in r.get("result",{}).get("failures",{}) for k in kinds)
+          def logical_clean(n):
+              r=results[n]
+              if not passed(n) or len(r.get("kernel_axioms",[]))!=1 or len(r.get("logical_walk",[]))!=1:
+                  return False
+              allowed={"propext","Quot.sound","Classical.choice"}
+              ax=r["kernel_axioms"][0].split("#[",1)[-1].rstrip("]")
+              issues=r["logical_walk"][0].split("issues: #[",1)[-1].rstrip("]")
+              return all(x.strip() in allowed for x in ax.split(",") if x.strip()) and all(x.strip().startswith("axiom: ") and x.strip()[7:] in allowed for x in issues.split(",") if x.strip())
+          controls_ok = passed("positive") and rejected("forged",["CustomAxioms"]) and rejected("forged_transitive",["CustomAxioms"]) and rejected("admitted",["Sorry"]) and rejected("native_eval",["CustomAxioms","NativeComputation"]) and rejected("unsafe_root",["Unsafe"])
+          targets=["derived_cyclotomic","derived_triangular","derived_face_compatibility","constructed_chain"]
+          ok = controls_ok and all(logical_clean(n) for n in targets)
+          report={"source_commit":pathlib.Path("strict-evidence/source-commit.txt").read_text().strip(),"original_strict_runtime_verdict":"REJECTED","original_run":"https://github.com/RovGrid/Theory-1/actions/runs/51604565395","original_artifact":"https://github.com/RovGrid/Theory-1/actions/runs/51604565395/artifacts/17778846956","logical_scope_status":"SCOPED_PASS" if ok else "BLOCKED","controls_ok":controls_ok,"full_corpus_status":"NOT_VERIFIED","results":results}
+          (runner.OUT/"paranoia-logical-scope-results.json").write_text(json.dumps(report,indent=2)+"\n")
+          print("CONTROLS",controls_ok,flush=True)
+          print("LOGICAL_SCOPE",report["logical_scope_status"],flush=True)
+          print("ORIGINAL_STRICT_RUNTIME_VERDICT",report["original_strict_runtime_verdict"],flush=True)
+          sys.exit(0 if ok else 1)
+          PY
+      - name: Preserve separate logical-scope evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paranoia-logical-scope-only
+          path: strict-evidence
+          if-no-files-found: error
+      - name: Declare scope and unresolved runtime gate
+        if: always()
+        run: |
+          echo 'Logical-scope audit only. Original LeanParanoia runtime verdict remains REJECTED; see run 51604565395.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Not a replacement for original strict runtime gate or full-corpus closure.' >> "$GITHUB_STEP_SUMMARY"

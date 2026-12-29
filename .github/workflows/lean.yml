@@ -13,9 +13,9 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  verify:
+  verify-native:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
         with:
@@ -159,45 +159,94 @@ jobs:
       - name: Strict native kernel audit and negative controls
         id: strict_native
         run: python3 strict/native_check.py
-      - name: Result-Graph — pinned port and dependency extraction
-        if: always() && steps.strict_native.outcome == 'success'
-        continue-on-error: true
-        run: python3 strict/run_tools.py Result-Graph
-      - name: LeanDepViz — pinned port and dependency extraction
-        if: always() && steps.strict_native.outcome == 'success'
-        continue-on-error: true
-        run: python3 strict/run_tools.py LeanDepViz
-      - name: LeanParanoia — pinned port and theorem audit
-        if: always() && steps.strict_native.outcome == 'success'
-        continue-on-error: true
-        run: python3 strict/run_tools.py LeanParanoia
-      - name: Lean4Checker — built-in kernel replay
-        if: always() && steps.strict_native.outcome == 'success'
-        continue-on-error: true
-        run: python3 strict/run_tools.py Lean4Checker
-      - name: SafeVerify — frozen reference comparison
-        if: always() && steps.strict_native.outcome == 'success'
-        continue-on-error: true
-        run: python3 strict/run_tools.py SafeVerify
-      - name: Metamath — positive and negative smoke checks
-        if: always()
-        continue-on-error: true
-        run: python3 strict/run_tools.py Metamath
-      - name: Metamath-Knife — positive and negative smoke checks
-        if: always()
-        continue-on-error: true
-        run: python3 strict/run_tools.py Metamath-Knife
-      - name: MMVerify — positive and negative smoke checks
-        if: always()
-        continue-on-error: true
-        run: python3 strict/run_tools.py MMVerify
-      - name: Upload strict verification evidence
+      - name: Preserve native evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rovgrid-strict-evidence
+          name: strict-native-evidence
           path: strict-evidence
           if-no-files-found: error
-      - name: Reject incomplete full-corpus closure
+  lean-tools:
+    needs: verify-native
+    if: always() && needs.verify-native.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        tool: [Result-Graph, LeanDepViz, LeanParanoia, Lean4Checker, SafeVerify]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned Lean and rebuild exact inputs
+        run: |
+          set -euo pipefail
+          curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          lake update --keep-toolchain
+          lake exe cache get
+          lake build Archive.Wiedijk100Theorems.PerfectNumbers
+          python3 strict/rebuild_inputs.py
+      - name: Run pinned checker without changing its policy
+        env:
+          CHECKER: ${{ matrix.tool }}
+        run: python3 strict/run_tools.py "$CHECKER"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: strict-tool-${{ matrix.tool }}
+          path: strict-evidence
+          if-no-files-found: error
+  metamath-tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [Metamath, Metamath-Knife, MMVerify]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preserve original positive and negative controls
+        env:
+          CHECKER: ${{ matrix.tool }}
+        run: python3 strict/run_tools.py "$CHECKER"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: strict-tool-${{ matrix.tool }}
+          path: strict-evidence
+          if-no-files-found: error
+  strict-full-corpus:
+    if: always()
+    needs: [verify-native, lean-tools, metamath-tools]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: strict-tool-*
+          path: strict-evidence
+          merge-multiple: true
+      - name: Original fail-closed full-corpus policy
         if: always()
         run: python3 strict/check.py
+      - name: Require every independent verification result
+        if: always()
+        env:
+          NATIVE: ${{ needs.verify-native.result }}
+          LEAN: ${{ needs.lean-tools.result }}
+          MM: ${{ needs.metamath-tools.result }}
+        run: |
+          set -euo pipefail
+          test "$NATIVE" = success
+          test "$LEAN" = success
+          test "$MM" = success

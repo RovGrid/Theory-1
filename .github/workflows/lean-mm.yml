@@ -33,6 +33,8 @@ jobs:
           lake env lean strict/lean-mm/Export.lean
           python3 strict/lean-mm/translate.py
           python3 strict/lean-mm/rewrite.py
+          lake env lean strict/lean-mm/ExportLeaves.lean
+          python3 strict/lean-mm/verify_leaf_frontier.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
