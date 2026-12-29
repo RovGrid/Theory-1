@@ -12,3 +12,4 @@ import Bridge
 import Overlap
 import DualBalanceSelection
 import OverlapExchangeBridge
+import InternalDimension
