@@ -268,7 +268,7 @@ theorem alternative_ranks :
 
 theorem free_extensions {d : Nat} (s : Finset (Fin d)) :
     (Finset.univ \ s).card = d-s.card := by
-  rw [Finset.card_sdiff (Finset.subset_univ s),Finset.card_univ,Fintype.card_fin]
+  rw [Finset.card_sdiff_of_subset (Finset.subset_univ s),Finset.card_univ,Fintype.card_fin]
 
 -- Cellular numerical recurrence: homological identification requires a
 -- separate proof of exactness of the augmented cubical chain complex.
@@ -478,7 +478,7 @@ theorem cycle4_carriers : ∀ i : Fin 4, (carriers cycle4Family i).card=2 := by
 theorem cycle4_size : cycle4Family.card=4 := by decide +kernel
 theorem cycle4_survives (D : Finset (Finset (Fin 4))) (h : D.card≤1) :
     finiteCovers (cycle4Family\D) :=
-  deletion_suffices cycle4Family D 1 h (fun i => by rw [cycle4_carriers]; decide)
+  deletion_suffices cycle4Family D 1 h (fun i => by rw [cycle4_carriers] <;> decide)
 
 -- The complete k-subset family and its actual coordinate carriers.
 def allProjections (d k : Nat) : Finset (Finset (Fin d)) :=
@@ -579,6 +579,68 @@ theorem scaling_obstruction {U W : Type*} [AddCommGroup U] [Module ℝ U]
   have hz : ((4:ℝ)-2) • f x=0 := by rw [sub_smul,← he,sub_self]
   exact (smul_eq_zero.mp hz).resolve_left (by norm_num)
 
+
+theorem sphere_choose (d k : Nat) : sphere d k=Nat.choose d k := by
+  induction d generalizing k with
+  | zero => cases k <;> simp [sphere,Nat.choose]
+  | succ d ih =>
+    cases k <;> simp [sphere,ih,Nat.choose_succ_succ,Nat.add_comm]
+
+-- Direct use of the pinned Mathlib exterior-power basis theorem.
+theorem exterior_square_iso {U : Type*} [AddCommGroup U] [Module ℝ U]
+    [FiniteDimensional ℝ U] (hd : 0<Module.finrank ℝ U) :
+    Nonempty (U ≃ₗ[ℝ] (⋀[ℝ]^2 U)) ↔ Module.finrank ℝ U=3 := by
+  rw [FiniteDimensional.nonempty_linearEquiv_iff_finrank_eq,exteriorPower.finrank_eq]
+  let d := Module.finrank ℝ U
+  change d=Nat.choose d 2 ↔ d=3
+  by_cases h2 : 2≤d
+  · rw [← sphere_choose]
+    have h := pair_rank_selection d (sphere d 2) h2 (sphereTwo d)
+    exact ⟨fun e => h.mp e.symm,fun e => (h.mpr e).symm⟩
+  · have h1 : d=1 := by change 0<d at hd; omega
+    rw [h1]
+    decide
+
+theorem exterior_scalar_two {U : Type*} [AddCommGroup U] [Module ℝ U] :
+    exteriorPower.map 2 ((2:ℝ) • (LinearMap.id : U →ₗ[ℝ] U)) =
+      (4:ℝ) • (LinearMap.id : (⋀[ℝ]^2 U) →ₗ[ℝ] (⋀[ℝ]^2 U)) := by
+  apply exteriorPower.linearMap_ext
+  apply DFunLike.ext
+  intro v
+  simp only [LinearMap.compAlternatingMap_apply,exteriorPower.map_apply_ιMulti,
+    LinearMap.smul_apply,LinearMap.id_coe,id_eq]
+  change exteriorPower.ιMulti ℝ 2 (fun i => (2:ℝ) • v i) =
+    (4:ℝ) • exteriorPower.ιMulti ℝ 2 v
+  calc
+    _ = (∏ i : Fin 2, (2:ℝ)) • exteriorPower.ιMulti ℝ 2 v :=
+      (exteriorPower.ιMulti ℝ 2).map_smul_univ (fun _ => (2:ℝ)) v
+    _ = _ := by norm_num [Fin.prod_univ_succ]
+
+theorem exterior_not_natural {U : Type*} [AddCommGroup U] [Module ℝ U]
+    (f : U →ₗ[ℝ] (⋀[ℝ]^2 U))
+    (h : ∀ (e : U ≃ₗ[ℝ] U) x, f (e x)=exteriorPower.map 2 e.toLinearMap (f x)) :
+    f=0 := by
+  apply scaling_obstruction f
+  intro x
+  let e : U ≃ₗ[ℝ] U :=
+    { toLinearMap := (2:ℝ) • LinearMap.id
+      invFun := fun y => (1/2:ℝ) • y
+      left_inv := by
+        intro y
+        change (1/2:ℝ) • ((2:ℝ) • y)=y
+        rw [smul_smul]
+        norm_num
+      right_inv := by
+        intro y
+        change (2:ℝ) • ((1/2:ℝ) • y)=y
+        rw [smul_smul]
+        norm_num }
+  have he := h e x
+  change f ((2:ℝ) • x)=exteriorPower.map 2
+    ((2:ℝ) • (LinearMap.id : U →ₗ[ℝ] U)) (f x) at he
+  rw [exterior_scalar_two] at he
+  simpa using he
+
 -- Concrete K4 basis dictionary: edges 01,02,03,12,13,23.
 -- A 3-edge set on 4 vertices is a spanning tree iff it is not a triangle.
 def oppositeEdge (i : Fin 6) : Fin 6 := ⟨5-i.val,by omega⟩
@@ -660,6 +722,9 @@ theorem countermodels : nOne 2 3=nTwo 2 3 ∧ nMax 2 3≠1 ∧
 #print axioms cycle4_survives
 #print axioms pair_rank_selection
 #print axioms scaling_obstruction
+#print axioms exterior_square_iso
+#print axioms exterior_scalar_two
+#print axioms exterior_not_natural
 #print axioms k4_basis_duality
 #print axioms selected_address
 #print axioms numerical_equivalence
