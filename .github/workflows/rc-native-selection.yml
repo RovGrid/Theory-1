@@ -21,16 +21,35 @@ jobs:
       - name: Fresh replay of all Std-only recovered proofs and three-layer bridges
         run: |
           set -euo pipefail
-          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
-          sh /tmp/elan-init.sh -y --default-toolchain none
+          # A failed download/install must remain a failure, with a useful trace.
+          set -x
+          curl --retry 4 --retry-all-errors --connect-timeout 20 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          installed=0
+          for attempt in 1 2 3; do
+            if sh /tmp/elan-init.sh -y --default-toolchain none && "$HOME/.elan/bin/elan" --version; then
+              installed=1
+              break
+            fi
+            echo "Elan bootstrap attempt $attempt failed" >&2
+            sleep "$((attempt*3))"
+          done
+          test "$installed" -eq 1
           export PATH="$HOME/.elan/bin:$PATH"
+          echo "ELAN_BOOTSTRAP_OK"
+          elan toolchain install leanprover/lean4:v4.36.0
+          elan run leanprover/lean4:v4.36.0 lean --version
+          echo "PINNED_TOOLCHAIN_OK"
           git diff --exit-code 8de5cc3389063dfb8ed078945840ddd5db8d84bd -- rc-1.1 integration/native-realization/NativeRealization.lean integration/native-realization/supplement integration/native-realization/AllTypePreservation.lean
           git diff --exit-code d70c37eb98908a0052910df1ea21b6630514b3a4 -- research/ust/UST.lean research/ust/Certificates.lean research/ust/ust.mjs research/ust/test.mjs research/ust/README.md
           git diff --exit-code 6aff2ea45aee1a7896eef182c8ec98d57ed9d6d7 -- rc-1.1 research/ust integration/native-realization/supplement integration/native-realization/NativeRealization.lean integration/native-realization/AllTypePreservation.lean
           git diff --exit-code 591875747d3c8e8c03f0144f6c479feba6a34193 -- research/review-five research/source-capacity
           test "$(git hash-object research/native-selection/PairSum.lean)" = 8cd12742efab8005bf26848aeb71a6286f636f
-          test "$(git hash-object research/native-selection/Symmetry.lean)" = dd7b3e1d7b60fbd076a811cdb988ebaa397b6c51
-          test "$(git hash-object research/native-selection/OrbitControls.lean)" = d003b84d26ed404d56ecb7a66412400ae5d5ccdc
+          actual="$(git hash-object research/native-selection/Symmetry.lean)"
+          echo "ARCHIVE_BLOB research/native-selection/Symmetry.lean $actual expected=dd7b3e1d7b60fbd076a811cdb988ebaa397b6c51"
+          test "$actual" = dd7b3e1d7b60fbd076a811cdb988ebaa397b6c51
+          actual="$(git hash-object research/native-selection/OrbitControls.lean)"
+          echo "ARCHIVE_BLOB research/native-selection/OrbitControls.lean $actual expected=d003b84d26ed404d56ecb7a66412400ae5d5ccdc"
+          test "$actual" = d003b84d26ed404d56ecb7a66412400ae5d5ccdc
           (cd research/ust && sha256sum -c SOURCE_SHA256.txt && node test.mjs | tee js-result.log)
           git diff --exit-code d70c37eb98908a0052910df1ea21b6630514b3a4 -- research/ust/Certificates.lean
           python3 -c 'import json; assert json.load(open("research/ust/js-result.log"))=={"passed":116054,"certificates":245}'
@@ -68,9 +87,24 @@ jobs:
       - name: Check UST and exact source transport before full replay
         run: |
           set -euo pipefail
-          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
-          sh /tmp/elan-init.sh -y --default-toolchain none
+          # A failed download/install must remain a failure, with a useful trace.
+          set -x
+          curl --retry 4 --retry-all-errors --connect-timeout 20 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          installed=0
+          for attempt in 1 2 3; do
+            if sh /tmp/elan-init.sh -y --default-toolchain none && "$HOME/.elan/bin/elan" --version; then
+              installed=1
+              break
+            fi
+            echo "Elan bootstrap attempt $attempt failed" >&2
+            sleep "$((attempt*3))"
+          done
+          test "$installed" -eq 1
           export PATH="$HOME/.elan/bin:$PATH"
+          echo "ELAN_BOOTSTRAP_OK"
+          elan toolchain install leanprover/lean4:v4.36.0
+          elan run leanprover/lean4:v4.36.0 lean --version
+          echo "PINNED_TOOLCHAIN_OK"
           python3 integration/native-realization/prepare_selection.py "$PWD/rc-delta-work"
           cd rc-delta-work
           mkdir -p logs
@@ -129,9 +163,24 @@ jobs:
       - name: All native modules and exact declaration scope
         run: |
           set -euo pipefail
-          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
-          sh /tmp/elan-init.sh -y --default-toolchain none
+          # A failed download/install must remain a failure, with a useful trace.
+          set -x
+          curl --retry 4 --retry-all-errors --connect-timeout 20 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          installed=0
+          for attempt in 1 2 3; do
+            if sh /tmp/elan-init.sh -y --default-toolchain none && "$HOME/.elan/bin/elan" --version; then
+              installed=1
+              break
+            fi
+            echo "Elan bootstrap attempt $attempt failed" >&2
+            sleep "$((attempt*3))"
+          done
+          test "$installed" -eq 1
           export PATH="$HOME/.elan/bin:$PATH"
+          echo "ELAN_BOOTSTRAP_OK"
+          elan toolchain install leanprover/lean4:v4.36.0
+          elan run leanprover/lean4:v4.36.0 lean --version
+          echo "PINNED_TOOLCHAIN_OK"
           python3 integration/native-realization/prepare_selection.py "$PWD/rc-native-work"
           cd rc-native-work
           mkdir -p logs
@@ -175,9 +224,24 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y bubblewrap zstd
-          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
-          sh /tmp/elan-init.sh -y --default-toolchain none
+          # A failed download/install must remain a failure, with a useful trace.
+          set -x
+          curl --retry 4 --retry-all-errors --connect-timeout 20 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          installed=0
+          for attempt in 1 2 3; do
+            if sh /tmp/elan-init.sh -y --default-toolchain none && "$HOME/.elan/bin/elan" --version; then
+              installed=1
+              break
+            fi
+            echo "Elan bootstrap attempt $attempt failed" >&2
+            sleep "$((attempt*3))"
+          done
+          test "$installed" -eq 1
           export PATH="$HOME/.elan/bin:$PATH"
+          echo "ELAN_BOOTSTRAP_OK"
+          elan toolchain install leanprover/lean4:v4.36.0
+          elan run leanprover/lean4:v4.36.0 lean --version
+          echo "PINNED_TOOLCHAIN_OK"
           python3 integration/native-realization/prepare_selection.py "$PWD/rc-export-work"
           mkdir -p "$PWD/rc-export-evidence"
           evidence="$PWD/rc-export-evidence"
@@ -241,9 +305,24 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y bubblewrap zstd
-          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
-          sh /tmp/elan-init.sh -y --default-toolchain none
+          # A failed download/install must remain a failure, with a useful trace.
+          set -x
+          curl --retry 4 --retry-all-errors --connect-timeout 20 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          installed=0
+          for attempt in 1 2 3; do
+            if sh /tmp/elan-init.sh -y --default-toolchain none && "$HOME/.elan/bin/elan" --version; then
+              installed=1
+              break
+            fi
+            echo "Elan bootstrap attempt $attempt failed" >&2
+            sleep "$((attempt*3))"
+          done
+          test "$installed" -eq 1
           export PATH="$HOME/.elan/bin:$PATH"
+          echo "ELAN_BOOTSTRAP_OK"
+          elan toolchain install leanprover/lean4:v4.36.0
+          elan run leanprover/lean4:v4.36.0 lean --version
+          echo "PINNED_TOOLCHAIN_OK"
           mkdir -p kernel-evidence
           test "$(cat input-export/commit.txt)" = "$(git rev-parse HEAD)"
           (cd input-export && zstd -d --rm export.ndjson.zst && sha256sum -c export.sha256)
