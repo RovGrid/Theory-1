@@ -1,4 +1,4 @@
-name: ROVGRID — unified 222-module Native Selection Physics E8 candidate
+name: ROVGRID — unified 225-module Native Selection Physics E8 candidate
 on:
   push:
     branches: [integration/e8-logical-union-20261230]
@@ -51,6 +51,10 @@ jobs:
           SHA256
           git diff --exit-code 774921e411e3e887cf66023f5cf2b90b87e7d3ea -- rc-1.1 research/ust research/native-selection research/review-five research/source-capacity integration/native-realization/supplement integration/native-realization/NativeRealization.lean integration/native-realization/AllTypePreservation.lean
           git diff --exit-code 003283a683372081d7ec8760b3ae7ef4cbab4764 -- research/native-physics
+          sha256sum --strict -c - <<\'SHA256\'
+          565b8fee9d60349c354eb0d0b9157dbda4dd3245d51ea8f1abbb7053d7f73373  research/e8-logical/Bridge8.lean
+          c359489aa5b1762e9098426644603ea0e00e8cde03834f126fed7beae24e5cf8  research/e8-logical/Rigidity.lean
+          SHA256
           echo "ARCHIVE_BYTES_VERIFIED"
           (cd research/ust && sha256sum -c SOURCE_SHA256.txt && node test.mjs | tee js-result.log)
           git diff --exit-code d70c37eb98908a0052910df1ea21b6630514b3a4 -- research/ust/Certificates.lean
@@ -114,7 +118,7 @@ jobs:
           lake exe cache get Archive.Wiedijk100Theorems.PerfectNumbers
           lake build +Research17 +Bridge +Connect +Overlap +DualBalanceSelection +OverlapExchangeBridge +GeometryCompressionBridge +LocalDimensionBridge +ReadoutDuplicateBridge +InternalDimension +USTSourceBridge +Certificates +Controls +UnifiedNative +NativePhysics +E8LogicalReconstruction 2>&1 | tee logs/build.log
           bin="$(lean --print-prefix)/bin"
-          for mod in Research17 Bridge Connect Overlap DualBalanceSelection OverlapExchangeBridge InternalDimension UST Certificates ScaledCodec Controls USTSourceBridge NecessityAudit SourceCapacity NativeSelection PairSum Symmetry OrbitControls ReflectionBridge UnifiedNative NativePhysics E8LogicalReconstruction; do
+          for mod in Research17 Bridge Connect Overlap DualBalanceSelection OverlapExchangeBridge InternalDimension UST Certificates ScaledCodec Controls USTSourceBridge NecessityAudit SourceCapacity NativeSelection PairSum Symmetry OrbitControls ReflectionBridge UnifiedNative NativePhysics Bridge8 Glue Rigidity E8LogicalReconstruction; do
             lake env "$bin/leanchecker" "$mod" 2>&1 | tee "logs/$mod.native.log"
             lake env "$bin/leanchecker-paranoid" "$mod" 2>&1 | tee "logs/$mod.paranoid.log"
           done
@@ -411,8 +415,8 @@ jobs:
           a=list(pathlib.Path('native-audit').rglob('axioms.log'))
           assert len(a)==1,a
           rows=sorted([x.split('|',3)[1:3] for x in a[0].read_text().splitlines() if x.startswith('ROW|')])
-          assert r['module_count']==222 and r['audited_rows']==rows, 'Root coverage differs from native audit'
+          assert r['module_count']==225 and r['audited_rows']==rows, 'Root coverage differs from native audit'
           print('All native-audited theorem and axiom declarations are present in the dependency-closed export.')
           PY
-          echo 'E8LogicalReconstruction 222-module combined candidate candidate: dependency-closed export, native audit and six-kernel replay succeeded on the same commit.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'E8LogicalReconstruction 225-module combined candidate candidate: dependency-closed export, native audit and six-kernel replay succeeded on the same commit.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Separate legacy strict runtime gate, interpretation, author approval and publication are not certified by this result.' >> "$GITHUB_STEP_SUMMARY"

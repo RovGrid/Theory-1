@@ -35,6 +35,9 @@ for n in ['NativeSelection','PairSum','Symmetry','OrbitControls','ReflectionBrid
 for n in ['NativePhysics','NativePhysicsMaster']:
     assert n not in sources
     sources[n]=repo/'research/native-physics'/(n+'.lean')
+for n in ['Bridge8','Glue','Rigidity']:
+    assert n not in sources
+    sources[n]=repo/'research/e8-logical'/(n+'.lean')
 sources['E8LogicalReconstruction']=repo/'research/e8-logical/E8LogicalReconstruction.lean'
 for n,p in sources.items():
     data=p.read_bytes()
@@ -43,7 +46,7 @@ for n,p in sources.items():
     else:
         imports=[i.split('--')[0].strip() for i in re.findall(r'^import\s+([^\n]+)',data.decode(),re.M)]
         m[n]={'path':str(p.relative_to(repo)),'sha256':sha,'dependencies':[i for i in imports if i in sources]}
-assert len(m)==222
+assert len(m)==225
 seen=set(); active=set(); order=[]
 def visit(n):
     assert n not in active,('cycle',n)

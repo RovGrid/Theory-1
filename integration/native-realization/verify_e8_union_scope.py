@@ -6,14 +6,14 @@ old=set(json.loads((p/'old-modules.json').read_text()))
 lines=(p/'logs/axioms.log').read_text().splitlines()
 assert not any(x.startswith('BLOCK|') for x in lines)
 mods=[x.split('|',1)[1] for x in lines if x.startswith('MODULE|')]
-assert len(mods)==len(scope)==222 and set(mods)==set(scope)
+assert len(mods)==len(scope)==225 and set(mods)==set(scope)
 rows=sorted(x.split('|',3)[1:3] for x in lines if x.startswith('ROW|'))
 frozen=[r for r in rows if r[0] in old]
 assert len(frozen)==6815,len(frozen)
 assert hashlib.sha256(json.dumps(frozen,ensure_ascii=True,separators=(',',':')).encode()).hexdigest()=='48493a98120fe85c0d6fae4f1b171c956075a3c1c5b9ff6c29a4e8295bf9da31'
 print('BASELINE_DECLARATION_IDENTITY',len(frozen),'PASS; NEW AUDITED ROWS',len(rows)-len(frozen))
 
-added={'UST','Certificates','ScaledCodec','Controls','USTSourceBridge','USTUnifiedMaster','NecessityAudit','SourceCapacity','NativeSelection','PairSum','Symmetry','OrbitControls','ReflectionBridge','UnifiedNative','NativeSelectionMaster','NativePhysics','NativePhysicsMaster','E8LogicalReconstruction'}
+added={'UST','Certificates','ScaledCodec','Controls','USTSourceBridge','USTUnifiedMaster','NecessityAudit','SourceCapacity','NativeSelection','PairSum','Symmetry','OrbitControls','ReflectionBridge','UnifiedNative','NativeSelectionMaster','NativePhysics','NativePhysicsMaster','E8LogicalReconstruction','Bridge8','Glue','Rigidity'}
 base204=[r for r in rows if r[0] not in added]
 assert len(base204)==7679,len(base204)
 expected=json.loads((pathlib.Path(__file__).resolve().parent/'ust-base204-dimension-rows.json').read_text())
@@ -36,3 +36,7 @@ print('EXACT_210_BASE_DECLARATIONS',7730,'PASS; HANDOFF_THEOREMS',len(expected_n
 required_e8={'source_arity','difference_selects_code','translation_preserves_affine','translation_transitive','not_full_permutation_symmetry','word_rule','word_coord_reduced','residue_exists','rule_residue','lift_iff_rule','inverse_left','target_iff_rule','inverse_right','exact_integer_image','norm_transport','sign_residue','metric_uniform'}
 assert {'ROVGRID.E8LogicalReconstruction.'+n for n in required_e8} <= {r[1] for r in rows if r[0]=='E8LogicalReconstruction'}
 print('E8 EXACT NEW THEOREM COVERAGE',len(required_e8))
+
+required_rigidity={'Bridge8.'+n for n in ['extract','lift','metric','pairNorm','image','onto','undo','redo','scaled']} | {'Glue.'+n for n in ['whole','selected','reverse','rigidity','aff','bits']} | {'Rigidity.'+n for n in ['least','principal','conjugate','classification','pointOnly','oneFlipMetric']}
+assert required_rigidity <= {r[1] for r in rows}, required_rigidity-{r[1] for r in rows}
+print('CODEX 21 THEOREM COVERAGE',len(required_rigidity))

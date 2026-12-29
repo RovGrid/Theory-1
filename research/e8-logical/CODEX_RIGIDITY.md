@@ -1,0 +1,3 @@
+# Codex handoff — E8 rigidity
+
+Archive: ROVGRID-E8-Rigidity.zip. Verified SHA256SUMS locally. Relations and three frozen E8 sources match the frozen manifest; no duplicate Slice is imported. Bridge8 and Rigidity preserve the supplied bodies; Glue changes import Slice to E8SectionBridge for actual Mathlib replay. The supplied scoped Lean and leanchecker evidence is not a full corpus certificate. Added source modules: Bridge8, Glue, Rigidity. Retain all previous theorem statements. Fix word_rule by unfolding opaque pairRule before decide +kernel. Classification is conditional on additive closure, exact affine residue image, XOR translations and one sign flip; real metric scaling and derivation of these hypotheses remain open. No release approval.

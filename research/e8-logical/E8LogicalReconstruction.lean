@@ -2,6 +2,7 @@ import NativeSelectionMaster
 import NativePhysicsMaster
 import E8SectionBridge
 import SourceFirst
+import Rigidity
 
 /-! Native extension of the existing affine code and pair transform.
     No classification theorem, target root count or new axiom is used.
@@ -76,6 +77,7 @@ def wordCoords (w : Fin 256) : Z8 := fun i => (bit w.val i.val : Int)
 
 theorem word_rule : ∀ w : Fin 256, pairRule (wordCoords w) ↔
     w ∈ ROVGRID.AffineCubeE8.code := by
+  unfold pairRule
   decide +kernel
 
 theorem word_coord_reduced : ∀ w : Fin 256, ∀ i : Fin 8,
