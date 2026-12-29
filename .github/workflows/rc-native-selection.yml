@@ -43,13 +43,13 @@ jobs:
           git diff --exit-code d70c37eb98908a0052910df1ea21b6630514b3a4 -- research/ust/UST.lean research/ust/Certificates.lean research/ust/ust.mjs research/ust/test.mjs research/ust/README.md
           git diff --exit-code 6aff2ea45aee1a7896eef182c8ec98d57ed9d6d7 -- rc-1.1 research/ust integration/native-realization/supplement integration/native-realization/NativeRealization.lean integration/native-realization/AllTypePreservation.lean
           git diff --exit-code 591875747d3c8e8c03f0144f6c479feba6a34193 -- research/review-five research/source-capacity
-          test "$(git hash-object research/native-selection/PairSum.lean)" = 8cd12742efab8005bf26848aeb71a6286f636f
-          actual="$(git hash-object research/native-selection/Symmetry.lean)"
-          echo "ARCHIVE_BLOB research/native-selection/Symmetry.lean $actual expected=dd7b3e1d7b60fbd076a811cdb988ebaa397b6c51"
-          test "$actual" = dd7b3e1d7b60fbd076a811cdb988ebaa397b6c51
-          actual="$(git hash-object research/native-selection/OrbitControls.lean)"
-          echo "ARCHIVE_BLOB research/native-selection/OrbitControls.lean $actual expected=d003b84d26ed404d56ecb7a66412400ae5d5ccdc"
-          test "$actual" = d003b84d26ed404d56ecb7a66412400ae5d5ccdc
+          # Verify the exact uploaded archive bytes, not textual shell trace comparisons.
+          sha256sum --strict -c - <<'SHA256'
+          9a93dbd7b51285d60bc77b4cb0871a7f19305f0ea084b4c1b04d7eedad94271b  research/native-selection/PairSum.lean
+          c46da9bd1ea4603b2314822fd195ef84e4a8efab2342170d85e314c01014d168  research/native-selection/Symmetry.lean
+          705c753b0b68fad1f7339a7f21fe8d6365ae5646bd8de9297b7443fdd17c176f  research/native-selection/OrbitControls.lean
+          SHA256
+          echo "ARCHIVE_BYTES_VERIFIED"
           (cd research/ust && sha256sum -c SOURCE_SHA256.txt && node test.mjs | tee js-result.log)
           git diff --exit-code d70c37eb98908a0052910df1ea21b6630514b3a4 -- research/ust/Certificates.lean
           python3 -c 'import json; assert json.load(open("research/ust/js-result.log"))=={"passed":116054,"certificates":245}'
