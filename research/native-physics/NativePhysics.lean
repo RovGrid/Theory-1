@@ -129,13 +129,23 @@ def states : List State := Five.words.flatMap fun w => symbols.map fun c => (w,c
 set_option maxRecDepth 100000
 set_option maxHeartbeats 0
 -- Expose the original product type to instance synthesis without changing the predicate.
-def stateEqDec (s t : State) : Decidable (s = t) := by
-  change Decidable ((s : Five.Word × Symbol) = (t : Five.Word × Symbol))
-  letI : DecidableEq Five.Word := fun a b => by
-    change Decidable ((a : Bool × Bool × Bool × Bool × Bool × Bool × Bool × Bool) =
-      (b : Bool × Bool × Bool × Bool × Bool × Bool × Bool × Bool))
-    infer_instance
-  infer_instance
+private def pairEq {α β : Type} (da : DecidableEq α) (db : DecidableEq β) :
+    DecidableEq (α × β) := fun a b =>
+  match da a.1 b.1, db a.2 b.2 with
+  | isTrue h, isTrue k => isTrue (Prod.ext h k)
+  | isFalse h, _ => isFalse (fun e => h (congrArg Prod.fst e))
+  | _, isFalse k => isFalse (fun e => k (congrArg Prod.snd e))
+
+private def bitEq : DecidableEq Bool := inferInstance
+
+private def symbolEq : DecidableEq Symbol := pairEq bitEq bitEq
+
+private def wordEq : DecidableEq Five.Word :=
+  pairEq bitEq (pairEq bitEq (pairEq bitEq (pairEq bitEq
+    (pairEq bitEq (pairEq bitEq (pairEq bitEq bitEq))))))
+
+def stateEqDec (s t : State) : Decidable (s = t) :=
+  pairEq wordEq symbolEq s t
 
 def fixedSwapStates : List State :=
   states.filter fun s => @decide (action swap s = s) (stateEqDec (action swap s) s)
