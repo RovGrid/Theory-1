@@ -85,8 +85,8 @@ def centerCodec (outer : Word4) : Codec Symbol {w : Word5 // dropCenter w = oute
   rightInv w := by
     apply Subtype.ext
     change attach outer w.val.c = w.val
-    rw [← w.property]
-    exact attach_recover w.val
+    exact (congrArg (fun o : Word4 => attach o w.val.c) w.property.symm).trans
+      (attach_recover w.val)
 
 theorem projection_collision (w : Word4) (c d : Symbol) (h : c ≠ d) :
     dropCenter (attach w c) = dropCenter (attach w d) ∧ attach w c ≠ attach w d := by
@@ -128,7 +128,17 @@ def states : List State := Five.words.flatMap fun w => symbols.map fun c => (w,c
 
 set_option maxRecDepth 100000
 set_option maxHeartbeats 0
-def fixedSwapStates : List State := states.filter fun s => decide (action swap s = s)
+-- Expose the original product type to instance synthesis without changing the predicate.
+def stateEqDec (s t : State) : Decidable (s = t) := by
+  change Decidable ((s : Five.Word × Symbol) = (t : Five.Word × Symbol))
+  letI : DecidableEq Five.Word := fun a b => by
+    change Decidable ((a : Bool × Bool × Bool × Bool × Bool × Bool × Bool × Bool) =
+      (b : Bool × Bool × Bool × Bool × Bool × Bool × Bool × Bool))
+    infer_instance
+  infer_instance
+
+def fixedSwapStates : List State :=
+  states.filter fun s => @decide (action swap s = s) (stateEqDec (action swap s) s)
 theorem swap_count_structural :
     fixedSwapStates.length =
       symbols.length * symbols.length * (symbols.filter fun s => decide (swap s = s)).length := by
