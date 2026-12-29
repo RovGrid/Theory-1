@@ -10,7 +10,7 @@ abbrev Register (r : Nat) := Fin (Axis.indices r).length → Bool
 
 theorem address_length_source (r : Nat) :
     (Axis.indices r).length = SourceFirst.AAA*r+SourceFirst.unit := by
-  rfl
+  simp [Axis.indices, SourceFirst.AAA, SourceFirst.pair, SourceFirst.unit]
 
 theorem capacity_source (r : Nat) :
     Axis.capacity r = SourceFirst.pair ^ (Axis.indices r).length := rfl
