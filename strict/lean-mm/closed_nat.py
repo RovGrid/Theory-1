@@ -212,7 +212,7 @@ class Compiler:
         s=self.s;h,a=s.head(i);k=s.name(h)
         if k=="Eq" and len(a)==3:
             if s.const(a[0],"Nat",()) and s.levels_are(h,(1,)):return E(self.nat(a[1],hole),self.nat(a[2],hole))
-            if s.sort(a[0],0) and s.levels_are(h,(0,)):return PE(self.formula(a[1],hole),self.formula(a[2],hole))
+            if s.sort(a[0],0) and s.levels_are(h,(1,)):return PE(self.formula(a[1],hole),self.formula(a[2],hole))
             raise Blocked("equality outside Nat/Prop")
         if k=="And" and len(a)==2 and s.levels_are(h,()):return C(self.formula(a[0],hole),self.formula(a[1],hole))
         if k=="True" and not a and s.levels_are(h,()):return ("true",)
@@ -311,7 +311,7 @@ class Compiler:
             need(len(a)=={"Eq.refl":2,"Eq.symm":4,"Eq.trans":6}[k],"equality proof arity")
             if s.const(a[0],"Nat",()) and s.levels_are(h,(1,)):
                 parse=self.nat; f=E; refl=self.eqr; sym=self.eqs; trans=self.eqt
-            elif s.sort(a[0],0) and s.levels_are(h,(0,)):
+            elif s.sort(a[0],0) and s.levels_are(h,(1,)):
                 parse=self.formula; f=PE; refl=self.per; sym=self.pes; trans=self.pet
             else:raise Blocked("equality proof type outside Nat/Prop")
             x=parse(a[1])
@@ -334,7 +334,7 @@ class Compiler:
             p=self.formula(a[0]);return self.align(expected,p,self.compile(a[1],p))
         if k=="congrArg" and len(a)==6 and s.const(a[0],"Nat",()):
             isprop=s.sort(a[1],0)
-            need((isprop and s.levels_are(h,(1,0))) or (s.const(a[1],"Nat",()) and s.levels_are(h,(1,1))),"congrArg codomain")
+            need((isprop and s.levels_are(h,(1,1))) or (s.const(a[1],"Nat",()) and s.levels_are(h,(1,1))),"congrArg codomain")
             lam=s.node(a[4]);need(lam[0]=="lam" and s.const(lam[1],"Nat",()),"unsupported congrArg binder")
             x,y=self.nat(a[2]),self.nat(a[3]);eq=self.compile(a[5],E(x,y))
             parse=self.formula if isprop else self.nat

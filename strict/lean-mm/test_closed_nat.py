@@ -29,6 +29,12 @@ for name in ("bad","axiom","binder"):
     else:raise AssertionError("accepted unsupported/false proof "+name)
 for t,n in [(("sub",num(2),num(3)),0),(("sub",num(9),num(3)),6),(("pow",num(3),num(4)),81)]:
     r,p=c.norm(t);assert r==num(n)
+# Prop is itself a term of Sort 1: Eq Prop p q uses universe 1.
+prop=node(("sort",0));mp=node(("const",("Eq","mpr"),(0,)))
+p_eq=ap(eq,prop,good,good);p_refl=ap(refl,prop,good)
+s.decls[("test","propEq")]=("thm",p_eq,p_refl,())
+s.decls[("test","mpr")]=("thm",good,ap(mp,good,good,p_refl,pr),())
+c.theorem(("test","propEq"));c.theorem(("test","mpr"))
 out=Path("mm-preflight");out.mkdir(exist_ok=True)
 (out/"translated.mm").write_text(c.database())
 (out/"invalid.mm").write_text(c.database()+"mm-negative $p |- = z b1 z $= "+c.memo[("test","good")][1][0]+" $.\n")
