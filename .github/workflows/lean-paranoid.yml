@@ -1,12 +1,8 @@
-name: ROVGRID Lake multi-kernel audit
+name: ROVGRID Lake multi-kernel audit — resource isolated
 on:
   push:
-    branches-ignore: [audit/rovgrid-1.1-rc-integration, research/dependency-closed-six-kernels, integration/native-realization-20261228]
-    paths:
-      - '**.lean'
-      - 'lakefile.toml'
-      - 'lean-toolchain'
-      - '.github/workflows/lean-paranoid.yml'
+    branches: [audit/lake-resource-split-20261230]
+    paths: ['.github/workflows/lean-paranoid.yml','strict/lake-resource-split.md']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,16 +10,19 @@ concurrency:
   group: rovgrid-lake-paranoid-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  multi-kernel:
+  export:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Install pinned Lean and sandbox
         run: |
+          set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y bubblewrap
-          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sudo apt-get install -y bubblewrap zstd
+          curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
           sh /tmp/elan-init.sh -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Configure explicit mathematical module coverage
@@ -83,26 +82,146 @@ jobs:
         run: |
           set -euo pipefail
           lean --version | tee lake-audit-evidence/lean-version.txt
-          lake update --keep-toolchain
+          test -s lake-manifest.json
           lake exe cache get
+          lake exe cache get Archive.Wiedijk100Theorems.PerfectNumbers
           cp lake-manifest.json lake-audit-evidence/lake-manifest.json
           bin="$(lean --print-prefix)/bin"
           for tool in leanexport leanchecker leanchecker-paranoid lean4lean nanoda_bin con-leche con-ron; do
             test -x "$bin/$tool"
             sha256sum "$bin/$tool"
           done | tee lake-audit-evidence/checker-sha256.txt
-      - name: Run all bundled kernels in the official sandbox
+      - name: Export exact original Lake default targets in the official sandbox mode
+        shell: bash
         run: |
-          set -o pipefail
-          lake check --paranoid 2>&1 | tee lake-audit-evidence/paranoid.log
-      - name: Record successful multi-kernel scope
-        run: |
-          echo 'Lake check --paranoid passed for the listed mathematical module roots.' >> "$GITHUB_STEP_SUMMARY"
-          echo 'This is not a certificate of discharged bridge premises, Metamath translation, or physical claims.' >> "$GITHUB_STEP_SUMMARY"
-      - name: Upload audit evidence
+          set -euo pipefail
+          prefix="$(lean --print-prefix)"
+          mkdir -p .lake
+          # Use the same upstream Lake export subprocess as withSafeCheckExport.
+          # Only its resource lifetime is separated from the six replay jobs.
+          bwrap --ro-bind / / --tmpfs /home --tmpfs /root --tmpfs /run/user --tmpfs /tmp --dir /tmp/home \
+            --dev /dev --proc /proc --clearenv --ro-bind "$PWD" "$PWD" --ro-bind "$prefix" "$prefix" \
+            --bind "$PWD/.lake" "$PWD/.lake" --setenv PATH "$prefix/bin:/usr/bin:/bin" \
+            --setenv HOME /tmp/home --setenv LEAN_ABORT_ON_PANIC 1 --setenv LAKE_CHECK_EXPORT 1 \
+            --tmpfs /run --tmpfs /var --unshare-all --die-with-parent --new-session --chdir "$PWD" \
+            -- "$prefix/bin/lake" check > lake-audit-evidence/export.ndjson 2> lake-audit-evidence/export.log
+          test -s lake-audit-evidence/export.ndjson
+          python3 - <<'PY'
+          import json,pathlib
+          p=pathlib.Path("lake-audit-evidence")
+          names={0:()}; count=0; axioms=[]
+          for line in (p/"export.ndjson").open():
+              x=json.loads(line)
+              if "in" in x:
+                  v=x.get("str",x.get("num"))
+                  names[x["in"]]=names[v["pre"]]+(v["str"] if "str" in v else v["i"],)
+              if "axiom" in x:
+                  axioms.append(names[x["axiom"]["name"]])
+              if "thm" in x: count+=1
+          assert count>0
+          assert set(axioms)<={("propext",),("Classical","choice"),("Quot","sound")},axioms
+          (p/"export-receipt.json").write_text(json.dumps({"theorems":count,"axioms":axioms})+"\n")
+          PY
+          git rev-parse HEAD > lake-audit-evidence/commit.txt
+          (cd lake-audit-evidence && sha256sum export.ndjson > export.sha256 && zstd -T2 -3 --rm export.ndjson)
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: rovgrid-lake-multi-kernel-evidence
+          name: lake-exact-export
           path: lake-audit-evidence
           if-no-files-found: error
+  kernel:
+    needs: export
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        engine: [native, leanchecker-paranoid, lean4lean, nanoda, con-leche, con-ron]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: lake-exact-export
+          path: input
+      - name: Replay the same export with one pinned kernel
+        shell: bash
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap zstd
+          curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          elan toolchain install leanprover/lean4:v4.36.0
+          mkdir -p evidence
+          test "$(cat input/commit.txt)" = "$(git rev-parse HEAD)"
+          (cd input && zstd -d --rm export.ndjson.zst && sha256sum -c export.sha256)
+          sha256sum -c input/checker-sha256.txt
+          cp input/{scope.json,export.sha256,commit.txt,export-receipt.json} evidence/
+          prefix="$(lean --print-prefix)"
+          bin="$prefix/bin"
+          input="$(realpath input)"
+          e="$input/export.ndjson"
+          if [ "$ENGINE" = native ]; then
+            # Official Lake check still runs its native sandbox and axiom checks.
+            /usr/bin/time -v -o evidence/resources.txt lake check --from-export "$e" 2>&1 | tee evidence/check.log
+          else
+            case "$ENGINE" in
+              leanchecker-paranoid) cmd=("$bin/leanchecker-paranoid" --silent --from-export "$e");;
+              lean4lean) cmd=("$bin/lean4lean" --import "$e");;
+              nanoda)
+                python3 - "$e" "$input/nanoda.json" <<'PY'
+          import json,sys
+          from pathlib import Path
+          Path(sys.argv[2]).write_text(json.dumps({"use_stdin":False,"export_file_path":sys.argv[1],"permitted_axioms":["propext","Classical.choice","Quot.sound"],"unpermitted_axiom_hard_error":True,"num_threads":2,"nat_extension":True,"string_extension":True}))
+          PY
+                cmd=("$bin/nanoda_bin" "$input/nanoda.json");;
+              con-leche|con-ron) cmd=("$bin/$ENGINE" "$e");;
+              *) exit 2;;
+            esac
+            /usr/bin/time -v -o evidence/resources.txt bwrap --ro-bind / / --tmpfs /home --tmpfs /root --tmpfs /run/user --tmpfs /tmp --dir /tmp/home \
+              --dev /dev --proc /proc --clearenv --ro-bind "$prefix" "$prefix" --ro-bind "$input" "$input" \
+              --setenv HOME /tmp/home --setenv LEAN_ABORT_ON_PANIC 1 --tmpfs /run --tmpfs /var \
+              --unshare-all --die-with-parent --new-session --chdir /tmp -- "${cmd[@]}" 2>&1 | tee evidence/check.log
+          fi
+          printf 'ACCEPTED %s\n' "$ENGINE" > evidence/verdict.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lake-kernel-${{ matrix.engine }}
+          path: evidence
+          if-no-files-found: error
+  exact-lake-gate:
+    needs: [export,kernel]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lake-kernel-*
+          path: results
+      - name: Require all original bundled kernels on one export and scope
+        env:
+          EX: ${{ needs.export.result }}
+          KE: ${{ needs.kernel.result }}
+        run: |
+          set -euo pipefail
+          test "$EX" = success
+          test "$KE" = success
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("results")
+          engines=["native","leanchecker-paranoid","lean4lean","nanoda","con-leche","con-ron"]
+          paths=[p/("lake-kernel-"+e) for e in engines]
+          for e,d in zip(engines,paths):
+              assert (d/"verdict.txt").read_text().strip()=="ACCEPTED "+e
+          for name in ["scope.json","export.sha256","commit.txt","export-receipt.json"]:
+              assert len({(d/name).read_bytes() for d in paths})==1,name
+          print("LAKE EXACT SCOPE: SIX KERNELS PASS")
+          PY
