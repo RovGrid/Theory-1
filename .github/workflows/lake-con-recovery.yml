@@ -1,0 +1,91 @@
+name: ROVGRID Lake Con-Leche and Con-Ron exact-export recovery
+on:
+  push:
+    branches: [audit/lake-con-recovery-20261231]
+    paths: ['.github/workflows/lake-con-recovery.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        engine: [con-leche, con-ron]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Download original immutable Lake export
+        uses: actions/download-artifact@v4
+        with:
+          name: lake-exact-export
+          run-id: 52783046624
+          github-token: ${{ github.token }}
+          repository: RovGrid/Theory-1
+          path: input-export
+      - name: Exact replay with resource preflight and live telemetry
+        env:
+          ENGINE: ${{ matrix.engine }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          cp input-export/{commit.txt,scope.json,export.sha256,checker-sha256.txt} evidence/
+          git rev-parse HEAD > evidence/recovery-commit.txt
+          test "$(cat input-export/commit.txt)" = "505df081385e807ac748472f074f03efe01e3c8d"
+          git diff --exit-code 505df081385e807ac748472f074f03efe01e3c8d HEAD -- . ':!.github/workflows/lake-con-recovery.yml'
+          git diff --check 505df081385e807ac748472f074f03efe01e3c8d HEAD
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap zstd
+          curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          prefix="$(lean --print-prefix)"
+          bin="$prefix/bin"
+          sha256sum -c input-export/checker-sha256.txt
+          (cd input-export && zstd -d --rm export.ndjson.zst && sha256sum -c export.sha256)
+          input="$(realpath input-export)"
+          evidence="$(realpath evidence)"
+          export_file="$input/export.ndjson"
+          case "$ENGINE" in con-leche|con-ron) ;; *) exit 2;; esac
+          test -x "$bin/$ENGINE"
+          { date -u; free -h; df -h . "$RUNNER_TEMP"; swapon --show; cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.swap.max 2>/dev/null || true; } | tee "$evidence/resources.log"
+          swapfile="$RUNNER_TEMP/rovgrid-$ENGINE.swap"
+          test "$(df -Pk "$RUNNER_TEMP" | tail -1 | awk '{print $4}')" -gt 25165824
+          sudo fallocate -l 16G "$swapfile"
+          sudo chmod 600 "$swapfile"
+          sudo mkswap "$swapfile"
+          sudo swapon "$swapfile"
+          trap 'sudo swapoff "$swapfile"; sudo rm -f "$swapfile"' EXIT
+          swapon --show | tee -a "$evidence/resources.log"
+          (
+            while true; do
+              { date -u; free -m; ps -eo pid,rss,vsz,comm --sort=-rss | head -8 || true; cat /sys/fs/cgroup/memory.events 2>/dev/null || true; } | tee -a "$evidence/resources.log"
+              sleep 30
+            done
+          ) &
+          monitor=$!
+          set +e
+          /usr/bin/time -v -o "$evidence/time.log" bwrap --ro-bind / / --tmpfs /home --tmpfs /root --tmpfs /run/user --tmpfs /tmp --dir /tmp/home \
+            --dev /dev --proc /proc --clearenv --ro-bind "$prefix" "$prefix" \
+            --ro-bind "$input" "$input" --setenv HOME /tmp/home --setenv LEAN_ABORT_ON_PANIC 1 \
+            --tmpfs /run --tmpfs /var --unshare-all --die-with-parent --new-session --chdir /tmp \
+            -- "$bin/$ENGINE" "$export_file" 2>&1 | tee "$evidence/check.log"
+          rc=${PIPESTATUS[0]}
+          kill "$monitor" 2>/dev/null || true
+          wait "$monitor" 2>/dev/null || true
+          printf '%s\n' "$rc" > "$evidence/exit-code.txt"
+          test "$rc" -eq 0 || exit "$rc"
+          printf 'ACCEPTED %s\n' "$ENGINE" > "$evidence/verdict.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lake-recovery-${{ matrix.engine }}
+          path: evidence
+          if-no-files-found: error
