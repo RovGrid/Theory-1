@@ -2,7 +2,7 @@
 """Attempt each pinned checker on the current proof or on explicit smoke fixtures.
 A smoke or build result is never promoted to a full mathematical certificate.
 """
-import json, os, pathlib, signal, subprocess, sys, tempfile, time
+import hashlib, json, os, pathlib, signal, subprocess, sys, tempfile, time
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 OUT=ROOT/"strict-evidence"
 OUT.mkdir(exist_ok=True)
@@ -170,6 +170,15 @@ def build_lean(name):
             assert source.count(before)==count, before
             source=source.replace(before,after)
         p.write_text(source)
+        # Exact, tested resource fix: share only identical immutable imports.
+        # Every target and candidate declaration still undergoes separate replay.
+        if hashlib.sha256(p.read_bytes()).hexdigest() != "0856dc0dab11c13033aaf67c3967dac437bf70620672f0169e79df7a71086417":
+            raise RuntimeError("unexpected SafeVerify compatibility-port input")
+        patch=ROOT/"strict/safeverify_shared_imports.patch"
+        run(["git","apply","--check",patch],dest)
+        run(["git","apply",patch],dest)
+        if hashlib.sha256(p.read_bytes()).hexdigest() != "dae5f77d2137d71bfe3f25a451cf228d7408c23f298486f71a3be971de04325e":
+            raise RuntimeError("unexpected SafeVerify resource-port output")
     run(["lake","update","--keep-toolchain"],dest)
     if name=="LeanParanoia":
         p=dest/".lake/packages/lean4checker/Lean4Checker/Replay.lean"
@@ -207,6 +216,7 @@ def lean_tool(name):
                 failures.append(n)
         if failures: raise RuntimeError("legacy checker rejected: "+", ".join(failures))
     elif name=="SafeVerify":
+        run([sys.executable,ROOT/"strict/safeverify_controls.py",bins/"safe_verify",OUT/"safe-controls"])
         # Compile the independently frozen reference source, then compare its declarations.
         target=OUT/"reference"; target.mkdir(exist_ok=True)
         source=target/"ROVGRID_V13_IntegratedChain.lean"

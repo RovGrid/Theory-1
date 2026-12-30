@@ -1,0 +1,80 @@
+--- a/Main.lean
++++ b/Main.lean
+@@ -142,13 +142,18 @@
+ 
+ /-- Replays a lean file and outputs a hashmap storing the `Info`s corresponding to
+ the theorems and definitions in the file, together with the resulting environment. -/
+-def replayFile (filePath : System.FilePath) (disallowPartial : Bool) :
++def replayFile (filePath : System.FilePath) (disallowPartial : Bool)
++    (sharedBase : Option (Array Import × Environment) := none) :
+     IO (HashMap Name Info × Environment) := do
+   IO.eprintln s!"Replaying {filePath}"
+   unless (← filePath.pathExists) do
+     throw <| IO.userError s!"object file '{filePath}' does not exist"
+   let (mod, _) ← readModuleData filePath
+-  let env ← importModules mod.imports {} 0
++  let env ← match sharedBase with
++    | none => importModules mod.imports {} 0
++    | some (expectedImports, baseEnv) =>
++      if mod.imports == expectedImports then pure baseEnv
++      else throw <| IO.userError "Direct imports changed before replay"
+   IO.eprintln "Finished setting up the environment."
+   let mut newConstants := {}
+   for name in mod.constNames, ci in mod.constants do
+@@ -188,12 +193,17 @@
+ /-- Replay a file and return both the new-declaration HashMap AND the full Environment.
+ Used for the submission so we can look up imported declarations as a fallback. -/
+ def replayFileWithEnv (filePath : System.FilePath) (disallowPartial : Bool)
++    (sharedBase : Option (Array Import × Environment) := none)
+     : IO (HashMap Name Info × Environment) := do
+   IO.eprintln s!"Replaying {filePath}"
+   unless (← filePath.pathExists) do
+     throw <| IO.userError s!"object file '{filePath}' does not exist"
+   let (mod, _) ← readModuleData filePath
+-  let env ← importModules mod.imports {} 0
++  let env ← match sharedBase with
++    | none => importModules mod.imports {} 0
++    | some (expectedImports, baseEnv) =>
++      if mod.imports == expectedImports then pure baseEnv
++      else throw <| IO.userError "Direct imports changed before replay"
+   IO.eprintln "Finished setting up the environment."
+   let mut newConstants := {}
+   for name in mod.constNames, ci in mod.constants do
+@@ -236,8 +246,16 @@
+     throw <| IO.userError s!"Target '{targetFile}' does not import Init. Refusing to verify against a prelude-based target."
+   if submissionImports.isEmpty then
+     throw <| IO.userError s!"'{submissionFile}' has no imports (possible prelude file). Submissions must import Init to prevent kernel type redefinition."
++  -- Identical direct imports, including all Import flags, have identical
++  -- transitive module sets under this single search path. Replay still imports
++  -- and validates both files independently. Keep the original checks above.
++  if targetImports == submissionImports then
++    IO.eprintln "Identical direct imports; transitive inclusion is reflexive. Independent replay follows."
++    return ()
+   -- Build both environments to get transitive module sets
++  IO.eprintln "Resolving target transitive imports."
+   let targetEnv ← importModules targetImports {} 0
++  IO.eprintln "Resolving submission transitive imports."
+   let submissionEnv ← importModules submissionImports {} 0
+   let submissionModuleSet : Std.HashSet Name :=
+     submissionEnv.header.moduleNames.foldl (init := {}) fun s n => s.insert n
+@@ -406,9 +424,18 @@
+ 
+   -- Replay files to get declarations (runs in ReaderT Settings IO)
+   IO.eprintln "------------------"
+-  let (targetDecls, env) ← replayChallenges.run settings
++  -- Reuse only the immutable imported base, never the replayed target.
++  -- Both replays still sanitize, kernel-insert and kernel-check every
++  -- declaration separately. The base is retained by Lean's persistent
++  -- environment values, so each replay extends its own environment.
++  let sharedBase ← if targetImports == submissionImports then do
++    IO.eprintln "Loading a shared immutable import environment for the two independent replays."
++    let baseEnv ← importModules targetImports {} 0
++    pure (some (targetImports, baseEnv))
++  else pure none
++  let (targetDecls, env) ← replayFile settings.targetFile settings.disallowPartial sharedBase
+   IO.eprintln "------------------"
+-  let (submissionDecls, submissionEnv) ← replayFileWithEnv settings.submissionFile settings.disallowPartial
++  let (submissionDecls, submissionEnv) ← replayFileWithEnv settings.submissionFile settings.disallowPartial sharedBase
+ 
+   -- Supplement submissionDecls with imported declarations that the target also defines.
+   -- This handles the case where the spec replicates definitions that in the impl are in
