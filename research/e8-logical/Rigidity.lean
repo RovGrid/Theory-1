@@ -127,8 +127,8 @@ end Rigidity
 
 namespace Rigidity
 open Lean.Grind
-theorem oneFlipMetric {R : Type} [CommRing R] [LE R] [LT R]
-    [Std.IsLinearOrder R] [Std.LawfulOrderLT R] [OrderedRing R]
+theorem oneFlipMetric {R : Type} [Lean.Grind.CommRing R] [LE R] [LT R]
+    [Std.IsLinearOrder R] [Std.LawfulOrderLT R] [Lean.Grind.OrderedRing R]
     (g : Fin 8 → Fin 8 → R)
     (shift : ∀ i j t : Fin 8, g (i ^^^ t) (j ^^^ t) = g i j)
     (sign : ∀ i j, g i j = (if i=0 then (-1:R) else 1)*(if j=0 then (-1:R) else 1)*g i j)

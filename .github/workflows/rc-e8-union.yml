@@ -53,8 +53,11 @@ jobs:
           git diff --exit-code 003283a683372081d7ec8760b3ae7ef4cbab4764 -- research/native-physics
           sha256sum --strict -c - <<'SHA256'
           565b8fee9d60349c354eb0d0b9157dbda4dd3245d51ea8f1abbb7053d7f73373  research/e8-logical/Bridge8.lean
-          c359489aa5b1762e9098426644603ea0e00e8cde03834f126fed7beae24e5cf8  research/e8-logical/Rigidity.lean
           SHA256
+          # Exact port only: qualify the ambiguous Lean.Grind classes.
+          git show b14145056f668acd81842378b31648a1d708859b:research/e8-logical/Rigidity.lean > /tmp/Rigidity.original.lean
+          echo 'c359489aa5b1762e9098426644603ea0e00e8cde03834f126fed7beae24e5cf8  /tmp/Rigidity.original.lean' | sha256sum --strict -c -
+          sed -e 's/\[CommRing R\]/[Lean.Grind.CommRing R]/g' -e 's/\[OrderedRing R\]/[Lean.Grind.OrderedRing R]/g' /tmp/Rigidity.original.lean | cmp - research/e8-logical/Rigidity.lean
           echo "ARCHIVE_BYTES_VERIFIED"
           (cd research/ust && sha256sum -c SOURCE_SHA256.txt && node test.mjs | tee js-result.log)
           git diff --exit-code d70c37eb98908a0052910df1ea21b6630514b3a4 -- research/ust/Certificates.lean

@@ -63,8 +63,8 @@ theorem reverse (a b c d e f g h : Int) (ht : Bridge8.target a b c d e f g h) :
   obtain ⟨u,v,w,x,y,z,r,s,hp,he⟩ := Bridge8.onto a b c d e f g h ht
   exact ⟨u,v,w,x,y,z,r,s,(aff _).mp hp,he⟩
 open Lean.Grind
-theorem rigidity {R : Type} [CommRing R] [LE R] [LT R]
-    [Std.IsLinearOrder R] [Std.LawfulOrderLT R] [OrderedRing R]
+theorem rigidity {R : Type} [Lean.Grind.CommRing R] [LE R] [LT R]
+    [Std.IsLinearOrder R] [Std.LawfulOrderLT R] [Lean.Grind.OrderedRing R]
     (g : Fin 8 → Fin 8 → R)
     (shift : ∀ i j t : Fin 8, g (i ^^^ t) (j ^^^ t) = g i j)
     (sign : ∀ i j k, g i j = (if i=k then (-1:R) else 1)*(if j=k then (-1:R) else 1)*g i j)
