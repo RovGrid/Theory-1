@@ -19,7 +19,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git diff --exit-code b1e4c06c7d92d046949e3764d4464d4a3115bab3 -- rc-1.1 research integration/native-realization
+          git diff --exit-code 3943fe53d3f17cb7493d2d447b3714d0747e1b74 -- rc-1.1 research integration/native-realization
           python3 strict/graph/test_graph.py
           curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
           sh /tmp/elan-init.sh -y --default-toolchain none
@@ -28,7 +28,7 @@ jobs:
           python3 integration/native-realization/prepare_e8_union.py "$PWD/graph-work"
           mkdir -p graph-evidence
           git rev-parse HEAD > graph-evidence/audit-commit.txt
-          printf '%s\n' 'b1e4c06c7d92d046949e3764d4464d4a3115bab3' > graph-evidence/source-commit.txt
+          printf '%s\n' '3943fe53d3f17cb7493d2d447b3714d0747e1b74' > graph-evidence/source-commit.txt
           cp graph-work/scope.json graph-evidence/scope.json
           cd graph-work
           lake exe cache get

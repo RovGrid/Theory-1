@@ -1,0 +1,42 @@
+name: ROVGRID — isolated E8 port preflight
+on:
+  push:
+    branches: [integration/e8-logical-union-20261230]
+    paths: ['research/e8-logical/**','.github/workflows/e8-port-preflight.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-e8-port:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check source port and compile exact Codex dependencies
+        run: |
+          set -euo pipefail
+          python3 research/e8-logical/check_rigidity_port.py
+          curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          elan toolchain install leanprover/lean4:v4.36.0
+          python3 integration/native-realization/prepare_e8_union.py "$PWD/e8-port-work"
+          cd e8-port-work
+          mkdir -p logs
+          lake exe cache get
+          lake build +Rigidity 2>&1 | tee logs/rigidity.log
+          bin="$(lean --print-prefix)/bin"
+          for mod in Bridge8 Glue Rigidity; do
+            lake env "$bin/leanchecker" "$mod" 2>&1 | tee "logs/$mod.native.log"
+            lake env "$bin/leanchecker-paranoid" "$mod" 2>&1 | tee "logs/$mod.paranoid.log"
+          done
+          ! grep -R 'sorryAx' logs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e8-port-preflight
+          path: e8-port-work/logs
+          if-no-files-found: error
