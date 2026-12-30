@@ -1,0 +1,118 @@
+name: ROVGRID — strict graph and independent regression
+on:
+  push:
+    branches: [audit/strict-graph-regression-20261230]
+    paths: ['strict/graph/**','.github/workflows/strict-graph-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-export-graph:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Reconstruct graph from the exact pinned candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --exit-code b1e4c06c7d92d046949e3764d4464d4a3115bab3 -- rc-1.1 research integration/native-realization
+          python3 strict/graph/test_graph.py
+          curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          elan toolchain install leanprover/lean4:v4.36.0
+          python3 integration/native-realization/prepare_e8_union.py "$PWD/graph-work"
+          mkdir -p graph-evidence
+          git rev-parse HEAD > graph-evidence/audit-commit.txt
+          printf '%s\n' 'b1e4c06c7d92d046949e3764d4464d4a3115bab3' > graph-evidence/source-commit.txt
+          cp graph-work/scope.json graph-evidence/scope.json
+          cd graph-work
+          lake exe cache get
+          lake exe cache get Archive.Wiedijk100Theorems.PerfectNumbers
+          lake build +E8LogicalReconstruction
+          lake env lean --run ClosureExport.lean > ../graph-evidence/export.ndjson 2> ../graph-evidence/export.log
+          cd ..
+          python3 rc-1.1/verify_closure_export.py graph-evidence
+          python3 strict/graph/audit_export_graph.py graph-evidence/export.ndjson graph-evidence
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("graph-evidence")
+          a=json.loads((p/"coverage.json").read_text())
+          b=json.loads((p/"graph-receipt.json").read_text())
+          assert a["module_count"]==225
+          assert a["exported_declarations"]==b["counts"]["declarations"]
+          assert b["syntactic_graph_closed"] and not b["full_corpus_verified"]
+          PY
+          (cd graph-evidence && sha256sum export.ndjson > export.sha256 && gzip export.ndjson)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: strict-exact-graph
+          path: graph-evidence
+          if-no-files-found: error
+  z3-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute existing independent source-level regression
+        run: |
+          set -euo pipefail
+          python3 -m pip install z3-solver==4.13.4.0
+          mkdir -p strict-regression
+          python3 rovgrid_single_closure_z3.py | tee strict-regression/single-closure.log
+          python3 rovgrid_v13_closure_z3.py | tee strict-regression/constructed-chain.log
+          git rev-parse HEAD > strict-regression/commit.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: strict-z3-regression
+          path: strict-regression
+          if-no-files-found: error
+  symlean-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Verify existing SymLean strict regression and closure
+        run: |
+          set -euo pipefail
+          mkdir -p strict-symlean
+          cd discovery/symlean
+          printf '%s\n' 'leanprover/lean4:v4.36.0' > lean-toolchain
+          cat > lakefile.lean <<'EOF'
+          import Lake
+          open Lake DSL
+          package rovgridDiscovery
+          require SymLean from git "https://github.com/lean-dojo/SymLean.git" @ "27d1ee4cf3ecfca6255ab19679a7850be10caa10"
+          lean_lib Discovery
+          EOF
+          lake update
+          lake exe cache get
+          lake build Discovery
+          lake env lean -DwarningAsError=true StrictRegression.lean | tee ../../strict-symlean/regression.log
+          cp ../../ROVGRID_V13_ClosureAudit.lean V13ClosureAudit.lean
+          lake env lean -DwarningAsError=true V13ClosureAudit.lean | tee ../../strict-symlean/closure.log
+          ! grep -Eq 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' ../../strict-symlean/closure.log
+          test "$(grep -Ec 'ROVGRID.V13Audit.* (depends on axioms:|does not depend on any axioms)' ../../strict-symlean/closure.log)" -eq 16
+          cp lake-manifest.json ../../strict-symlean/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: strict-symlean-regression
+          path: strict-symlean
+          if-no-files-found: error
