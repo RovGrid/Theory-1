@@ -5,6 +5,8 @@ import Lean
 namespace ROVGRID.WholeFromRelations
 set_option maxRecDepth 100000
 set_option maxHeartbeats 0
+set_option synthInstance.maxSize 10000
+set_option synthInstance.maxHeartbeats 0
 
 abbrev I := Fin 4
 def unit (i k : I) : Int := if i = k then 1 else 0
@@ -63,11 +65,12 @@ theorem recover_anchor_difference (i anchor k : I) :
 theorem source_size_from_count (n : Nat) (hn : 1 ≤ n)
     (h : n*(n-1)=12) : n=4 := by
   have hle : n ≤ 4 := by
-    by_contra hh
-    have h5 : 5 ≤ n := by omega
-    have h4 : 4 ≤ n-1 := by omega
-    have h20 : 5*4 ≤ n*(n-1) := Nat.mul_le_mul h5 h4
-    omega
+    by_cases hh : n ≤ 4
+    · exact hh
+    · have h5 : 5 ≤ n := by omega
+      have h4 : 4 ≤ n-1 := by omega
+      have h20 : 5*4 ≤ n*(n-1) := Nat.mul_le_mul h5 h4
+      omega
   have hcases : n=1 ∨ n=2 ∨ n=3 ∨ n=4 := by omega
   rcases hcases with h1|h2|h3|h4 <;> subst n <;> omega
 
