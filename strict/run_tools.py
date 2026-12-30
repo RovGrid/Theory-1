@@ -29,11 +29,16 @@ def run(args, cwd=ROOT, stdin=None, allow_failure=False, timeout=900):
         proc=subprocess.Popen(argv,cwd=cwd,stdin=input_file if stdin is not None else subprocess.DEVNULL,
             stdout=sink,stderr=subprocess.STDOUT,text=True,start_new_session=True)
         expired=False
+        last_heartbeat=t0
         try:
             while proc.poll() is None:
                 chunk=stream.read()
                 if chunk: print(chunk,end="",flush=True)
-                if time.monotonic()-t0 > timeout:
+                now=time.monotonic()
+                if now-last_heartbeat >= 30:
+                    print(f"CHECKER_HEARTBEAT elapsed={now-t0:.0f}s pid={proc.pid}",flush=True)
+                    last_heartbeat=now
+                if now-t0 > timeout:
                     expired=True
                     raise subprocess.TimeoutExpired(argv,timeout)
                 time.sleep(0.1)
