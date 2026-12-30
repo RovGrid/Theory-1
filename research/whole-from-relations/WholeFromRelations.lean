@@ -69,7 +69,7 @@ theorem source_size_from_count (n : Nat) (hn : 1 ≤ n)
     have h20 : 5*4 ≤ n*(n-1) := Nat.mul_le_mul h5 h4
     omega
   have hcases : n=1 ∨ n=2 ∨ n=3 ∨ n=4 := by omega
-  rcases hcases with h1|h2|h3|h4 <;> subst n <;> decide at h ⊢
+  rcases hcases with h1|h2|h3|h4 <;> subst n <;> omega
 
 #print axioms vector_endpoint_criterion
 #print axioms clique_three_endpoint
