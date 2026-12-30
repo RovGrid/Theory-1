@@ -179,12 +179,20 @@ class Compiler:
         self.s=store; self.header=header+EXT
         self.lines=[]; self.memo={}; self.active=set(); self.failures={}; self.proof_count=0
         self.used=collections.Counter()
-        self.norm_cache={}
+        self.norm_cache={};self.expansions={};self.expanding=set();self.samples={}
     def emit(self,f,proof):
         need(len(proof)<=50000,"proof size resource bound")
         label="mm-proof-"+str(len(self.lines)+1)
         self.lines.append(label+" $p |- "+flat(f)+" $= "+" ".join(proof)+" $.")
         return [label]
+    def describe(self,i,depth=4):
+        s=self.s;h,a=s.head(i);k=s.name(h)
+        if depth==0:return k
+        if h[0]=="const": k+=str(tuple(s.level(x) for x in h[2]))
+        elif h[0] in ("natVal","bvar","sort"):k+=":"+str(h[1])
+        return [k]+[self.describe(x,depth-1) for x in a] if a else k
+    def sample(self,k,i):
+        if k not in self.samples:self.samples[k]=self.describe(i,5)
     def nat(self,i,hole=None):
         s=self.s; h,a=s.head(i); k=s.name(h)
         if h[0]=="bvar":
@@ -207,6 +215,25 @@ class Compiler:
             op,inst,base=ops[k]; ih,ia=s.head(a[3])
             need(s.name(ih)==inst and s.levels_are(ih,(0,)) and len(ia)==2 and s.const(ia[0],"Nat",()) and s.const(ia[1],base,()),"unrecognized Nat arithmetic instance")
             return (op,self.nat(a[4],hole),self.nat(a[5],hole))
+        if k=="HPow.hPow" and len(a)==6 and s.levels_are(h,(0,0,0)) and all(s.const(x,"Nat",()) for x in a[:3]):
+            ih,ia=s.head(a[3])
+            if s.name(ih)=="instHPow" and s.levels_are(ih,(0,0)) and len(ia)==3 and all(s.const(x,"Nat",()) for x in ia[:2]):
+                ph,pa=s.head(ia[2])
+                if s.name(ph)=="instPowNat" and s.levels_are(ph,(0,)) and len(pa)==2 and s.const(pa[0],"Nat",()) and s.const(pa[1],"instNatPowNat",()):
+                    return ("pow",self.nat(a[4],hole),self.nat(a[5],hole))
+            self.sample("HPow-instance",i)
+        # A closed monomorphic definition of type Nat has its actual body
+        # translated recursively. This is definitional expansion, not an axiom.
+        if h[0]=="const" and not a and s.levels_are(h,()) and h[1] in s.decls:
+            kind,typ,body,ls=s.decls[h[1]]
+            if kind=="def" and body is not None and not ls and s.const(typ,"Nat",()):
+                need(h[1] not in self.expanding,"cyclic Nat definition")
+                self.expanding.add(h[1])
+                try:
+                    t=self.nat(body)
+                    self.expansions[k]={"type_expr":typ,"value_expr":body,"target":flat(t)}
+                    return t
+                finally:self.expanding.remove(h[1])
         raise Blocked("unsupported Nat term: "+k)
     def formula(self,i,hole=None):
         s=self.s;h,a=s.head(i);k=s.name(h)
@@ -304,9 +331,34 @@ class Compiler:
         need(a[0]==b[0] and len(a)==len(b) and len(a)>1,"nonstructural congrArg")
         childprop=prop and a[0] in ("and","peq")
         return self.congr(a,b,[self.contextual(i,j,x,y,p,childprop) for i,j in zip(a[1:],b[1:])])
+    def decide_eq_true(self,i,a,h,expected):
+        s=self.s; self.sample("of_decide_eq_true",i)
+        need(len(a)==3 and s.levels_are(h,()),"unsupported decide application")
+        p=self.formula(a[0])
+        need(p[0]=="=","decide proposition outside Nat equality")
+        eh,ea=s.head(a[0])
+        need(s.name(eh)=="Eq" and len(ea)==3 and s.const(ea[0],"Nat",()),"not Nat equality")
+        ih,ia=s.head(a[1]);ik=s.name(ih)
+        # Restrict to the actual standard Nat equality decision procedure.
+        if ik in ("Nat.decEq","instDecidableEqNat") and s.levels_are(ih,()) and len(ia)==2:
+            operands=ia
+        elif ik=="decEq" and s.levels_are(ih,(1,)) and len(ia)==4 and s.const(ia[0],"Nat",()) and s.const(ia[1],"instDecidableEqNat",()):
+            operands=ia[2:]
+        else:
+            self.sample("decide-instance",a[1]);raise Blocked("unrecognized Nat equality decision instance: "+ik)
+        need(tuple(self.nat(x) for x in operands)==p[1:],"decision operands disagree with proposition")
+        wh,wa=s.head(a[2])
+        need(s.name(wh)=="Eq.refl" and s.levels_are(wh,(1,)) and len(wa)==2 and s.const(wa[0],"Bool",()),"unsupported decide witness")
+        if not s.const(wa[1],"Bool.true",()):
+            dh,da=s.head(wa[1])
+            need(s.name(dh)=="decide" and s.levels_are(dh,()) and da==a[:2],"unrecognized Bool reflexivity witness")
+        # Translate the decision macro by independently deriving its equality
+        # from the exact operands. A false decision cannot produce a certificate.
+        return self.align(expected,p,self.nat_equal(p[1],p[2]))
     def compile(self,i,expected):
         s=self.s;h,a=s.head(i);k=s.name(h)
         self.used[k]+=1
+        if k=="of_decide_eq_true":return self.decide_eq_true(i,a,h,expected)
         if k in ("Eq.refl","Eq.symm","Eq.trans"):
             need(len(a)=={"Eq.refl":2,"Eq.symm":4,"Eq.trans":6}[k],"equality proof arity")
             if s.const(a[0],"Nat",()) and s.levels_are(h,(1,)):
@@ -410,7 +462,10 @@ def main():
     need(summary["closed_fragment_rows"]+summary["blocked_audited_rows"]==summary["audited_rows"],"incomplete audited partition")
     (out/"rows.json").write_text(json.dumps(rows,ensure_ascii=True,indent=2)+"\n")
     (out/"summary.json").write_text(json.dumps(summary,indent=2)+"\n")
+    (out/"definition-expansions.json").write_text(json.dumps(c.expansions,indent=2)+"\n")
+    (out/"constructor-samples.json").write_text(json.dumps(c.samples,indent=2)+"\n")
     print(json.dumps(summary,indent=2),flush=True)
+    print("CONSTRUCTOR_SAMPLES",json.dumps(c.samples),flush=True)
     need(bool(translated),"no actual source proof translated")
     good=c.database()
     (out/"translated.mm").write_text(good)
