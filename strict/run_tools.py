@@ -2,7 +2,7 @@
 """Attempt each pinned checker on the current proof or on explicit smoke fixtures.
 A smoke or build result is never promoted to a full mathematical certificate.
 """
-import json, os, pathlib, subprocess, sys
+import json, os, pathlib, signal, subprocess, sys, tempfile, time
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 OUT=ROOT/"strict-evidence"
 OUT.mkdir(exist_ok=True)
@@ -11,10 +11,42 @@ TOOLS={t["name"]:t for t in LOCK["tools"]}
 SOURCES=pathlib.Path(os.environ.get("RUNNER_TEMP",str(ROOT/".strict-tools")))/"rovgrid-tools"
 SOURCES.mkdir(parents=True,exist_ok=True)
 LIB=ROOT/".lake/build/lib/lean"
-def run(args, cwd=ROOT, stdin=None, allow_failure=False):
-    print("+",*map(str,args),flush=True)
-    p=subprocess.run(list(map(str,args)),cwd=cwd,input=stdin,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=900)
-    print(p.stdout,flush=True)
+def run(args, cwd=ROOT, stdin=None, allow_failure=False, timeout=900):
+    # Keep the original return-code policy, but retain live output and timings
+    # even if the runner is interrupted or the upstream checker times out.
+    argv=list(map(str,args))
+    print("+",*argv,flush=True)
+    logs=OUT/"commands"
+    logs.mkdir(exist_ok=True)
+    fd,name=tempfile.mkstemp(prefix="command-",suffix=".log",dir=logs)
+    os.close(fd)
+    logfile=pathlib.Path(name)
+    t0=time.monotonic()
+    with tempfile.TemporaryFile(mode="w+t") as input_file, logfile.open("w") as sink, logfile.open("r",errors="replace") as stream:
+        if stdin is not None:
+            input_file.write(stdin)
+            input_file.seek(0)
+        proc=subprocess.Popen(argv,cwd=cwd,stdin=input_file if stdin is not None else subprocess.DEVNULL,
+            stdout=sink,stderr=subprocess.STDOUT,text=True,start_new_session=True)
+        expired=False
+        try:
+            while proc.poll() is None:
+                chunk=stream.read()
+                if chunk: print(chunk,end="",flush=True)
+                if time.monotonic()-t0 > timeout:
+                    expired=True
+                    raise subprocess.TimeoutExpired(argv,timeout)
+                time.sleep(0.1)
+        finally:
+            if proc.poll() is None:
+                os.killpg(proc.pid,signal.SIGKILL)
+                proc.wait()
+            chunk=stream.read()
+            if chunk: print(chunk,end="",flush=True)
+            meta={"argv":argv,"returncode":proc.returncode,"seconds":round(time.monotonic()-t0,3),"timed_out":expired}
+            logfile.with_suffix(".json").write_text(json.dumps(meta,indent=2)+"\n")
+            print("COMMAND_RESULT",json.dumps(meta),flush=True)
+    p=subprocess.CompletedProcess(argv,proc.returncode,logfile.read_text(errors="replace"))
     if p.returncode and not allow_failure: raise RuntimeError("nonzero exit: "+str(p.returncode))
     return p
 def fetch(name):
@@ -177,7 +209,7 @@ def lean_tool(name):
         ref=target/"ROVGRID_V13_IntegratedChain.olean"
         run(["lake","env","lean","-o",ref,source])
         report=OUT/"safeverify.json"
-        run(["lake","env",bins/"safe_verify","--save",report,ref,LIB/"ROVGRID_V13_IntegratedChain.olean"])
+        run(["lake","env",bins/"safe_verify","--verbose","--save",report,ref,LIB/"ROVGRID_V13_IntegratedChain.olean"],timeout=3600)
         rows=json.loads(report.read_text())
         if not isinstance(rows,list) or not rows:
             raise RuntimeError("missing reference comparisons")
