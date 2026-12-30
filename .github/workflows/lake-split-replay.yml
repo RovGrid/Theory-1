@@ -1,0 +1,219 @@
+name: ROVGRID Lake exact-scope split replay
+on:
+  push:
+    branches: [audit/lake-split-replay-20261230]
+    paths: ['.github/workflows/lake-split-replay.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lake-split-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Lean and sandbox
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap zstd
+          curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Configure explicit mathematical module coverage
+        run: |
+          mkdir -p lake-audit-evidence
+          python3 - <<'PY'
+          import json, pathlib, subprocess, tomllib
+          config = pathlib.Path("lakefile.toml")
+          original = config.read_text()
+          parsed = tomllib.loads(original)
+          assert parsed["defaultTargets"] == ["LeanLab"]
+          assert sum(lib["name"] == "LeanLab" for lib in parsed["lean_lib"]) == 1
+          # Rendering and interactive UI entry points are verified by the existing
+          # atlas workflow; the formal visual proof module remains included.
+          excluded = {"ROVGRID_AtlasExport.lean", "ROVGRID_ExportSvg.lean", "ROVGRID_GeometricAtlasView.lean"}
+          tracked = subprocess.check_output(["git", "ls-files", "-z"], text=True).split("\0")
+          selected = sorted(p for p in tracked if p.endswith(".lean") and
+              (("/" not in p and (p.startswith("ROVGRID_") or p == "LeanLab.lean")) or
+               p in {"strict/StrictChain.lean", "ROVGRID/StrictCandidate.lean"}) and p not in excluded)
+          assert {"LeanLab.lean", "strict/StrictChain.lean", "ROVGRID_V13_IntegratedChain.lean",
+                  "ROVGRID_GeometricAtlas.lean", "ROVGRID_VisualProof.lean"} <= set(selected)
+          # Complete is the historical exact union of LastProof and Phase.
+          # Importing all three at once creates duplicate Lean declarations.
+          # Fail closed unless both entire legacy bodies are present verbatim.
+          canonical = "ROVGRID_Complete.lean"
+          aliases = {p: canonical for p in ("ROVGRID_LastProof.lean", "ROVGRID_Phase.lean")}
+          complete = pathlib.Path(canonical).read_text()
+          for legacy in aliases:
+              assert legacy in selected and canonical in selected
+              source = pathlib.Path(legacy).read_text()
+              assert source.startswith("import Mathlib\n")
+              body = source.removeprefix("import Mathlib\n").strip()
+              assert body and body in complete, "Legacy source no longer matches: " + legacy
+          roots = [p[:-5].replace("/", ".") for p in selected if p != "LeanLab.lean" and p not in aliases]
+          # Ensure no transitive local import silently reintroduces a legacy alias.
+          import re
+          for p in selected:
+              if p in aliases:
+                  continue
+              for legacy in aliases:
+                  assert not re.search(r"(?m)^\s*(?:public\s+)?import\s+(?:all\s+)?"+re.escape(legacy[:-5])+r"\b", pathlib.Path(p).read_text()), "Legacy import in "+p
+          assert len(roots) >= 35 and len(roots) == len(set(roots))
+          updated = original.replace('defaultTargets = ["LeanLab"]', 'defaultTargets = ["LeanLab", "ROVGRIDParanoid"]')
+          assert updated != original
+          updated += '\n[[lean_lib]]\nname = "ROVGRIDParanoid"\nroots = ' + json.dumps(roots) + '\n'
+          assert tomllib.loads(updated)["lean_lib"][-1]["roots"] == roots
+          config.write_text(updated)
+          evidence = {"selected_sources": selected, "exported_roots": ["LeanLab"] + roots,
+              "verbatim_legacy_aliases": aliases, "excluded_visual_entrypoints": sorted(excluded),
+              "scope": "tracked root mathematics modules and strict candidate; not Metamath or independent bridge discharge",
+              "commit": subprocess.check_output(["git","rev-parse","HEAD"], text=True).strip()}
+          pathlib.Path("lake-audit-evidence/scope.json").write_text(json.dumps(evidence, indent=2)+"\n")
+          pathlib.Path("lake-audit-evidence/lakefile.toml").write_text(updated)
+          print(json.dumps(evidence, indent=2))
+          PY
+      - name: Initialize pinned dependencies and record checker availability
+        run: |
+          set -euo pipefail
+          lean --version | tee lake-audit-evidence/lean-version.txt
+          lake update --keep-toolchain
+          lake exe cache get
+          cp lake-manifest.json lake-audit-evidence/lake-manifest.json
+          bin="$(lean --print-prefix)/bin"
+          for tool in leanexport leanchecker leanchecker-paranoid lean4lean nanoda_bin con-leche con-ron; do
+            test -x "$bin/$tool"
+            sha256sum "$bin/$tool"
+          done | tee lake-audit-evidence/checker-sha256.txt
+      - name: Export the exact original Lake default-module scope in a sandbox
+        shell: bash
+        run: |
+          set -euo pipefail
+          prefix="$(lean --print-prefix)"
+          evidence="$PWD/lake-audit-evidence"
+          git rev-parse HEAD > "$evidence/commit.txt"
+          # Lean 4.36 Lake.CLI.Main.checkExport uses this flag internally.
+          # Preserve the original configured default targets and full environment.
+          bwrap --ro-bind / / --tmpfs /home --tmpfs /root --tmpfs /run/user --tmpfs /tmp --dir /tmp/home \
+            --dev /dev --proc /proc --clearenv --ro-bind "$PWD" "$PWD" --ro-bind "$prefix" "$prefix" \
+            --bind "$PWD/.lake" "$PWD/.lake" --setenv PATH "$prefix/bin:/usr/bin:/bin" \
+            --setenv HOME /tmp/home --setenv LEAN_ABORT_ON_PANIC 1 --setenv LAKE_CHECK_EXPORT 1 \
+            --tmpfs /run --tmpfs /var --unshare-all --die-with-parent --new-session --chdir "$PWD" \
+            -- "$prefix/bin/lake" check > "$evidence/export.ndjson" 2> "$evidence/export.log"
+          test -s "$evidence/export.ndjson"
+          (cd "$evidence" && sha256sum export.ndjson > export.sha256 && zstd -T2 -3 --rm export.ndjson)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lake-exact-export
+          path: lake-audit-evidence
+          compression-level: 0
+          if-no-files-found: error
+  replay:
+    needs: export
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        engine: [native, leanchecker-paranoid, lean4lean, nanoda, con-leche, con-ron]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: lake-exact-export
+          path: input-export
+      - name: Replay one checker on the identical full export
+        shell: bash
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap zstd
+          curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          prefix="$(lean --print-prefix)"
+          bin="$prefix/bin"
+          test "$(cat input-export/commit.txt)" = "$(git rev-parse HEAD)"
+          sha256sum -c input-export/checker-sha256.txt
+          (cd input-export && zstd -d --rm export.ndjson.zst && sha256sum -c export.sha256)
+          input="$(realpath input-export)"
+          mkdir -p replay-evidence
+          evidence="$(realpath replay-evidence)"
+          cp "$input"/{commit.txt,scope.json,export.sha256,checker-sha256.txt} "$evidence/"
+          { date -u; free -h; df -h "$PWD"; nproc; } | tee "$evidence/resources.log"
+          export_file="$input/export.ndjson"
+          if [ "$ENGINE" = native ]; then
+            # Official Lake native replay also performs checkUsedAxioms.
+            /usr/bin/time -v -o "$evidence/time.log" lake check --from-export "$export_file" 2>&1 | tee "$evidence/check.log"
+          else
+            case "$ENGINE" in
+              leanchecker-paranoid) cmd=("$bin/leanchecker-paranoid" --silent --from-export "$export_file");;
+              lean4lean) cmd=("$bin/lean4lean" --import "$export_file");;
+              nanoda)
+                python3 - "$export_file" "$input/nanoda.json" <<'PY'
+          import json,sys
+          from pathlib import Path
+          # Exact official Lake permitted-axiom policy; native gate audits
+          # all used axioms independently. Only worker count is reduced.
+          Path(sys.argv[2]).write_text(json.dumps({
+              "use_stdin":False,"export_file_path":sys.argv[1],
+              "permitted_axioms":["propext","Classical.choice","Quot.sound"],
+              "unpermitted_axiom_hard_error":False,"num_threads":2,
+              "nat_extension":True,"string_extension":True}))
+          PY
+                cmd=("$bin/nanoda_bin" "$input/nanoda.json");;
+              con-leche|con-ron) cmd=("$bin/$ENGINE" "$export_file");;
+              *) exit 2;;
+            esac
+            /usr/bin/time -v -o "$evidence/time.log" bwrap --ro-bind / / --tmpfs /home --tmpfs /root --tmpfs /run/user --tmpfs /tmp --dir /tmp/home \
+              --dev /dev --proc /proc --clearenv --ro-bind "$prefix" "$prefix" \
+              --ro-bind "$input" "$input" --setenv HOME /tmp/home --setenv LEAN_ABORT_ON_PANIC 1 \
+              --tmpfs /run --tmpfs /var --unshare-all --die-with-parent --new-session --chdir /tmp \
+              -- "${cmd[@]}" 2>&1 | tee "$evidence/check.log"
+          fi
+          printf 'ACCEPTED %s\n' "$ENGINE" > "$evidence/verdict.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lake-replay-${{ matrix.engine }}
+          path: replay-evidence
+          if-no-files-found: error
+  exact-gate:
+    if: always()
+    needs: [export, replay]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lake-replay-*
+          path: receipts
+      - name: Require six successful identical-export receipts
+        env:
+          EXPORT_RESULT: ${{ needs.export.result }}
+          REPLAY_RESULT: ${{ needs.replay.result }}
+        run: |
+          set -euo pipefail
+          test "$EXPORT_RESULT" = success
+          test "$REPLAY_RESULT" = success
+          python3 - <<'PY'
+          from pathlib import Path
+          engines={"native","leanchecker-paranoid","lean4lean","nanoda","con-leche","con-ron"}
+          dirs={p.name.removeprefix("lake-replay-"):p for p in Path("receipts").iterdir() if p.is_dir()}
+          assert set(dirs)==engines
+          for e,p in dirs.items():
+              assert (p/"verdict.txt").read_text().strip()=="ACCEPTED "+e
+          for n in ["scope.json","export.sha256","commit.txt","checker-sha256.txt"]:
+              assert len({(p/n).read_bytes() for p in dirs.values()})==1,n
+          print("All six accepted identical full Lake export; native axiom audit passed.")
+          PY
