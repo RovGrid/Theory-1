@@ -1,0 +1,3 @@
+# Native Bindu candidate
+
+Exact upload source SHA256 676d6c42ec74f69132767cbe656f2d9716128fba5306933ee655de57fe217458. Pinned certified 225 source commit 3943fe53d3f17cb7493d2d447b3714d0747e1b74. No previous module changes. 11 named theorems are a semantic interface, not 11 new independent discoveries; readout fibers overlap existing projection concepts, and selection uniqueness is generic. The regression uses the existing positive SourceFirst predicate and its proof; Unit alone does not force A. Import-only wrapper is not counted as a proof module. Release remains frozen pending fresh six-kernel and exact corpus acceptance, strict external audit and author approval.
