@@ -24,7 +24,7 @@ theorem derived_cyclotomic (A : ℤ) :
   have h : (3 : ℤ) = 1+1+1 := rfl
   rw [h]
   simp only [pow_two, add_mul, mul_add, mul_one, one_mul]
-  simp only [add_assoc, add_left_comm, add_comm, mul_assoc, mul_left_comm, mul_comm]
+  simp only [add_assoc, add_left_comm, add_comm]
 
 /-- Compatibility, not a derivation of the common-reading selection rule:
 the canonical box supplies the witnesses of both radix equations. -/
