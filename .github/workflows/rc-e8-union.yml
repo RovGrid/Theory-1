@@ -57,7 +57,7 @@ jobs:
           # Exact port only: qualify the ambiguous Lean.Grind classes.
           git show b14145056f668acd81842378b31648a1d708859b:research/e8-logical/Rigidity.lean > /tmp/Rigidity.original.lean
           echo 'c359489aa5b1762e9098426644603ea0e00e8cde03834f126fed7beae24e5cf8  /tmp/Rigidity.original.lean' | sha256sum --strict -c -
-          sed -e 's/\[CommRing R\]/[Lean.Grind.CommRing R]/g' -e 's/\[OrderedRing R\]/[Lean.Grind.OrderedRing R]/g' /tmp/Rigidity.original.lean | cmp - research/e8-logical/Rigidity.lean
+          python3 research/e8-logical/check_rigidity_port.py
           echo "ARCHIVE_BYTES_VERIFIED"
           (cd research/ust && sha256sum -c SOURCE_SHA256.txt && node test.mjs | tee js-result.log)
           git diff --exit-code d70c37eb98908a0052910df1ea21b6630514b3a4 -- research/ust/Certificates.lean

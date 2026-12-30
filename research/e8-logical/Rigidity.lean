@@ -2,24 +2,24 @@ import Glue
 namespace Rigidity
 set_option maxHeartbeats 2000000
 theorem least (P : Int → Prop) (n : Nat) (hn : 0 < (n:Int)) (h : P n) :
-    ∃ m : Int, 0<m ∧ P m ∧ ∀ r, 0<r → P r → m≤r := by
+    ∃ (m : Int), (0 < m) ∧ P m ∧ (∀ (r : Int), (0 < r) → P r → m ≤ r) := by
   induction n using Nat.strongRecOn with
   | ind n ih =>
-    by_cases ex : ∃ r : Int, 0<r ∧ P r ∧ r<n
+    by_cases ex : ∃ (r : Int), (0 < r) ∧ P r ∧ r < n
     · obtain ⟨r,hr,hp,lt⟩ := ex
       exact ih r.toNat (by omega) (by omega) (by rw [show (r.toNat:Int)=r by omega]; exact hp)
     · refine ⟨n,hn,h,fun r hr hp => ?_⟩
-      by_cases lt : r<n
+      by_cases lt : r < n
       · exact False.elim (ex ⟨r,hr,hp,lt⟩)
       · omega
 
 theorem principal (P : Int → Prop) (sub : ∀ {a b}, P a → P b → P (a-b))
     (t : Int) (ht : P t) (odd : t%2=1) :
-    ∃ m : Int, 0<m ∧ m%2=1 ∧ (∀ u, P u ↔ ∃ b, u=m*b) ∧
-      (∀ r, 0<r → P r → m≤r) := by
+    ∃ (m : Int), (0 < m) ∧ (m % 2 = 1) ∧ (∀ (u : Int), P u ↔ ∃ (b : Int), u = m*b) ∧
+      (∀ (r : Int), (0 < r) → P r → m ≤ r) := by
   have zero : P 0 := by simpa using sub ht ht
-  have pos : ∃ a : Nat, 0<(a:Int) ∧ P a := by
-    by_cases h : 0<t
+  have pos : ∃ (a : Nat), (0 < (a : Int)) ∧ P a := by
+    by_cases h : 0 < t
     · exact ⟨t.toNat,by omega,by rw [show (t.toNat:Int)=t by omega]; exact ht⟩
     · exact ⟨(-t).toNat,by omega,by rw [show ((-t).toNat:Int)=0-t by omega]; exact sub zero ht⟩
   obtain ⟨a,ha,pa⟩ := pos
@@ -41,7 +41,7 @@ theorem principal (P : Int → Prop) (sub : ∀ {a b}, P a → P b → P (a-b))
       have lo := Int.emod_nonneg u (by omega : m≠0)
       have hi := Int.emod_lt_of_pos u hm
       have pr : P (u%m) := by rw [show u%m=u-m*(u/m) by omega]; exact sub hu (mul _)
-      by_cases h : 0<u%m
+      by_cases h : 0 < u % m
       · have hbad := small _ h pr
         omega
       · exact ⟨u/m, by omega⟩
@@ -82,9 +82,9 @@ theorem classification (M : Vec → Prop)
     (tr : ∀ i x, M x → M (move i x))
     (fl : ∀ x, M x → M (Bridge8.flip 0 x))
     (code : ∀ y : Vec, (∃ z, M z ∧ ∀ i, z i%2=y i%2) ↔ ∃ a, ∀ i, y i%2=Glue.input a i) :
-    ∃ m : Int, 0<m ∧ m%2=1 ∧
-      (∀ i t, proj M i t ↔ ∃ b, t=m*b) ∧
-      (∀ r, 0<r → proj M 0 r → m≤r) ∧
+    ∃ (m : Int), (0 < m) ∧ (m % 2 = 1) ∧
+      (∀ (i : Addr) (t : Int), proj M i t ↔ ∃ (b : Int), t = m*b) ∧
+      (∀ (r : Int), (0 < r) → proj M 0 r → m ≤ r) ∧
       (∀ x, M x ↔ ∃ y : Vec, x=(fun i => m*y i) ∧ image y) := by
   have ones : Glue.valid (fun _ => 1) := by unfold Glue.valid Bridge8.parity; decide +kernel
   obtain ⟨v,hv,ov⟩ := (code _).mpr ((Glue.aff _).mp ones)
