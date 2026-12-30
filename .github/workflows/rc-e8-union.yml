@@ -51,7 +51,7 @@ jobs:
           SHA256
           git diff --exit-code 774921e411e3e887cf66023f5cf2b90b87e7d3ea -- rc-1.1 research/ust research/native-selection research/review-five research/source-capacity integration/native-realization/supplement integration/native-realization/NativeRealization.lean integration/native-realization/AllTypePreservation.lean
           git diff --exit-code 003283a683372081d7ec8760b3ae7ef4cbab4764 -- research/native-physics
-          sha256sum --strict -c - <<\'SHA256\'
+          sha256sum --strict -c - <<'SHA256'
           565b8fee9d60349c354eb0d0b9157dbda4dd3245d51ea8f1abbb7053d7f73373  research/e8-logical/Bridge8.lean
           c359489aa5b1762e9098426644603ea0e00e8cde03834f126fed7beae24e5cf8  research/e8-logical/Rigidity.lean
           SHA256
