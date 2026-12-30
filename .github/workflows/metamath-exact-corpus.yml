@@ -1,0 +1,104 @@
+name: ROVGRID Metamath exact 226-module translation frontier
+on:
+  push:
+    branches: [audit/metamath-exact-corpus-20261231]
+    paths: ['strict/lean-mm/closed_nat.py','strict/lean-mm/test_closed_nat.py','strict/lean-mm/verify_closed_nat.py','.github/workflows/metamath-exact-corpus.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  translate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Preflight compiler and isolate proof controls
+        run: |
+          set -euo pipefail
+          git diff --exit-code 158d5fa7fea6e1a24f0ccd83ed8b0da7e72f2d07 HEAD -- rc-1.1 integration research strict/metamath strict/check.py strict/run_tools.py strict/tools.lock.json
+          python3 -m py_compile strict/lean-mm/{closed_nat,test_closed_nat,verify_closed_nat}.py
+          python3 strict/lean-mm/test_closed_nat.py
+      - name: Fetch immutable six-kernel accepted source export
+        uses: actions/download-artifact@v4
+        with:
+          name: final-exact-export
+          run-id: 52780039766
+          github-token: ${{ github.token }}
+          repository: RovGrid/Theory-1
+          path: original-export
+      - name: Verify exact source identity and translate actual proof bodies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y zstd
+          test "$(cat original-export/commit.txt)" = "158d5fa7fea6e1a24f0ccd83ed8b0da7e72f2d07"
+          (cd original-export && zstd -d --rm export.ndjson.zst && sha256sum -c export.sha256)
+          python3 rc-1.1/verify_closure_export.py original-export
+          mkdir -p mm-corpus
+          cp original-export/{commit.txt,scope.json,coverage.json,export.sha256} mm-corpus/
+          python3 -u strict/lean-mm/closed_nat.py original-export mm-corpus
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mm-preflight
+          path: mm-preflight
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mm-corpus
+          path: mm-corpus
+          if-no-files-found: error
+  verify:
+    needs: translate
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        checker: [Metamath, Metamath-Knife, MMVerify]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: mm-preflight
+          path: mm-preflight
+      - uses: actions/download-artifact@v4
+        with:
+          name: mm-corpus
+          path: mm-corpus
+      - name: Check real closed proofs and false-conclusion controls
+        run: |
+          set -euo pipefail
+          python3 strict/lean-mm/verify_closed_nat.py "${{ matrix.checker }}" mm-preflight
+          python3 strict/lean-mm/verify_closed_nat.py "${{ matrix.checker }}" mm-corpus
+  full-translation-gate:
+    needs: [translate, verify]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mm-corpus
+          path: mm-corpus
+      - name: Fail closed on incomplete translation or semantic correspondence
+        env:
+          TRANSLATE: ${{ needs.translate.result }}
+          VERIFY: ${{ needs.verify.result }}
+        run: |
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          s=json.loads(Path("mm-corpus/summary.json").read_text())
+          print(json.dumps(s,indent=2))
+          assert os.environ["TRANSLATE"]==os.environ["VERIFY"]=="success"
+          assert s["blocked_audited_rows"]==0, "untranslated audited source proofs remain"
+          assert s["nonproof_root_occurrences"]==0, "definition/type correspondence remains"
+          assert s["full_semantic_correspondence"] is True, "full dependent calculus soundness not established"
+          PY

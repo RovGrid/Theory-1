@@ -1,0 +1,422 @@
+#!/usr/bin/env python3
+"""Exact exported Lean proof terms -> closed, typed natural arithmetic MM fragment.
+
+No theorem is introduced as an axiom; no unsupported source hypothesis is
+silently discharged. The mathematical interpretation is Nat and Prop only.
+This is not a translation of dependent type theory.
+"""
+import argparse, collections, functools, json, pathlib, sys
+sys.setrecursionlimit(4000)
+ROOT=pathlib.Path(__file__).resolve().parents[2]
+class Blocked(Exception): pass
+def need(c,msg):
+    if not c: raise Blocked(msg)
+def read_json(p): return json.loads(p.read_text())
+class Store:
+    def __init__(self):
+        self.names={0:()}; self.levels={0:("zero",)}; self.exprs={}; self.decls={}; self.meta=None
+    def ingest(self,o):
+        if "meta" in o:
+            need(self.meta is None,"duplicate metadata"); self.meta=o["meta"]; return
+        if "in" in o:
+            i=o["in"]; d=o.get("str",o.get("num"))
+            need(i not in self.names and d is not None,"invalid name")
+            self.names[i]=self.names[d["pre"]]+(d["str"] if "str" in d else d["i"],); return
+        if "il" in o:
+            i=o["il"]; need(i not in self.levels,"duplicate level")
+            k=next((k for k in ("succ","max","imax","param") if k in o),None)
+            need(k is not None,"unknown level constructor")
+            d=o[k]; self.levels[i]=(k,tuple(d) if isinstance(d,list) else d); return
+        if "ie" in o:
+            i=o["ie"]; need(i not in self.exprs,"duplicate expression")
+            k=next((k for k in ("bvar","sort","const","app","lam","forallE","letE","proj","natVal","strVal","mdata") if k in o),None)
+            need(k is not None,"unknown expression constructor")
+            d=o[k]
+            if k=="const": v=(k,self.names[d["name"]],tuple(d["us"]))
+            elif k=="app": v=(k,d["fn"],d["arg"])
+            elif k in ("lam","forallE"): v=(k,d["type"],d["body"])
+            elif k=="mdata": v=(k,d["expr"])
+            elif k=="proj": v=(k,self.names[d["typeName"]],d["idx"],d["struct"])
+            elif k=="letE": v=(k,d["type"],d["value"],d["body"])
+            else: v=(k,d)
+            self.exprs[i]=v; return
+        def decl(d,k):
+            name=self.names[d["name"]]
+            need(name not in self.decls,"duplicate declaration")
+            self.decls[name]=(k,d["type"],d.get("value"),tuple(d["levelParams"]))
+        for k in ("axiom","def","opaque","thm","quot"):
+            if k in o: decl(o[k],k); return
+        if "inductive" in o:
+            for k in ("types","ctors","recs"):
+                for d in o["inductive"][k]: decl(d,k)
+            return
+        raise Blocked("unknown export record "+str(list(o)))
+    def node(self,i):
+        e=self.exprs[i]
+        while e[0]=="mdata": e=self.exprs[e[1]]
+        return e
+    def head(self,i):
+        args=[]; e=self.node(i)
+        while e[0]=="app":
+            args.append(e[2]); e=self.node(e[1])
+        return e,list(reversed(args))
+    def const(self,i,name,levels=None):
+        e=self.node(i)
+        return e[0]=="const" and e[1]==tuple(name.split(".")) and (levels is None or tuple(self.level(l) for l in e[2])==levels)
+    def level(self,i):
+        if i==0:return 0
+        k,v=self.levels[i]
+        if k=="succ":
+            a=self.level(v)
+            if a is not None:return a+1
+        return None
+    def sort(self,i,n):
+        e=self.node(i); return e[0]=="sort" and self.level(e[1])==n
+    def name(self,h): return ".".join(map(str,h[1])) if h[0]=="const" else h[0]
+    def levels_are(self,h,ls):return h[0]=="const" and tuple(self.level(x) for x in h[2])==ls
+
+def num(n):
+    need(0<=n and n.bit_length()<=256,"numeral resource bound")
+    return ("z",) if n==0 else ("b1" if n%2 else "b0",num(n//2))
+def value(t):
+    if t==("z",):return 0
+    if t[0] in ("b0","b1"):
+        v=value(t[1])
+        if v is not None:return 2*v+(t[0]=="b1")
+    return None
+def flat(t):
+    return " ".join([t[0]]+[flat(a) for a in t[1:]])
+def E(a,b):return ("=",a,b)
+def PE(a,b):return ("peq",a,b)
+def C(a,b):return ("and",a,b)
+ARITH={"z":"tz","b0":"tb0","b1":"tb1","s":"ts","add":"ta","mul":"tmul","sub":"t-sub","pow":"t-pow"}
+PROP={"=":"w-eq","and":"w-and","peq":"w-peq","true":"w-true"}
+def syn(t):
+    return sum((syn(x) for x in t[1:]),[])+[(ARITH|PROP)[t[0]]]
+def app(label,ts,*ps):return sum((syn(t) for t in ts),[])+sum((list(p) for p in ps),[])+[label]
+
+EXT=r"""$( Typed closed arithmetic extension. Nat terms and propositions have
+different syntax classes. peq denotes logical equivalence, not equality
+of arbitrary dependent Lean terms. Every rule is valid in standard Nat
+and two-valued proposition semantics. No source theorem is an axiom. $)
+$c wff sub pow and peq true $.
+$v p q r s1 $.
+fp $f wff p $.
+fq $f wff q $.
+fr $f wff r $.
+fs $f wff s1 $.
+t-sub $a tm sub x y $.
+t-pow $a tm pow x y $.
+w-eq $a wff = x y $.
+w-and $a wff and p q $.
+w-peq $a wff peq p q $.
+w-true $a wff true $.
+true-i $a |- true $.
+peq-refl $a |- peq p p $.
+SCOPE
+ peq-sym-h $e |- peq p q $.
+ peq-sym $a |- peq q p $.
+$}
+SCOPE
+ peq-trans-h1 $e |- peq p q $.
+ peq-trans-h2 $e |- peq q r $.
+ peq-trans $a |- peq p r $.
+$}
+SCOPE
+ peq-mpr-h1 $e |- peq p q $.
+ peq-mpr-h2 $e |- q $.
+ peq-mpr $a |- p $.
+$}
+SCOPE
+ and-i-h1 $e |- p $.
+ and-i-h2 $e |- q $.
+ and-i $a |- and p q $.
+$}
+SCOPE
+ and-lr-h $e |- and p q $.
+ and-l $a |- p $.
+ and-r $a |- q $.
+$}
+SCOPE
+ nat-eq-cong-h1 $e |- = x y $.
+ nat-eq-cong-h2 $e |- = u v $.
+ nat-eq-cong $a |- peq = x u = y v $.
+$}
+SCOPE
+ and-cong-h1 $e |- peq p q $.
+ and-cong-h2 $e |- peq r s1 $.
+ and-cong $a |- peq and p r and q s1 $.
+$}
+SCOPE
+ peq-cong-h1 $e |- peq p q $.
+ peq-cong-h2 $e |- peq r s1 $.
+ peq-cong $a |- peq peq p r peq q s1 $.
+$}
+SCOPE
+ sub-cong-h1 $e |- = x y $.
+ sub-cong-h2 $e |- = u v $.
+ cong-sub $a |- = sub x u sub y v $.
+$}
+SCOPE
+ pow-cong-h1 $e |- = x y $.
+ pow-cong-h2 $e |- = u v $.
+ cong-pow $a |- = pow x u pow y v $.
+$}
+SCOPE
+ sub-h $e |- = add y u x $.
+ sub-exact $a |- = sub x y u $.
+$}
+SCOPE
+ sub-less-h $e |- = add x s u y $.
+ sub-less $a |- = sub x y z $.
+$}
+pow-zero $a |- = pow x z b1 z $.
+pow-even $a |- = pow x b0 y mul pow x y pow x y $.
+pow-odd $a |- = pow x b1 y mul x mul pow x y pow x y $.
+""".replace("SCOPE",chr(36)+"{")
+class Compiler:
+    def __init__(self,store,header):
+        self.s=store; self.header=header+EXT
+        self.lines=[]; self.memo={}; self.active=set(); self.failures={}; self.proof_count=0
+        self.used=collections.Counter()
+        self.norm_cache={}
+    def emit(self,f,proof):
+        need(len(proof)<=50000,"proof size resource bound")
+        label="mm-proof-"+str(len(self.lines)+1)
+        self.lines.append(label+" $p |- "+flat(f)+" $= "+" ".join(proof)+" $.")
+        return [label]
+    def nat(self,i,hole=None):
+        s=self.s; h,a=s.head(i); k=s.name(h)
+        if h[0]=="bvar":
+            need(not a and h[1]==0 and hole is not None,"unsupported bound variable")
+            return hole
+        if h[0]=="natVal":
+            need(not a,"applied numeral");return num(int(h[1]))
+        if k=="Nat.zero" and not a and s.levels_are(h,()):return num(0)
+        if k=="Nat.succ" and len(a)==1 and s.levels_are(h,()):return ("s",self.nat(a[0],hole))
+        direct={"Nat.add":"add","Nat.mul":"mul","Nat.sub":"sub","Nat.pow":"pow"}
+        if k in direct and len(a)==2 and s.levels_are(h,()):
+            return (direct[k],self.nat(a[0],hole),self.nat(a[1],hole))
+        if k=="OfNat.ofNat" and len(a)==3 and s.levels_are(h,(0,)) and s.const(a[0],"Nat",()):
+            ih,ia=s.head(a[2])
+            need(s.name(ih)=="instOfNatNat" and s.levels_are(ih,()) and ia==[a[1]],"unrecognized Nat numeral instance")
+            e=s.node(a[1]); need(e[0]=="natVal","nonliteral OfNat")
+            return num(int(e[1]))
+        ops={"HAdd.hAdd":("add","instHAdd","instAddNat"),"HMul.hMul":("mul","instHMul","instMulNat"),"HSub.hSub":("sub","instHSub","instSubNat")}
+        if k in ops and len(a)==6 and s.levels_are(h,(0,0,0)) and all(s.const(x,"Nat",()) for x in a[:3]):
+            op,inst,base=ops[k]; ih,ia=s.head(a[3])
+            need(s.name(ih)==inst and s.levels_are(ih,(0,)) and len(ia)==2 and s.const(ia[0],"Nat",()) and s.const(ia[1],base,()),"unrecognized Nat arithmetic instance")
+            return (op,self.nat(a[4],hole),self.nat(a[5],hole))
+        raise Blocked("unsupported Nat term: "+k)
+    def formula(self,i,hole=None):
+        s=self.s;h,a=s.head(i);k=s.name(h)
+        if k=="Eq" and len(a)==3:
+            if s.const(a[0],"Nat",()) and s.levels_are(h,(1,)):return E(self.nat(a[1],hole),self.nat(a[2],hole))
+            if s.sort(a[0],0) and s.levels_are(h,(0,)):return PE(self.formula(a[1],hole),self.formula(a[2],hole))
+            raise Blocked("equality outside Nat/Prop")
+        if k=="And" and len(a)==2 and s.levels_are(h,()):return C(self.formula(a[0],hole),self.formula(a[1],hole))
+        if k=="True" and not a and s.levels_are(h,()):return ("true",)
+        raise Blocked("unsupported proposition: "+k)
+    def eqr(self,t):return app("refl",[t])
+    def eqs(self,a,b,p):return app("sym",[a,b],p)
+    def eqt(self,a,b,c,p,q):return app("trans",[a,b,c],p,q)
+    def per(self,t):return app("peq-refl",[t])
+    def pes(self,a,b,p):return app("peq-sym",[a,b],p)
+    def pet(self,a,b,c,p,q):return app("peq-trans",[a,b,c],p,q)
+    def congr(self,a,b,ps):
+        need(a[0]==b[0] and len(a)==len(b),"congruence shape")
+        op=a[0]
+        if op in ("b0","b1","s"):return app("cong-"+op,[a[1],b[1]],ps[0])
+        if op in ("add","mul","sub","pow"):
+            return app("cong-"+op,[a[1],b[1],a[2],b[2]],*ps)
+        if op=="=":return app("nat-eq-cong",[a[1],b[1],a[2],b[2]],*ps)
+        if op in ("and","peq"):return app(op+"-cong",[a[1],b[1],a[2],b[2]],*ps)
+        raise Blocked("unsupported congruence "+op)
+    def norm(self,t):
+        if t in self.norm_cache:return self.norm_cache[t]
+        need(len(self.norm_cache)<250000,"arithmetic proof budget")
+        out=self._norm(t);self.norm_cache[t]=out;return out
+    def _norm(self,t):
+        v=value(t)
+        if v is not None and t==num(v):return t,self.eqr(t)
+        need(t[0] in ARITH and len(t)>1,"nonclosed Nat expression")
+        children=[self.norm(x) for x in t[1:]]
+        mid=(t[0],)+tuple(x[0] for x in children)
+        p=self.congr(t,mid,[x[1] for x in children])
+        op=mid[0];a=mid[1];b=mid[2] if len(mid)==3 else None
+        va=value(a);vb=value(b) if b is not None else None
+        need(va is not None and (b is None or vb is not None),"nonliteral normalization")
+        if op=="b0":
+            need(va==0 or mid==num(2*va),"even normalization")
+            r=num(2*va); rw=app("zero-even",[]) if va==0 else self.eqr(mid)
+        elif op=="b1":r=num(2*va+1);rw=self.eqr(mid)
+        elif op=="s":
+            if va==0:r=num(1);rw=app("succ-z",[])
+            elif va%2==0:r=("b1",a[1]);rw=app("succ-0",[a[1]])
+            else:r=("b0",("s",a[1]));rw=app("succ-1",[a[1]])
+        elif op=="add":
+            if vb==0:r=a;rw=app("add-rz",[a])
+            elif va==0:r=b;rw=app("add-lz",[b])
+            else:
+                i,j=va%2,vb%2;c=("add",a[1],b[1])
+                r=("b0",("s",c)) if i+j==2 else ("b1",c) if i+j==1 else ("b0",c)
+                rw=app("add-"+str(i)+str(j),[a[1],b[1]])
+        elif op=="mul":
+            need((va*vb).bit_length()<=256,"multiplication resource bound")
+            if vb==0:r=num(0);rw=app("mul-rz",[a])
+            elif va==0:r=num(0);rw=app("mul-lz",[b])
+            elif vb%2==0:r=("b0",("mul",a,b[1]));rw=app("mul-0",[a,b[1]])
+            else:r=("add",a,("b0",("mul",a,b[1])));rw=app("mul-1",[a,b[1]])
+        elif op=="sub":
+            if va>=vb:
+                r=num(va-vb);w,wp=self.norm(("add",b,r));need(w==a,"subtraction witness")
+                rw=app("sub-exact",[a,b,r],wp)
+            else:
+                d=num(vb-va-1);w,wp=self.norm(("add",a,("s",d)));need(w==b,"truncation witness")
+                rw=app("sub-less",[a,b,d],wp);r=num(0)
+        elif op=="pow":
+            need(vb<=256 and (va<=1 or va.bit_length()*vb<=256),"power resource bound")
+            if vb==0:r=num(1);rw=app("pow-zero",[a])
+            else:
+                p0=("pow",a,b[1]);sq=("mul",p0,p0)
+                r=("mul",a,sq) if vb%2 else sq
+                rw=app("pow-odd" if vb%2 else "pow-even",[a,b[1]])
+        else:raise Blocked("unsupported normalization "+op)
+        tail,q=self.norm(r)
+        return tail,self.emit(E(t,tail),self.eqt(t,r,tail,self.eqt(t,mid,r,p,rw),q))
+    def nat_equal(self,a,b):
+        if a==b:return self.eqr(a)
+        x,p=self.norm(a);y,q=self.norm(b)
+        need(x==y,"false Nat equality or unsupported conversion")
+        return self.eqt(a,x,b,p,self.eqs(b,y,q))
+    def equiv(self,a,b):
+        if a==b:return self.per(a)
+        need(a[0]==b[0] and len(a)==len(b),"nonconvertible proposition")
+        if a[0]=="=": ps=[self.nat_equal(x,y) for x,y in zip(a[1:],b[1:])]
+        elif a[0] in ("and","peq"):ps=[self.equiv(x,y) for x,y in zip(a[1:],b[1:])]
+        else:raise Blocked("unsupported proposition conversion")
+        return self.congr(a,b,ps)
+    def align(self,expected,actual,p):
+        return p if expected==actual else app("peq-mpr",[expected,actual],self.equiv(expected,actual),p)
+    def contextual(self,a,b,x,y,p,prop):
+        if a==b:return self.per(a) if prop else self.eqr(a)
+        if not prop and a==x and b==y:return p
+        need(a[0]==b[0] and len(a)==len(b) and len(a)>1,"nonstructural congrArg")
+        childprop=prop and a[0] in ("and","peq")
+        return self.congr(a,b,[self.contextual(i,j,x,y,p,childprop) for i,j in zip(a[1:],b[1:])])
+    def compile(self,i,expected):
+        s=self.s;h,a=s.head(i);k=s.name(h)
+        self.used[k]+=1
+        if k in ("Eq.refl","Eq.symm","Eq.trans"):
+            need(len(a)=={"Eq.refl":2,"Eq.symm":4,"Eq.trans":6}[k],"equality proof arity")
+            if s.const(a[0],"Nat",()) and s.levels_are(h,(1,)):
+                parse=self.nat; f=E; refl=self.eqr; sym=self.eqs; trans=self.eqt
+            elif s.sort(a[0],0) and s.levels_are(h,(0,)):
+                parse=self.formula; f=PE; refl=self.per; sym=self.pes; trans=self.pet
+            else:raise Blocked("equality proof type outside Nat/Prop")
+            x=parse(a[1])
+            if k=="Eq.refl":return self.align(expected,f(x,x),refl(x))
+            y=parse(a[2])
+            if k=="Eq.symm":return self.align(expected,f(y,x),sym(x,y,self.compile(a[3],f(x,y))))
+            z=parse(a[3]);return self.align(expected,f(x,z),trans(x,y,z,self.compile(a[4],f(x,y)),self.compile(a[5],f(y,z))))
+        if k=="And.intro" and len(a)==4 and s.levels_are(h,()):
+            p,q=self.formula(a[0]),self.formula(a[1])
+            return self.align(expected,C(p,q),app("and-i",[p,q],self.compile(a[2],p),self.compile(a[3],q)))
+        if k in ("And.left","And.right") and len(a)==3 and s.levels_are(h,()):
+            p,q=self.formula(a[0]),self.formula(a[1]);left=k=="And.left"
+            return self.align(expected,p if left else q,app("and-l" if left else "and-r",[p,q],self.compile(a[2],C(p,q))))
+        if k=="True.intro" and not a and s.levels_are(h,()):return self.align(expected,("true",),["true-i"])
+        if k in ("Eq.mpr","Eq.mp") and len(a)==4 and s.levels_are(h,(0,)):
+            p,q=self.formula(a[0]),self.formula(a[1]);e=self.compile(a[2],PE(p,q))
+            if k=="Eq.mp":p,q,e=q,p,self.pes(p,q,e)
+            return self.align(expected,p,app("peq-mpr",[p,q],e,self.compile(a[3],q)))
+        if k=="id" and len(a)==2 and s.levels_are(h,(0,)):
+            p=self.formula(a[0]);return self.align(expected,p,self.compile(a[1],p))
+        if k=="congrArg" and len(a)==6 and s.const(a[0],"Nat",()):
+            isprop=s.sort(a[1],0)
+            need((isprop and s.levels_are(h,(1,0))) or (s.const(a[1],"Nat",()) and s.levels_are(h,(1,1))),"congrArg codomain")
+            lam=s.node(a[4]);need(lam[0]=="lam" and s.const(lam[1],"Nat",()),"unsupported congrArg binder")
+            x,y=self.nat(a[2]),self.nat(a[3]);eq=self.compile(a[5],E(x,y))
+            parse=self.formula if isprop else self.nat
+            p,q=parse(lam[2],x),parse(lam[2],y)
+            return self.align(expected,(PE if isprop else E)(p,q),self.contextual(p,q,x,y,eq,isprop))
+        if h[0]=="const" and not a and s.levels_are(h,()) and h[1] in s.decls:
+            f,p=self.theorem(h[1]);return self.align(expected,f,p)
+        raise Blocked("unsupported proof head: "+k)
+    def theorem(self,name):
+        if name in self.memo:return self.memo[name]
+        if name in self.failures:raise Blocked(self.failures[name])
+        need(name not in self.active,"recursive theorem reference")
+        self.active.add(name)
+        try:
+            k,t,v,ls=self.s.decls[name]
+            need(k=="thm" and v is not None and not ls,"not a closed monomorphic theorem with proof")
+            f=self.formula(t)
+            proof=self.compile(v,f)
+            p=self.emit(f,proof)
+            self.memo[name]=(f,p)
+            return f,p
+        except (Blocked,RecursionError) as e:
+            self.failures[name]=str(e);raise Blocked(str(e))
+        finally:self.active.remove(name)
+    def database(self):return self.header+"\n"+"\n".join(self.lines)+"\n"
+
+def base_header():
+    full=(ROOT/"strict/metamath/rovgrid-arithmetic.mm").read_text()
+    need("calc-1 $p" in full,"arithmetic base boundary")
+    return full.split("calc-1 $p",1)[0]
+def main():
+    p=argparse.ArgumentParser();p.add_argument("export_dir",type=pathlib.Path);p.add_argument("out",type=pathlib.Path);args=p.parse_args()
+    src,out=args.export_dir,args.out;out.mkdir(parents=True,exist_ok=True)
+    scope=read_json(src/"scope.json");cov=read_json(src/"coverage.json")
+    need(len(scope)==cov["module_count"]==226,"wrong module scope")
+    roots=[];seen_modules=set()
+    for line in (src/"export.log").open():
+        if line.startswith("MODULE|"):seen_modules.add(line.strip().split("|",1)[1])
+        if line.startswith("ROOT|"):roots.append(json.loads(line.split("|",1)[1]))
+    need(seen_modules==set(scope),"module manifest mismatch")
+    need(len(roots)==cov["root_occurrences"] and all(r["identity_verified"] is True for r in roots),"root identity mismatch")
+    need(sorted([r["module"],r["display"]] for r in roots if r["audited"])==cov["audited_rows"],"audited rows mismatch")
+    need(len(cov["audited_rows"])==8245,"wrong audited row count")
+    store=Store()
+    for i,line in enumerate((src/"export.ndjson").open()):
+        store.ingest(json.loads(line))
+        if i and i%1000000==0:print("PARSED_RECORDS",i,flush=True)
+    need(len(store.decls)==cov["exported_declarations"],"declaration count mismatch")
+    need(all(tuple(r["name"]) in store.decls for r in roots),"missing source root")
+    c=Compiler(store,base_header()); rows=[];translated=[];blocked=collections.Counter()
+    for root in roots:
+        name=tuple(root["name"]);k=store.decls[name][0]
+        r={**root,"declaration_kind":k}
+        if not root["audited"]:
+            r["status"]="NONPROOF_DECLARATION_NOT_TRANSLATED"
+        else:
+            try:
+                f,p=c.theorem(name)
+                r.update(status="CLOSED_FRAGMENT_PROOF",mm_label=p[0],target=flat(f))
+                translated.append(r)
+            except Blocked as e:
+                reason=str(e);blocked[reason]+=1
+                r.update(status="BLOCKED",reason=reason)
+        rows.append(r)
+    summary={"source_commit":(src/"commit.txt").read_text().strip(),
+             "modules":len(scope),"root_occurrences":len(roots),
+             "exported_declarations":len(store.decls),"audited_rows":len(cov["audited_rows"]),
+             "closed_fragment_rows":len(translated),"closed_fragment_unique":len({tuple(r["name"]) for r in translated}),
+             "blocked_audited_rows":sum(blocked.values()),
+             "nonproof_root_occurrences":sum(not r["audited"] for r in roots),
+             "proof_steps_generated":len(c.lines),"blocked_reasons":blocked,
+             "proof_heads_encountered":c.used,"full_semantic_correspondence":False,"full_corpus_status":"BLOCKED"}
+    need(summary["closed_fragment_rows"]+summary["blocked_audited_rows"]==summary["audited_rows"],"incomplete audited partition")
+    (out/"rows.json").write_text(json.dumps(rows,ensure_ascii=True,indent=2)+"\n")
+    (out/"summary.json").write_text(json.dumps(summary,indent=2)+"\n")
+    print(json.dumps(summary,indent=2),flush=True)
+    need(bool(translated),"no actual source proof translated")
+    good=c.database()
+    (out/"translated.mm").write_text(good)
+    # Append a false Nat equality using an actual source proof label.
+    chosen=next((r for r in translated if r["target"].startswith("= ")),None)
+    need(chosen is not None,"no translated Nat equality for negative control")
+    (out/"invalid.mm").write_text(good+"mm-negative $p |- = z b1 z $= "+chosen["mm_label"]+" $.\n")
+    (out/"negative-control.json").write_text(json.dumps(chosen,indent=2)+"\n")
+if __name__=="__main__":main()

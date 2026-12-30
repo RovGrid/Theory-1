@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+from pathlib import Path
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from closed_nat import Store,Compiler,Blocked,num,E,base_header
+s=Store(); s.levels[1]=("succ",0)
+def node(t):
+    i=len(s.exprs);s.exprs[i]=t;return i
+nat=node(("const",("Nat",),()))
+eq=node(("const",("Eq",),(1,)))
+refl=node(("const",("Eq","refl"),(1,)))
+add=node(("const",("Nat","add"),()))
+def ap(f,*a):
+    for x in a:f=node(("app",f,x))
+    return f
+two=node(("natVal","2"));three=node(("natVal","3"));five=node(("natVal","5"));six=node(("natVal","6"))
+sum23=ap(add,two,three)
+good=ap(eq,nat,sum23,five);bad=ap(eq,nat,sum23,six);pr=ap(refl,nat,five)
+s.decls[("test","good")]=("thm",good,pr,())
+s.decls[("test","bad")]=("thm",bad,pr,())
+s.decls[("test","axiom")]=("axiom",good,None,())
+s.decls[("test","binder")]=("thm",node(("forallE",nat,good)),pr,())
+c=Compiler(s,base_header())
+f,p=c.theorem(("test","good"))
+assert f==E(("add",num(2),num(3)),num(5)) and len(p)==1
+for name in ("bad","axiom","binder"):
+    try:c.theorem(("test",name))
+    except Blocked:pass
+    else:raise AssertionError("accepted unsupported/false proof "+name)
+for t,n in [(("sub",num(2),num(3)),0),(("sub",num(9),num(3)),6),(("pow",num(3),num(4)),81)]:
+    r,p=c.norm(t);assert r==num(n)
+out=Path("mm-preflight");out.mkdir(exist_ok=True)
+(out/"translated.mm").write_text(c.database())
+(out/"invalid.mm").write_text(c.database()+"mm-negative $p |- = z b1 z $= "+c.memo[("test","good")][1][0]+" $.\n")
+print("SYNTHETIC_COMPILER_CONTROLS_PASS")
