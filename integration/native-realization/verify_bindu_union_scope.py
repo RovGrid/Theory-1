@@ -47,7 +47,18 @@ assert len(base225)==8224,len(base225)
 assert hashlib.sha256(json.dumps(base225,ensure_ascii=True,separators=(',',':')).encode()).hexdigest()=='69a3891496092299977bf93ad6aca514a4a77725e62b753ff1c16b8455d64ae4'
 new_names={'source_indistinguishable','source_not_injective','same_equivalence','source_factors','refinement_preserves','selection_agrees','selection_iff','distinct_selections_same_source','bool_source_not_injective','normalization_invariant','distinct_cardinalities_same_normalization'}
 assert {'ROVGRID.BinduPossibilityView.'+n for n in new_names}<={r[1] for r in rows if r[0]=='BinduPossibilityView'}
+prefix='ROVGRID.BinduPossibilityView.'
+expected_generated={'CountRatio.mk.sizeOf_spec','CountRatio.mk.injEq','CountRatio.bounded','CountRatio.whole_pos','CountRatio.mk.inj','Selected.mk.sizeOf_spec','Selected.unique','Selected.admissible','Selected.mk.injEq','Selected.mk.inj'}
+actual={}
 for line in lines:
     if line.startswith('ROW|BinduPossibilityView|'):
-        assert line.rsplit('|',1)[1].strip()=='[]',line
+        _,_,name,axioms=line.split('|',3)
+        assert name.startswith(prefix) and name not in actual,line
+        actual[name]=axioms.strip()
+assert set(actual)=={prefix+n for n in new_names|expected_generated},actual
+for name,axioms in actual.items():
+    # Lean prints Array Name as #[], not []. The only two nonempty
+    # axiom arrays observed are generated constructor injectivity iff lemmas.
+    allowed='#['+'propext'+']' if name in {prefix+'CountRatio.mk.injEq',prefix+'Selected.mk.injEq'} else '#[]'
+    assert axioms==allowed,(name,axioms,allowed)
 print('EXACT_225_ROWS PASS; 11 NAMED BINDU THEOREMS AXIOM FREE')
