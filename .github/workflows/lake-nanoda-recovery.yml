@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Download original immutable Lake export
         uses: actions/download-artifact@v4
         with:
@@ -28,6 +29,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p evidence
+          git rev-parse HEAD > evidence/recovery-commit.txt
+          git cat-file -e 505df081385e807ac748472f074f03efe01e3c8d^{commit}
+          cp input-export/{commit.txt,scope.json,export.sha256,checker-sha256.txt} evidence/
           sudo apt-get update
           sudo apt-get install -y bubblewrap zstd
           curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
