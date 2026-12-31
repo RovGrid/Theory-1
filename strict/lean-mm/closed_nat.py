@@ -86,6 +86,7 @@ def value(t):
         if v is not None:return 2*v+(t[0]=="b1")
     return None
 def flat(t):
+    if t[0]=="var":return t[1]
     return " ".join([t[0]]+[flat(a) for a in t[1:]])
 def E(a,b):return ("=",a,b)
 def PE(a,b):return ("peq",a,b)
@@ -93,6 +94,9 @@ def C(a,b):return ("and",a,b)
 ARITH={"primeCount":"t-count","units":"t-units","z":"tz","b0":"tb0","b1":"tb1","s":"ts","add":"ta","mul":"tmul","sub":"t-sub","pow":"t-pow"}
 PROP={"=":"w-eq","and":"w-and","peq":"w-peq","true":"w-true"}
 def syn(t):
+    if t[0]=="var":
+        need(t[1] in ("x","y","u","v"),"unknown universal variable")
+        return ["v"+t[1]]
     return sum((syn(x) for x in t[1:]),[])+[(ARITH|PROP)[t[0]]]
 def app(label,ts,*ps):return sum((syn(t) for t in ts),[])+sum((list(p) for p in ps),[])+[label]
 
@@ -182,6 +186,7 @@ class Compiler:
         self.lines=[]; self.memo={}; self.active=set(); self.failures={}; self.proof_count=0
         self.used=collections.Counter()
         self.norm_cache={};self.expansions={};self.expanding=set();self.samples={}
+        self.universal_memo={};self.universal_active=set();self.universal_failures={}
     def emit(self,f,proof):
         need(len(proof)<=50000,"proof size resource bound")
         label="mm-proof-"+str(len(self.lines)+1)
@@ -507,6 +512,96 @@ class Compiler:
         if h[0]=="const" and not a and s.levels_are(h,()) and h[1] in s.decls:
             f,p=self.theorem(h[1]);return self.align(expected,f,p)
         raise Blocked("unsupported proof head: "+k)
+
+    # Conservative first-order fragment: up to four universal Nat binders,
+    # no dependent types or proof assumptions. Existing floating hypotheses
+    # encode the implicit universal variables. No new target axioms.
+    def universal_theorem(self,name):
+        if name in self.universal_memo:return self.universal_memo[name]
+        if name in self.universal_failures:raise Blocked(self.universal_failures[name])
+        need(name not in self.universal_active,"recursive universal theorem")
+        self.universal_active.add(name)
+        try:
+            s=self.s
+            k,t,b,ls=s.decls[name]
+            need(k=="thm" and b is not None and not ls,"unsupported universal declaration")
+            binders=[]
+            while s.node(t)[0]=="forallE":
+                _,ty,t=s.node(t)
+                lam=s.node(b)
+                need(len(binders)<4 and s.const(ty,"Nat",()),"non-Nat or excessive universal binders")
+                need(lam[0]=="lam" and s.const(lam[1],"Nat",()),"universal proof is not a matching Nat lambda")
+                binders.append(("var",("x","y","u","v")[len(binders)]))
+                b=lam[2]
+            need(bool(binders),"no universal binders")
+            f=self.formula(t,list(reversed(binders)))
+            proof=self.universal_proof(b,f,list(reversed(binders)))
+            need(len(proof)<=50000,"universal proof size resource bound")
+            label="mm-universal-"+str(len(self.lines)+1)
+            self.lines.append(label+" $p |- "+flat(f)+" $= "+" ".join(proof)+" $.")
+            result=(f,label,tuple(binders))
+            self.universal_memo[name]=result
+            return result
+        except (Blocked,RecursionError) as e:
+            self.universal_failures[name]=str(e);raise Blocked(str(e))
+        finally:self.universal_active.remove(name)
+    @staticmethod
+    def universal_vars(t):
+        if t[0]=="var":return {t[1]}
+        out=set()
+        for child in t[1:]:out.update(Compiler.universal_vars(child))
+        return out
+    @staticmethod
+    def universal_subst(t,sub):
+        if t[0]=="var":return sub[t[1]]
+        return (t[0],)+tuple(Compiler.universal_subst(child,sub) for child in t[1:])
+    def universal_proof(self,i,expected,context):
+        s=self.s;h,a=s.head(i);k=s.name(h)
+        def nat(j):return self.nat(j,context)
+        def form(j):return self.formula(j,context)
+        def exact(actual,proof):
+            need(expected==actual,"universal conclusion mismatch")
+            return proof
+        def rec(j,f):return self.universal_proof(j,f,context)
+        if k in ("Eq.refl","Eq.symm","Eq.trans"):
+            need(len(a)=={"Eq.refl":2,"Eq.symm":4,"Eq.trans":6}[k],"universal equality proof arity")
+            if s.const(a[0],"Nat",()) and s.levels_are(h,(1,)):
+                parse,f,refl,sym,trans=nat,E,self.eqr,self.eqs,self.eqt
+            elif s.sort(a[0],0) and s.levels_are(h,(1,)):
+                parse,f,refl,sym,trans=form,PE,self.per,self.pes,self.pet
+            else:raise Blocked("universal equality type unsupported")
+            x=parse(a[1])
+            if k=="Eq.refl":return exact(f(x,x),refl(x))
+            y=parse(a[2])
+            if k=="Eq.symm":return exact(f(y,x),sym(x,y,rec(a[3],f(x,y))))
+            z=parse(a[3])
+            return exact(f(x,z),trans(x,y,z,rec(a[4],f(x,y)),rec(a[5],f(y,z))))
+        if k=="And.intro" and len(a)==4 and s.levels_are(h,()):
+            p,q=form(a[0]),form(a[1])
+            return exact(C(p,q),app("and-i",[p,q],rec(a[2],p),rec(a[3],q)))
+        if k in ("And.left","And.right") and len(a)==3 and s.levels_are(h,()):
+            p,q=form(a[0]),form(a[1]);left=k=="And.left"
+            return exact(p if left else q,app("and-l" if left else "and-r",[p,q],rec(a[2],C(p,q))))
+        if k=="True.intro" and not a and s.levels_are(h,()):return exact(("true",),["true-i"])
+        if k in ("Eq.mpr","Eq.mp") and len(a)==4 and s.levels_are(h,(0,)):
+            p,q=form(a[0]),form(a[1]);e=rec(a[2],PE(p,q))
+            if k=="Eq.mp":p,q,e=q,p,self.pes(p,q,e)
+            return exact(p,app("peq-mpr",[p,q],e,rec(a[3],q)))
+        if k=="id" and len(a)==2 and s.levels_are(h,(0,)):
+            p=form(a[0]);return exact(p,rec(a[1],p))
+        if h[0]=="const" and s.levels_are(h,()) and h[1] in s.decls:
+            if not a:
+                f,p=self.theorem(h[1])
+                return exact(f,p)
+            f,label,binders=self.universal_theorem(h[1])
+            need(len(a)==len(binders),"universal application arity")
+            sub={v[1]:nat(j) for v,j in zip(binders,a)}
+            actual=self.universal_subst(f,sub)
+            used=self.universal_vars(f)
+            syntax=sum((syn(sub[v]) for v in ("x","y","u","v") if v in used),[])
+            return exact(actual,syntax+[label])
+        raise Blocked("unsupported universal proof head: "+k)
+
     def theorem(self,name):
         if name in self.memo:return self.memo[name]
         if name in self.failures:raise Blocked(self.failures[name])
@@ -529,7 +624,49 @@ def base_header():
     full=(ROOT/"strict/metamath/rovgrid-arithmetic.mm").read_text()
     need("calc-1 $p" in full,"arithmetic base boundary")
     return full.split("calc-1 $p",1)[0]
+
+def universal_selftest():
+    s=Store();s.levels[1]=("succ",0)
+    def node(e):
+        j=len(s.exprs);s.exprs[j]=e;return j
+    def ap(f,*args):
+        for a in args:f=node(("app",f,a))
+        return f
+    nat=node(("const",("Nat",),()))
+    eq=node(("const",("Eq",),(1,)))
+    refl=node(("const",("Eq","refl"),(1,)))
+    x=node(("bvar",0));y=node(("bvar",1))
+    def pi(t):return node(("forallE",nat,t))
+    def lam(t):return node(("lam",nat,t))
+    good=("universal_test","good")
+    bad=("universal_test","bad")
+    wrong=("universal_test","wrong_binder")
+    s.decls[good]=("thm",pi(ap(eq,nat,x,x)),lam(ap(refl,nat,x)),())
+    s.decls[bad]=("thm",pi(pi(ap(eq,nat,x,y))),lam(lam(ap(refl,nat,x))),())
+    s.decls[wrong]=("thm",pi(ap(eq,nat,x,x)),ap(refl,nat,x),())
+    c=Compiler(s,base_header())
+    f,label,binders=c.universal_theorem(good)
+    need(f==E(("var","x"),("var","x")) and binders==(("var","x"),),"universal selftest target")
+    need(c.lines[-1]==label+" $p |- = x x $= vx refl $.","universal selftest proof")
+    for n in (bad,wrong):
+        try:c.universal_theorem(n)
+        except Blocked:pass
+        else:raise AssertionError("accepted invalid universal proof")
+    # Add the positive open proof to both independent preflight databases.
+    pre=pathlib.Path("mm-preflight")
+    if (pre/"translated.mm").is_file() and (pre/"invalid.mm").is_file():
+        for filename in ("translated.mm","invalid.mm"):
+            p=pre/filename;data=p.read_text()
+            extra="\n".join(c.lines)+"\n"
+            if filename=="invalid.mm":
+                marker=data.index("mm-negative $p")
+                data=data[:marker]+extra+data[marker:]
+            else:data+=extra
+            p.write_text(data)
+    print("UNIVERSAL_NAT_POSITIVE_AND_NEGATIVE_PREFLIGHT_PASS",flush=True)
+
 def main():
+    universal_selftest()
     p=argparse.ArgumentParser();p.add_argument("export_dir",type=pathlib.Path);p.add_argument("out",type=pathlib.Path);args=p.parse_args()
     src,out=args.export_dir,args.out;out.mkdir(parents=True,exist_ok=True)
     import coverage_gate as gate
@@ -559,8 +696,15 @@ def main():
             r.update(status="BLOCKED",reason="missing declaration correspondence for "+k)
         else:
             try:
-                f,p=c.theorem(name)
-                r.update(status="CLOSED_FRAGMENT_PROOF",mm_label=p[0],target=flat(f))
+                kind,typ,body,ls=store.decls[name]
+                if store.node(typ)[0]=="forallE":
+                    f,label,binders=c.universal_theorem(name)
+                    r.update(status="DEPENDENT_PROOF",mm_label=label,target=flat(f),
+                             interpretation="implicit-universal-Nat-only",
+                             binder_context=[v[1] for v in binders])
+                else:
+                    f,p=c.theorem(name)
+                    r.update(status="CLOSED_FRAGMENT_PROOF",mm_label=p[0],target=flat(f))
                 translated.append(r)
             except Blocked as e:
                 reason=str(e);blocked[reason]+=1
@@ -571,12 +715,14 @@ def main():
              "blocked_nonproof_rows":sum(not r["audited"] and r["status"]=="BLOCKED" for r in rows),
              "modules":len(scope),"root_occurrences":len(roots),
              "exported_declarations":len(store.decls),"audited_rows":len(cov["audited_rows"]),
-             "closed_fragment_rows":len(translated),"closed_fragment_unique":len({tuple(r["name"]) for r in translated}),
+             "closed_fragment_rows":sum(r["status"]=="CLOSED_FRAGMENT_PROOF" for r in translated),
+             "closed_fragment_unique":len({tuple(r["name"]) for r in translated if r["status"]=="CLOSED_FRAGMENT_PROOF"}),
+             "dependent_proof_rows":sum(r["status"]=="DEPENDENT_PROOF" for r in translated),
              "blocked_audited_rows":sum(blocked.values()),
              "nonproof_root_occurrences":sum(not r["audited"] for r in roots),
              "proof_steps_generated":len(c.lines),"blocked_reasons":blocked,
              "proof_heads_encountered":c.used,"full_semantic_correspondence":False,"full_corpus_status":"BLOCKED"}
-    need(summary["closed_fragment_rows"]+summary["blocked_audited_rows"]==summary["audited_rows"],"incomplete audited partition")
+    need(summary["closed_fragment_rows"]+summary["dependent_proof_rows"]+summary["blocked_audited_rows"]==summary["audited_rows"],"incomplete audited partition")
     (out/"unit-trace.json").write_text(json.dumps(c.units.trace,indent=2))
     (out/"rows.json").write_text(json.dumps(rows,ensure_ascii=True,indent=2)+"\n")
     (out/"summary.json").write_text(json.dumps(summary,indent=2)+"\n")
@@ -588,7 +734,7 @@ def main():
     good=c.database()
     (out/"translated.mm").write_text(good)
     # Append a false Nat equality using an actual source proof label.
-    chosen=next((r for r in translated if r["target"].startswith("= ")),None)
+    chosen=next((r for r in translated if r["status"]=="CLOSED_FRAGMENT_PROOF" and r["target"].startswith("= ")),None)
     need(chosen is not None,"no translated Nat equality for negative control")
     (out/"invalid.mm").write_text(good+"mm-negative $p |- = z b1 z $= "+chosen["mm_label"]+" $.\n")
     (out/"negative-control.json").write_text(json.dumps(chosen,indent=2)+"\n")
