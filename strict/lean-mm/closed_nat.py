@@ -190,7 +190,7 @@ class Compiler:
         self.used=collections.Counter()
         self.norm_cache={};self.expansions={};self.expanding=set();self.samples={}
         self.universal_memo={};self.universal_active=set();self.universal_failures={}
-        self.universal_scope_serial=0;self.binder_blockers=collections.Counter();self.binder_examples={};self.lambda_examples={};self.current_root=None
+        self.universal_scope_serial=0;self.binder_blockers=collections.Counter();self.binder_examples={};self.lambda_examples={};self.current_root=None;self.finite_budget=0;self.finite_trace={};self.finite_samples={}
     def emit(self,f,proof):
         need(len(proof)<=50000,"proof size resource bound")
         label="mm-proof-"+str(len(self.lines)+1)
@@ -211,8 +211,15 @@ class Compiler:
         context = [] if hole is None else hole if isinstance(hole, list) else [hole]
         if h[0]=="bvar":
             need(not a and 0<=h[1]<len(context),"unsupported bound variable")
-            need(context[h[1]][0] not in ("hyp","pvar"),"non-Nat bound variable")
+            need(context[h[1]][0] not in ("hyp","pvar","fin"),"non-Nat bound variable")
             return context[h[1]]
+        if k=="Fin.val" and len(a)==2 and s.levels_are(h,()):
+            n=self.finite_size_value(a[0],context)
+            return self.fin_value(a[1],n,context)
+        if h[0]=="proj" and not a and h[1]==("Fin",) and h[2]==0:
+            q=s.node(h[3])
+            need(q[0]=="bvar" and 0<=q[1]<len(context) and context[q[1]][0]=="fin","untyped Fin projection")
+            return context[q[1]][2]
         if h[0]=="letE" and not a:
             need(s.const(h[1],"Nat",()),"unsupported let type")
             val=self.nat(h[2],context)
@@ -274,6 +281,48 @@ class Compiler:
                         return t
                     finally:self.expanding.remove(h[1])
         raise Blocked("unsupported Nat term: "+k)
+    def finite_size_value(self,i,context):
+        t=self.nat(i,context)
+        # Normalize the explicit bound using the existing arithmetic proof
+        # generator. Never infer a finite domain from the theorem name.
+        r,p=self.norm(t)
+        n=value(r)
+        need(n is not None and 0<=n<=256,"finite domain resource bound")
+        return n
+    def finite_domain(self,i,context):
+        h,a=self.s.head(i)
+        need(self.s.name(h)=="Fin" and self.s.levels_are(h,()) and len(a)==1,"unsupported finite domain")
+        return self.finite_size_value(a[0],context)
+    def fin_value(self,i,n,context):
+        s=self.s;h,a=s.head(i)
+        if h[0]=="bvar" and not a:
+            need(0<=h[1]<len(context),"unbound Fin variable")
+            q=context[h[1]]
+            need(q[0]=="fin" and q[1]==n,"Fin variable domain mismatch")
+            return q[2]
+        if s.name(h)=="Fin.mk" and s.levels_are(h,()) and len(a)==3:
+            need(self.finite_size_value(a[0],context)==n,"Fin constructor domain mismatch")
+            t=self.nat(a[1],context);v,p=self.norm(t);k=value(v)
+            need(k is not None and 0<=k<n,"Fin constructor outside domain")
+            return v
+        key=s.name(h)
+        if key not in self.finite_samples:self.finite_samples[key]=self.describe(i,5)
+        raise Blocked("unsupported Fin value: "+key)
+    def finite_formula(self,i,context,depth=0):
+        s=self.s;h=s.node(i)
+        need(depth<=8,"finite quantifier nesting bound")
+        if h[0]!="forallE":
+            self.finite_budget+=1
+            need(self.finite_budget<=512,"finite case resource bound")
+            return self.formula(i,context)
+        n=self.finite_domain(h[1],context)
+        cases=[self.finite_formula(h[2],[("fin",n,num(k))]+context,depth+1) for k in range(n)]
+        def combine(xs):
+            if not xs:return ("true",)
+            if len(xs)==1:return xs[0]
+            m=len(xs)//2
+            return C(combine(xs[:m]),combine(xs[m:]))
+        return combine(cases)
     def formula(self,i,hole=None):
         s=self.s;h,a=s.head(i);k=s.name(h)
         context=[] if hole is None else hole if isinstance(hole,list) else [hole]
@@ -283,6 +332,10 @@ class Compiler:
         if h[0]=="letE" and not a and s.const(h[1],"Nat",()):
             return self.formula(h[3],[self.nat(h[2],context)]+context)
         if k=="Eq" and len(a)==3:
+            th,ta=s.head(a[0])
+            if s.name(th)=="Fin" and s.levels_are(h,(1,)):
+                n=self.finite_domain(a[0],context)
+                return E(self.fin_value(a[1],n,context),self.fin_value(a[2],n,context))
             if s.const(a[0],"Nat",()) and s.levels_are(h,(1,)):return E(self.nat(a[1],hole),self.nat(a[2],hole))
             if s.sort(a[0],0) and s.levels_are(h,(1,)):return PE(self.formula(a[1],hole),self.formula(a[2],hole))
             raise Blocked("equality outside Nat/Prop")
@@ -411,10 +464,48 @@ class Compiler:
             self.sample("decide-instance",instance);raise Blocked("unrecognized Nat equality decision instance: "+ik)
         need(tuple(self.nat(x) for x in operands)==p[1:],"decision operands disagree with proposition")
     def prove_decided(self,p):
+        if p[0]=="true":return ["true-i"]
+        if p[0]=="ltN":
+            a,pa=self.norm(p[1]);b,pb=self.norm(p[2])
+            # Only exact normalized endpoints are accepted here. No
+            # unproved substitution rule is added to the target calculus.
+            need(a==p[1] and b==p[2],"nonliteral finite order endpoints")
+            gap=value(b)-value(a)
+            need(gap>0,"false finite order")
+            return self.units.lt(a,b,gap)
         if p[0]=="=": return self.nat_equal(p[1],p[2])
         if p[0]=="and":
             return app("and-i",list(p[1:]),self.prove_decided(p[1]),self.prove_decided(p[2]))
         raise Blocked("unsupported proved decision")
+    def finite_decision(self,i,typ):
+        s=self.s;h,a=s.head(i)
+        need(s.name(h)=="of_decide_eq_true" and s.levels_are(h,()) and len(a)==3 and a[0]==typ,"not an exact finite decide proof")
+        ty=s.node(typ);need(ty[0]=="forallE","missing finite binder")
+        n=self.finite_domain(ty[1],[])
+        ih,ia=s.head(a[1])
+        need(s.name(ih)=="Nat.decidableForallFin" and s.levels_are(ih,()) and len(ia)==3,"unrecognized finite decision instance")
+        need(self.finite_size_value(ia[0],[])==n,"decision domain mismatch")
+        pred=s.node(ia[1])
+        need(pred[0]=="lam" and pred[1]==ty[1] and pred[2]==ty[2],"finite decision predicate mismatch")
+        self.check_true_witness(a)
+        self.finite_budget=0
+        f=self.finite_formula(typ,[])
+        # Re-prove every member of the finite domain independently in MM.
+        # A positive Lean decision alone never creates a target assertion.
+        p=self.prove_decided(f)
+        return f,p,self.finite_budget
+    def check_true_witness(self,a):
+        s=self.s
+        def is_decide(x):
+            dh,da=s.head(x)
+            return s.name(dh) in ("decide","Decidable.decide") and s.levels_are(dh,()) and da==a[:2]
+        witness=a[2];wh,wa=s.head(witness)
+        if s.name(wh)=="id" and s.levels_are(wh,(0,)) and len(wa)==2:
+            eh,ea=s.head(wa[0])
+            need(s.name(eh)=="Eq" and s.levels_are(eh,(1,)) and len(ea)==3 and s.const(ea[0],"Bool",()) and is_decide(ea[1]) and s.const(ea[2],"Bool.true",()),"unrecognized decision wrapper type")
+            witness=wa[1];wh,wa=s.head(witness)
+        need(s.name(wh)=="Eq.refl" and s.levels_are(wh,(1,)) and len(wa)==2 and s.const(wa[0],"Bool",()),"unsupported decide witness")
+        need(s.const(wa[1],"Bool.true",()) or is_decide(wa[1]),"unrecognized Bool reflexivity witness")
     def decide_eq_true(self,i,a,h,expected):
         s=self.s;self.sample("of_decide_eq_true",i)
         need(len(a)==3 and s.levels_are(h,()),"unsupported decide application")
@@ -832,6 +923,23 @@ def universal_selftest():
     try:c.compile(ap(zl,two),("ltN",num(2),num(0)))
     except Blocked:pass
     else:raise AssertionError("accepted false order conclusion")
+    # Three cases, each explicitly proved, plus an adversarial false case.
+    fin=node(("const",("Fin",),()))
+    fval=node(("const",("Fin","val"),()))
+    three=node(("natVal","3"))
+    domain=ap(fin,three)
+    expr=ap(fval,three,x)
+    formula=ap(eq,nat,expr,expr)
+    quant=node(("forallE",domain,formula))
+    c.finite_budget=0
+    f=c.finite_formula(quant,[])
+    need(c.finite_budget==3,"finite case count")
+    c.emit(f,c.prove_decided(f))
+    falsequant=node(("forallE",domain,ap(eq,nat,expr,zero)))
+    c.finite_budget=0
+    try:c.prove_decided(c.finite_formula(falsequant,[]))
+    except Blocked:pass
+    else:raise AssertionError("accepted false finite quantifier")
     # Add the positive open proof to both independent preflight databases.
     pre=pathlib.Path("mm-preflight")
     if (pre/"translated.mm").is_file() and (pre/"invalid.mm").is_file():
@@ -887,7 +995,12 @@ def main():
         else:
             try:
                 kind,typ,body,ls=store.decls[name]
-                if store.node(typ)[0]=="forallE":
+                if store.node(typ)[0]=="forallE" and store.name(store.head(body)[0])=="of_decide_eq_true" and store.name(store.head(store.node(typ)[1])[0])=="Fin" and kind=="thm" and not ls:
+                    f,p,case_count=c.finite_decision(body,typ)
+                    label=c.emit(f,p)[0]
+                    r.update(status="CLOSED_FRAGMENT_PROOF",mm_label=label,target=flat(f),
+                             interpretation="exhaustive-closed-Fin-conjunction",finite_cases=case_count)
+                elif store.node(typ)[0]=="forallE":
                     f,label,binders=c.universal_theorem(name)
                     r.update(status="DEPENDENT_PROOF",mm_label=label,target=flat(f),
                              interpretation="implicit-universal-Nat-Prop-and-explicit-premises",
@@ -911,7 +1024,7 @@ def main():
              "blocked_audited_rows":sum(blocked.values()),
              "nonproof_root_occurrences":sum(not r["audited"] for r in roots),
              "proof_steps_generated":len(c.lines),"blocked_reasons":blocked,
-             "proof_heads_encountered":c.used,"binder_blockers":c.binder_blockers,"binder_examples":c.binder_examples,"lambda_examples":c.lambda_examples,"full_semantic_correspondence":False,"full_corpus_status":"BLOCKED"}
+             "proof_heads_encountered":c.used,"binder_blockers":c.binder_blockers,"binder_examples":c.binder_examples,"lambda_examples":c.lambda_examples,"finite_samples":c.finite_samples,"full_semantic_correspondence":False,"full_corpus_status":"BLOCKED"}
     need(summary["closed_fragment_rows"]+summary["dependent_proof_rows"]+summary["blocked_audited_rows"]==summary["audited_rows"],"incomplete audited partition")
     (out/"unit-trace.json").write_text(json.dumps(c.units.trace,indent=2))
     (out/"rows.json").write_text(json.dumps(rows,ensure_ascii=True,indent=2)+"\n")
