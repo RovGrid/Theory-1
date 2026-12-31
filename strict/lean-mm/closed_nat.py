@@ -995,7 +995,7 @@ def main():
         else:
             try:
                 kind,typ,body,ls=store.decls[name]
-                if store.node(typ)[0]=="forallE" and store.name(store.head(body)[0])=="of_decide_eq_true" and store.name(store.head(store.node(typ)[1])[0])=="Fin" and kind=="thm" and not ls:
+                if kind=="thm" and body is not None and not ls and store.node(typ)[0]=="forallE" and store.name(store.head(body)[0])=="of_decide_eq_true" and store.name(store.head(store.node(typ)[1])[0])=="Fin":
                     f,p,case_count=c.finite_decision(body,typ)
                     label=c.emit(f,p)[0]
                     r.update(status="CLOSED_FRAGMENT_PROOF",mm_label=label,target=flat(f),
