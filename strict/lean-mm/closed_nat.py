@@ -457,6 +457,9 @@ def base_header():
 def main():
     p=argparse.ArgumentParser();p.add_argument("export_dir",type=pathlib.Path);p.add_argument("out",type=pathlib.Path);args=p.parse_args()
     src,out=args.export_dir,args.out;out.mkdir(parents=True,exist_ok=True)
+    import coverage_gate as gate
+    need((src/'commit.txt').read_text().strip()==gate.SOURCE,"wrong source commit")
+    need(gate.digest(src/'export.ndjson')==gate.RAW,"wrong export digest")
     scope=read_json(src/"scope.json");cov=read_json(src/"coverage.json")
     need(len(scope)==cov["module_count"]==226,"wrong module scope")
     roots=[];seen_modules=set()
@@ -474,11 +477,11 @@ def main():
     need(len(store.decls)==cov["exported_declarations"],"declaration count mismatch")
     need(all(tuple(r["name"]) in store.decls for r in roots),"missing source root")
     c=Compiler(store,base_header()); rows=[];translated=[];blocked=collections.Counter()
-    for root in roots:
+    for occurrence,root in enumerate(roots):
         name=tuple(root["name"]);k=store.decls[name][0]
-        r={**root,"declaration_kind":k}
+        r={**root,"declaration_kind":k,"occurrence":occurrence}
         if not root["audited"]:
-            r["status"]="NONPROOF_DECLARATION_NOT_TRANSLATED"
+            r.update(status="BLOCKED",reason="missing declaration correspondence for "+k)
         else:
             try:
                 f,p=c.theorem(name)
@@ -489,6 +492,8 @@ def main():
                 r.update(status="BLOCKED",reason=reason)
         rows.append(r)
     summary={"source_commit":(src/"commit.txt").read_text().strip(),
+             "export_sha256":gate.RAW,
+             "blocked_nonproof_rows":sum(not r["audited"] and r["status"]=="BLOCKED" for r in rows),
              "modules":len(scope),"root_occurrences":len(roots),
              "exported_declarations":len(store.decls),"audited_rows":len(cov["audited_rows"]),
              "closed_fragment_rows":len(translated),"closed_fragment_unique":len({tuple(r["name"]) for r in translated}),

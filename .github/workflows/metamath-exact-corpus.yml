@@ -2,7 +2,7 @@ name: ROVGRID Metamath exact 226-module translation frontier
 on:
   push:
     branches: [audit/metamath-exact-corpus-20261231]
-    paths: ['strict/lean-mm/closed_nat.py','strict/lean-mm/test_closed_nat.py','strict/lean-mm/verify_closed_nat.py','.github/workflows/metamath-exact-corpus.yml']
+    paths: ['strict/lean-mm/coverage_gate.py','strict/lean-mm/test_coverage_gate.py','strict/lean-mm/closed_nat.py','strict/lean-mm/test_closed_nat.py','strict/lean-mm/verify_closed_nat.py','.github/workflows/metamath-exact-corpus.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,6 +22,7 @@ jobs:
           git diff --exit-code 158d5fa7fea6e1a24f0ccd83ed8b0da7e72f2d07 HEAD -- rc-1.1 integration research strict/metamath strict/check.py strict/run_tools.py strict/tools.lock.json
           python3 -m py_compile strict/lean-mm/{closed_nat,test_closed_nat,verify_closed_nat}.py
           python3 strict/lean-mm/test_closed_nat.py
+          python3 strict/lean-mm/test_coverage_gate.py
       - name: Fetch immutable six-kernel accepted source export
         uses: actions/download-artifact@v4
         with:
@@ -83,6 +84,9 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: mm-corpus
@@ -92,13 +96,4 @@ jobs:
           TRANSLATE: ${{ needs.translate.result }}
           VERIFY: ${{ needs.verify.result }}
         run: |
-          python3 - <<'PY'
-          import json,os
-          from pathlib import Path
-          s=json.loads(Path("mm-corpus/summary.json").read_text())
-          print(json.dumps(s,indent=2))
-          assert os.environ["TRANSLATE"]==os.environ["VERIFY"]=="success"
-          assert s["blocked_audited_rows"]==0, "untranslated audited source proofs remain"
-          assert s["nonproof_root_occurrences"]==0, "definition/type correspondence remains"
-          assert s["full_semantic_correspondence"] is True, "full dependent calculus soundness not established"
-          PY
+          python3 strict/lean-mm/coverage_gate.py mm-corpus
