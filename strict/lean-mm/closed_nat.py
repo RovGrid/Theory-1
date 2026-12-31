@@ -16,6 +16,8 @@ def read_json(p): return json.loads(p.read_text())
 class Store:
     def __init__(self):
         self.names={0:()}; self.levels={0:("zero",)}; self.exprs={}; self.decls={}; self.meta=None
+        self.generated={};self.core_reductions=collections.Counter();self.core_trace=[]
+        self.lift_cache={};self.inst_cache={};self.whnf_cache={}
     def ingest(self,o):
         if "meta" in o:
             need(self.meta is None,"duplicate metadata"); self.meta=o["meta"]; return
@@ -61,6 +63,78 @@ class Store:
         while e[0]=="app":
             args.append(e[2]); e=self.node(e[1])
         return e,list(reversed(args))
+    # Rule-first source conversion. Port the structural equations of
+    # Lean4Lean VExpr.liftN and VExpr.inst (blob d21979a0df0e6a51274d36671ddba629f882fc4a).
+    # See VEnv.IsDefEq.beta in Typing/Basic.lean
+    # (blob c7ae89a909b77f0e53453ca129fb9238f8ec8ee9).
+    # letE is an export constructor outside VExpr; its zeta conversion is
+    # substitution in the body only. No delta, iota, eta, proof irrelevance,
+    # or universe conversion is inferred here. This is a source-side
+    # conversion candidate, not a proved Lean-to-Metamath semantic bridge.
+    def fresh(self,e):
+        if e in self.generated:return self.generated[e]
+        need(len(self.generated)<250000,"core conversion expression budget")
+        i=-len(self.generated)-1
+        need(i not in self.exprs,"core expression id collision")
+        self.generated[e]=i;self.exprs[i]=e
+        return i
+    def map_children(self,i,walk,depth):
+        e=self.node(i);k=e[0]
+        if k in ("sort","const","natVal","strVal"):return i
+        if k=="app":
+            t=(k,walk(e[1],depth),walk(e[2],depth))
+        elif k in ("lam","forallE"):
+            t=(k,walk(e[1],depth),walk(e[2],depth+1))
+        elif k=="letE":
+            t=(k,walk(e[1],depth),walk(e[2],depth),walk(e[3],depth+1))
+        elif k=="proj":
+            t=(k,e[1],e[2],walk(e[3],depth))
+        else:raise Blocked("unsupported core constructor: "+k)
+        return i if t==e else self.fresh(t)
+    def lift(self,i,n,k=0):
+        need(n>=0 and k>=0,"invalid lift")
+        if n==0:return i
+        key=(i,n,k)
+        if key in self.lift_cache:return self.lift_cache[key]
+        need(len(self.lift_cache)<1000000,"core lift budget")
+        e=self.node(i)
+        if e[0]=="bvar":
+            j=int(e[1]);out=i if j<k else self.fresh(("bvar",j+n))
+        else:out=self.map_children(i,lambda child,d:self.lift(child,n,d),k)
+        self.lift_cache[key]=out
+        return out
+    def inst(self,i,arg,k=0):
+        need(k>=0,"invalid substitution depth")
+        key=(i,arg,k)
+        if key in self.inst_cache:return self.inst_cache[key]
+        need(len(self.inst_cache)<1000000,"core substitution budget")
+        e=self.node(i)
+        if e[0]=="bvar":
+            j=int(e[1])
+            out=i if j<k else self.lift(arg,k) if j==k else self.fresh(("bvar",j-1))
+        else:out=self.map_children(i,lambda child,d:self.inst(child,arg,d),k)
+        self.inst_cache[key]=out
+        return out
+    def core_head(self,i):
+        # Only weak-head beta/zeta reduction. Maintain original export IDs
+        # and the source type/body ledger; put constructed nodes at negative IDs.
+        if i in self.whnf_cache:return self.whnf_cache[i]
+        start=i
+        for _ in range(64):
+            h,a=self.head(i)
+            if h[0]=="letE":
+                r=self.inst(h[3],h[2]);rule="zeta"
+            elif h[0]=="lam" and a:
+                r=self.inst(h[2],a[0]);a=a[1:];rule="beta"
+            else:
+                if start!=i:self.whnf_cache[start]=i
+                return i
+            for arg in a:r=self.fresh(("app",r,arg))
+            need(r!=i,"nonprogressing core conversion")
+            self.core_reductions[rule]+=1
+            if len(self.core_trace)<256:self.core_trace.append({"rule":rule,"source":i,"result":r})
+            i=r
+        raise Blocked("core weak-head reduction fuel")
     def const(self,i,name,levels=None):
         e=self.node(i)
         return e[0]=="const" and e[1]==tuple(name.split(".")) and (levels is None or tuple(self.level(l) for l in e[2])==levels)
@@ -205,7 +279,7 @@ class Compiler:
     def sample(self,k,i):
         if k not in self.samples:self.samples[k]=self.describe(i,5)
     def nat(self,i,hole=None):
-        s=self.s; h,a=s.head(i); k=s.name(h)
+        s=self.s;i=s.core_head(i); h,a=s.head(i); k=s.name(h)
         # Context binds translated Nat terms, nearest binder first. The
         # existing congrArg call supplies a single Nat hole as a tuple.
         context = [] if hole is None else hole if isinstance(hole, list) else [hole]
@@ -364,7 +438,7 @@ class Compiler:
             return C(combine(xs[:m]),combine(xs[m:]))
         return combine(cases)
     def formula(self,i,hole=None):
-        s=self.s;h,a=s.head(i);k=s.name(h)
+        s=self.s;i=s.core_head(i);h,a=s.head(i);k=s.name(h)
         context=[] if hole is None else hole if isinstance(hole,list) else [hole]
         if h[0]=="bvar":
             need(not a and 0<=h[1]<len(context) and context[h[1]][0]=="pvar","unsupported proposition variable")
@@ -572,7 +646,7 @@ class Compiler:
         # calculus, rather than trusting a decision verdict as an axiom.
         return self.align(expected,p,self.prove_decided(p))
     def compile(self,i,expected):
-        s=self.s;h,a=s.head(i);k=s.name(h)
+        s=self.s;i=s.core_head(i);h,a=s.head(i);k=s.name(h)
         self.used[k]+=1
         mapped=self.mapped_proof(i,expected,[],self.compile)
         if mapped is not None:return mapped
@@ -704,6 +778,7 @@ class Compiler:
             serial=self.universal_scope_serial
             while s.node(t)[0]=="forallE":
                 _,ty,t=s.node(t)
+                b=s.core_head(b)
                 lam=s.node(b)
                 need(len(binders)<32,"universal binder resource bound")
                 context=list(reversed(binders))
@@ -802,7 +877,7 @@ class Compiler:
             return exact(PE(p,q),rec(a[2],PE(p,q)))
         return None
     def universal_proof(self,i,expected,context):
-        s=self.s;h,a=s.head(i);k=s.name(h)
+        s=self.s;i=s.core_head(i);h,a=s.head(i);k=s.name(h)
         def nat(j):return self.nat(j,context)
         def form(j):return self.formula(j,context)
         def exact(actual,proof):
@@ -998,6 +1073,24 @@ def universal_selftest():
     try:c.prove_decided(("ltN",num(5),num(5)))
     except Blocked:pass
     else:raise AssertionError("accepted false strict order")
+    # Capture-avoidance regression: substituting a free bvar 0 under
+    # a lambda yields bvar 1, never the inner bound variable bvar 0.
+    under=lam(y)
+    instantiated=s.inst(under,x)
+    need(s.node(s.node(instantiated)[2])==("bvar",1),"capture in core instantiation")
+    need(s.node(s.inst(y,two))==("bvar",0),"outer index was not decremented")
+    need(s.node(s.inst(x,two))==s.node(two),"failed direct instantiation")
+    beta=ap(lam(x),two)
+    zeta=node(("letE",nat,two,x))
+    need(c.nat(beta)==num(2) and c.nat(zeta)==num(2),"core beta/zeta mismatch")
+    eq2=ap(eq,nat,two,two)
+    refl2=ap(refl,nat,two)
+    letproof=node(("letE",eq2,refl2,x))
+    target=E(num(2),num(2))
+    c.emit(target,c.compile(letproof,target))
+    try:c.compile(letproof,E(num(2),num(0)))
+    except Blocked:pass
+    else:raise AssertionError("core conversion accepted wrong proof conclusion")
     # Add the positive open proof to both independent preflight databases.
     pre=pathlib.Path("mm-preflight")
     if (pre/"translated.mm").is_file() and (pre/"invalid.mm").is_file():
@@ -1085,9 +1178,10 @@ def main():
              "blocked_audited_rows":sum(blocked.values()),
              "nonproof_root_occurrences":sum(not r["audited"] for r in roots),
              "proof_steps_generated":len(c.lines),"blocked_reasons":blocked,
-             "proof_heads_encountered":c.used,"binder_blockers":c.binder_blockers,"binder_examples":c.binder_examples,"lambda_examples":c.lambda_examples,"finite_samples":c.finite_samples,"finite_decide_domains":c.decide_domains,"full_semantic_correspondence":False,"full_corpus_status":"BLOCKED"}
+             "proof_heads_encountered":c.used,"binder_blockers":c.binder_blockers,"binder_examples":c.binder_examples,"lambda_examples":c.lambda_examples,"finite_samples":c.finite_samples,"finite_decide_domains":c.decide_domains,"core_reductions":store.core_reductions,"full_semantic_correspondence":False,"full_corpus_status":"BLOCKED"}
     need(summary["closed_fragment_rows"]+summary["dependent_proof_rows"]+summary["blocked_audited_rows"]==summary["audited_rows"],"incomplete audited partition")
     (out/"unit-trace.json").write_text(json.dumps(c.units.trace,indent=2))
+    (out/"core-conversions.json").write_text(json.dumps({"counts":store.core_reductions,"sample":store.core_trace,"lean4lean_blobs":{"VExpr.lean":"d21979a0df0e6a51274d36671ddba629f882fc4a","Typing/Basic.lean":"c7ae89a909b77f0e53453ca129fb9238f8ec8ee9"},"semantic_correspondence":"NOT_PROVED"},indent=2))
     (out/"finite-xor-trace.json").write_text(json.dumps(c.finite_trace,indent=2))
     (out/"rows.json").write_text(json.dumps(rows,ensure_ascii=True,indent=2)+"\n")
     (out/"summary.json").write_text(json.dumps(summary,indent=2)+"\n")
