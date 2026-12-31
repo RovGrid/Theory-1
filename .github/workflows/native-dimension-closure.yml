@@ -1,0 +1,47 @@
+name: Native dimension closure candidate
+on:
+  push:
+    branches: [audit/native-dimension-closure-20261231]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dimension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preserve frozen source
+        run: |
+          git fetch --no-tags --depth=1 origin 158d5fa7fea6e1a24f0ccd83ed8b0da7e72f2d07
+          git diff --exit-code FETCH_HEAD HEAD -- rc-1.1 integration research/native-bindu research/native-selection
+      - name: Install pinned Lean
+        run: |
+          curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.36.0
+      - name: Elaborate and check the native lift
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dimension-work
+          cp rc-1.1/DotSupplement/SourceFirst.lean dimension-work/
+          cp integration/native-realization/NativeRealization.lean dimension-work/
+          cp research/native-dimension-closure/DimensionClosure.lean dimension-work/
+          cd dimension-work
+          export LEAN_PATH="$PWD"
+          lean --version
+          lean -o SourceFirst.olean SourceFirst.lean > source.log 2>&1
+          lean -o NativeRealization.olean NativeRealization.lean > realization.log 2>&1
+          lean -o DimensionClosure.olean DimensionClosure.lean 2>&1 | tee proof.log
+          if grep -E 'sorryAx|declaration uses.*sorry' proof.log; then exit 1; fi
+          bin="$(lean --print-prefix)/bin"
+          "$bin/leanchecker" DimensionClosure 2>&1 | tee kernel.log
+          "$bin/leanchecker-paranoid" DimensionClosure 2>&1 | tee paranoid.log
+          echo DIMENSION_CLOSURE_KERNEL_PASS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dimension-closure-evidence
+          path: dimension-work/*.log
