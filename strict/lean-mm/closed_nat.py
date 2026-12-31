@@ -286,6 +286,7 @@ class Compiler:
             if s.const(a[0],"Nat",()) and s.levels_are(h,(1,)):return E(self.nat(a[1],hole),self.nat(a[2],hole))
             if s.sort(a[0],0) and s.levels_are(h,(1,)):return PE(self.formula(a[1],hole),self.formula(a[2],hole))
             raise Blocked("equality outside Nat/Prop")
+        if k=="Iff" and len(a)==2 and s.levels_are(h,()):return PE(self.formula(a[0],hole),self.formula(a[1],hole))
         if k=="And" and len(a)==2 and s.levels_are(h,()):return C(self.formula(a[0],hole),self.formula(a[1],hole))
         if k=="True" and not a and s.levels_are(h,()):return ("true",)
         raise Blocked("unsupported proposition: "+k)
@@ -425,6 +426,8 @@ class Compiler:
     def compile(self,i,expected):
         s=self.s;h,a=s.head(i);k=s.name(h)
         self.used[k]+=1
+        mapped=self.mapped_proof(i,expected,[],self.compile)
+        if mapped is not None:return mapped
         if h[0]=="letE" and not a and s.node(h[3])==("bvar",0):
             f=self.formula(h[1])
             return self.align(expected,f,self.compile(h[2],f))
@@ -522,6 +525,8 @@ class Compiler:
             return self.align(expected,(PE if isprop else E)(p,q),self.contextual(p,q,x,y,eq,isprop))
         if h[0]=="const" and not a and s.levels_are(h,()) and h[1] in s.decls:
             f,p=self.theorem(h[1]);return self.align(expected,f,p)
+        if h[0]=="const" and a and s.levels_are(h,()) and h[1] in s.decls and s.decls[h[1]][0]=="thm":
+            return self.universal_proof(i,expected,[])
         raise Blocked("unsupported proof head: "+k)
 
     # Conservative first-order fragment: up to four universal Nat binders,
@@ -590,6 +595,43 @@ class Compiler:
     def universal_subst(t,sub):
         if t[0] in ("var","pvar"):return sub[t[1]]
         return (t[0],)+tuple(Compiler.universal_subst(child,sub) for child in t[1:])
+    def mapped_proof(self,i,expected,context,rec):
+        # Exact structural interpretation of a small set of source lemmas
+        # into pre-existing target rules, with no additional assertions.
+        s=self.s;h,a=s.head(i);k=s.name(h)
+        def nat(j):return self.nat(j,context)
+        def form(j):return self.formula(j,context)
+        def exact(f,p):
+            need(f==expected,"mapped proof conclusion mismatch")
+            return p
+        if k in ("Nat.add_zero","Nat.zero_add","Nat.mul_zero","Nat.zero_mul","Nat.pow_zero","Nat.sub_zero") and len(a)==1 and s.levels_are(h,()):
+            x=nat(a[0]);z=num(0)
+            rules={
+                "Nat.add_zero":(("add",x,z),x,"add-rz"),
+                "Nat.zero_add":(("add",z,x),x,"add-lz"),
+                "Nat.mul_zero":(("mul",x,z),z,"mul-rz"),
+                "Nat.zero_mul":(("mul",z,x),z,"mul-lz"),
+                "Nat.pow_zero":(("pow",x,z),num(1),"pow-zero"),
+                "Nat.sub_zero":(("sub",x,z),x,None)}
+            lhs,rhs,label=rules[k]
+            p=app(label,[x]) if label else app("sub-exact",[x,z,x],app("add-lz",[x]))
+            return exact(E(lhs,rhs),p)
+        if k in ("Iff.rfl","Iff.refl") and len(a)==1 and s.levels_are(h,()):
+            p=form(a[0]);return exact(PE(p,p),self.per(p))
+        if k in ("Iff.mp","Iff.mpr") and len(a)==4 and s.levels_are(h,()):
+            p,q=form(a[0]),form(a[1]);e=rec(a[2],PE(p,q))
+            if k=="Iff.mp":p,q,e=q,p,self.pes(p,q,e)
+            return exact(p,app("peq-mpr",[p,q],e,rec(a[3],q)))
+        if k=="Iff.symm" and len(a)==3 and s.levels_are(h,()):
+            p,q=form(a[0]),form(a[1])
+            return exact(PE(q,p),self.pes(p,q,rec(a[2],PE(p,q))))
+        if k=="Iff.trans" and len(a)==5 and s.levels_are(h,()):
+            p,q,r=map(form,a[:3])
+            return exact(PE(p,r),self.pet(p,q,r,rec(a[3],PE(p,q)),rec(a[4],PE(q,r))))
+        if k=="propext" and len(a)==3 and s.levels_are(h,()):
+            p,q=form(a[0]),form(a[1])
+            return exact(PE(p,q),rec(a[2],PE(p,q)))
+        return None
     def universal_proof(self,i,expected,context):
         s=self.s;h,a=s.head(i);k=s.name(h)
         def nat(j):return self.nat(j,context)
@@ -597,7 +639,9 @@ class Compiler:
         def exact(actual,proof):
             need(expected==actual,"universal conclusion mismatch")
             return proof
-        def rec(j,f):return self.universal_proof(j,f,context)
+        def rec(j,f):return self.universal_proof(j,f,context) if context else self.compile(j,f)
+        mapped=self.mapped_proof(i,expected,context,rec)
+        if mapped is not None:return mapped
         if h[0]=="bvar":
             need(not a and 0<=h[1]<len(context),"unbound universal proof")
             v=context[h[1]]
@@ -721,6 +765,19 @@ def universal_selftest():
     try:c.universal_theorem(badprop)
     except Blocked:pass
     else:raise AssertionError("accepted unsupported hypothesis weakening")
+    # Check concrete instantiation and the exact arithmetic-rule mapping.
+    zero=node(("natVal","0"));two=node(("natVal","2"))
+    add=node(("const",("Nat","add"),()))
+    az=node(("const",("Nat","add_zero"),()))
+    name=("universal_test","add_zero")
+    s.decls[name]=("thm",pi(ap(eq,nat,ap(add,x,zero),x)),lam(ap(az,x)),())
+    c.universal_theorem(name)
+    inst=node(("const",name,()))
+    target=E(("add",num(2),num(0)),num(2))
+    c.emit(target,c.compile(ap(inst,two),target))
+    try:c.compile(ap(inst,two),E(("add",num(2),num(0)),num(0)))
+    except Blocked:pass
+    else:raise AssertionError("accepted wrong universal instantiation")
     # Add the positive open proof to both independent preflight databases.
     pre=pathlib.Path("mm-preflight")
     if (pre/"translated.mm").is_file() and (pre/"invalid.mm").is_file():
