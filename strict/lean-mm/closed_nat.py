@@ -551,6 +551,16 @@ class Compiler:
             s=self.s
             k,t,b,ls=s.decls[name]
             need(k=="thm" and b is not None and not ls,"unsupported universal declaration")
+            # A direct reference to a theorem of the identical exported type
+            # is a proof alias, not a missing lambda. Preserve the entire
+            # binder and premise ledger from the referenced certificate.
+            h,args=s.head(b)
+            if h[0]=="const" and not args and s.levels_are(h,()) and h[1] in s.decls:
+                dk,dt,dv,dl=s.decls[h[1]]
+                if dk=="thm" and dv is not None and not dl and (dt==t or s.node(dt)==s.node(t)):
+                    result=self.universal_theorem(h[1])
+                    self.universal_memo[name]=result
+                    return result
             binders=[];ncount=pcount=0
             self.universal_scope_serial+=1
             serial=self.universal_scope_serial
@@ -770,6 +780,15 @@ def universal_selftest():
         try:c.universal_theorem(n)
         except Blocked:pass
         else:raise AssertionError("accepted invalid universal proof")
+    alias=("universal_test","alias")
+    alias_ref=node(("const",good,()))
+    s.decls[alias]=("thm",s.decls[good][1],alias_ref,())
+    need(c.universal_theorem(alias)==c.universal_theorem(good),"universal alias certificate mismatch")
+    badalias=("universal_test","badalias")
+    s.decls[badalias]=("thm",s.decls[bad][1],alias_ref,())
+    try:c.universal_theorem(badalias)
+    except Blocked:pass
+    else:raise AssertionError("accepted theorem alias of different type")
     prop=node(("sort",0))
     # forall p : Prop, p -> p: p is a wff variable, not a theorem.
     identity=("universal_test","identity")
