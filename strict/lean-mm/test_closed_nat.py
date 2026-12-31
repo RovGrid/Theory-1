@@ -78,6 +78,30 @@ for expr in (ap(fn,two),ap(fn,two,three,five),b0):
     try:c.nat(expr)
     except Blocked:pass
     else:raise AssertionError("partial/overapplied/unbound term accepted")
+# Exact monomorphic Nat power instance seen in the exported corpus.
+def constname(n,ls=()):return node(("const",tuple(n.split(".")),ls))
+hp=constname("HPow.hPow",(0,0,0));ih=constname("instHPow",(0,0))
+np=constname("NPow.toPow",(0,));mn=constname("Monoid.toNPow",(0,));im=constname("Nat.instMonoid")
+pi=ap(ih,nat,nat,ap(np,nat,ap(mn,nat,im)))
+p23=ap(hp,nat,nat,nat,pi,two,three)
+assert c.norm(c.nat(p23))[0]==num(8)
+ep=ap(eq,nat,p23,eight)
+s.decls[("test","powerInst")]=("thm",ep,ap(oft,ep,ap(dec,p23,eight),w),())
+c.theorem(("test","powerInst"))
+# A checked nested conjunction with the real id/Decidable.decide wrapper.
+AND=constname("And");da=constname("instDecidableAnd");dc=constname("Decidable.decide");iden=constname("id",(0,))
+def conjunction(p,q,pi,qi):
+    t=ap(AND,p,q);ins=ap(da,p,q,pi,qi)
+    wit=ap(iden,ap(eq,booltype,ap(dc,t,ins),trueval),w)
+    return t,ins,ap(oft,t,ins,wit)
+t,ins,pf=conjunction(good,ep,ap(dec,sum23,five),ap(dec,p23,eight))
+s.decls[("test","compound")]=("thm",t,pf,())
+c.theorem(("test","compound"))
+t,ins,pf=conjunction(good,bad,ap(dec,sum23,five),ap(dec,sum23,six))
+s.decls[("test","compoundFalse")]=("thm",t,pf,())
+try:c.theorem(("test","compoundFalse"))
+except Blocked:pass
+else:raise AssertionError("false conjunction accepted")
 out=Path("mm-preflight");out.mkdir(exist_ok=True)
 (out/"translated.mm").write_text(c.database())
 (out/"invalid.mm").write_text(c.database()+"mm-negative $p |- = z b1 z $= "+c.memo[("test","good")][1][0]+" $.\n")

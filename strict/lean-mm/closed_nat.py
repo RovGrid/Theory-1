@@ -228,6 +228,10 @@ class Compiler:
                 ph,pa=s.head(ia[2])
                 if s.name(ph)=="instPowNat" and s.levels_are(ph,(0,)) and len(pa)==2 and s.const(pa[0],"Nat",()) and s.const(pa[1],"instNatPowNat",()):
                     return ("pow",self.nat(a[4],hole),self.nat(a[5],hole))
+                if s.name(ph)=="NPow.toPow" and s.levels_are(ph,(0,)) and len(pa)==2 and s.const(pa[0],"Nat",()):
+                    mh,ma=s.head(pa[1])
+                    if s.name(mh)=="Monoid.toNPow" and s.levels_are(mh,(0,)) and len(ma)==2 and s.const(ma[0],"Nat",()) and s.const(ma[1],"Nat.instMonoid",()):
+                        return ("pow",self.nat(a[4],hole),self.nat(a[5],hole))
             self.sample("HPow-instance",i)
         # Fully applied, closed monomorphic Nat-valued definitions.
         # Match every declared Pi binder and body lambda to Nat; substitute
@@ -349,30 +353,45 @@ class Compiler:
         need(a[0]==b[0] and len(a)==len(b) and len(a)>1,"nonstructural congrArg")
         childprop=prop and a[0] in ("and","peq")
         return self.congr(a,b,[self.contextual(i,j,x,y,p,childprop) for i,j in zip(a[1:],b[1:])])
-    def decide_eq_true(self,i,a,h,expected):
-        s=self.s; self.sample("of_decide_eq_true",i)
-        need(len(a)==3 and s.levels_are(h,()),"unsupported decide application")
-        p=self.formula(a[0])
-        need(p[0]=="=","decide proposition outside Nat equality")
-        eh,ea=s.head(a[0])
-        need(s.name(eh)=="Eq" and len(ea)==3 and s.const(ea[0],"Nat",()),"not Nat equality")
-        ih,ia=s.head(a[1]);ik=s.name(ih)
-        # Restrict to the actual standard Nat equality decision procedure.
+    def checked_decision(self,prop,instance):
+        """Check exactly the exported standard decision-instance tree."""
+        s=self.s; p=self.formula(prop)
+        eh,ea=s.head(prop); ih,ia=s.head(instance); ik=s.name(ih)
+        if p[0]=="and":
+            need(s.name(eh)=="And" and len(ea)==2 and ik=="instDecidableAnd" and s.levels_are(ih,()) and len(ia)==4 and ia[:2]==ea,"unrecognized conjunction decision")
+            self.checked_decision(ea[0],ia[2]);self.checked_decision(ea[1],ia[3])
+            return
+        need(p[0]=="=" and s.name(eh)=="Eq" and len(ea)==3 and s.const(ea[0],"Nat",()),"decide outside Nat equality/conjunction")
         if ik in ("Nat.decEq","instDecidableEqNat") and s.levels_are(ih,()) and len(ia)==2:
             operands=ia
         elif ik=="decEq" and s.levels_are(ih,(1,)) and len(ia)==4 and s.const(ia[0],"Nat",()) and s.const(ia[1],"instDecidableEqNat",()):
             operands=ia[2:]
         else:
-            self.sample("decide-instance",a[1]);raise Blocked("unrecognized Nat equality decision instance: "+ik)
+            self.sample("decide-instance",instance);raise Blocked("unrecognized Nat equality decision instance: "+ik)
         need(tuple(self.nat(x) for x in operands)==p[1:],"decision operands disagree with proposition")
-        wh,wa=s.head(a[2])
+    def prove_decided(self,p):
+        if p[0]=="=": return self.nat_equal(p[1],p[2])
+        if p[0]=="and":
+            return app("and-i",list(p[1:]),self.prove_decided(p[1]),self.prove_decided(p[2]))
+        raise Blocked("unsupported proved decision")
+    def decide_eq_true(self,i,a,h,expected):
+        s=self.s;self.sample("of_decide_eq_true",i)
+        need(len(a)==3 and s.levels_are(h,()),"unsupported decide application")
+        p=self.formula(a[0])
+        self.checked_decision(a[0],a[1])
+        def is_decide(x):
+            dh,da=s.head(x)
+            return s.name(dh) in ("decide","Decidable.decide") and s.levels_are(dh,()) and da==a[:2]
+        witness=a[2];wh,wa=s.head(witness)
+        if s.name(wh)=="id" and s.levels_are(wh,(0,)) and len(wa)==2:
+            eh,ea=s.head(wa[0])
+            need(s.name(eh)=="Eq" and s.levels_are(eh,(1,)) and len(ea)==3 and s.const(ea[0],"Bool",()) and is_decide(ea[1]) and s.const(ea[2],"Bool.true",()),"unrecognized decision wrapper type")
+            witness=wa[1];wh,wa=s.head(witness)
         need(s.name(wh)=="Eq.refl" and s.levels_are(wh,(1,)) and len(wa)==2 and s.const(wa[0],"Bool",()),"unsupported decide witness")
-        if not s.const(wa[1],"Bool.true",()):
-            dh,da=s.head(wa[1])
-            need(s.name(dh)=="decide" and s.levels_are(dh,()) and da==a[:2],"unrecognized Bool reflexivity witness")
-        # Translate the decision macro by independently deriving its equality
-        # from the exact operands. A false decision cannot produce a certificate.
-        return self.align(expected,p,self.nat_equal(p[1],p[2]))
+        need(s.const(wa[1],"Bool.true",()) or is_decide(wa[1]),"unrecognized Bool reflexivity witness")
+        # Reconstruct every Nat equality and conjunction in the target
+        # calculus, rather than trusting a decision verdict as an axiom.
+        return self.align(expected,p,self.prove_decided(p))
     def compile(self,i,expected):
         s=self.s;h,a=s.head(i);k=s.name(h)
         self.used[k]+=1
