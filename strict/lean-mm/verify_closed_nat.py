@@ -1,8 +1,20 @@
 #!/usr/bin/env python3
 """Verify positive source certificate and proof-result negative, with pinned engines."""
-import pathlib,sys,os,json
+import pathlib,sys,os,json,subprocess
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
-from run_tools import fetch,run
+from run_tools import fetch,ROOT
+
+def run(args, cwd=ROOT, stdin=None, allow_failure=False, timeout=900):
+    # Match the shared runner's success/failure contract while allowing this
+    # proof bridge's explicit finite build and replay deadlines.
+    print("+", *map(str, args), flush=True)
+    p = subprocess.run(list(map(str, args)), cwd=cwd, input=stdin, text=True,
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                       timeout=timeout)
+    print(p.stdout, flush=True)
+    if p.returncode and not allow_failure:
+        raise RuntimeError("nonzero exit: " + str(p.returncode))
+    return p
 name=sys.argv[1];folder=pathlib.Path(sys.argv[2]).resolve()
 good,bad=folder/"translated.mm",folder/"invalid.mm"
 dest=fetch(name)
