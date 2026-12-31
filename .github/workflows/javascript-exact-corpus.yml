@@ -1,0 +1,57 @@
+name: ROVGRID full corpus JavaScript and UST audit
+on:
+  push:
+    branches: [audit/javascript-exact-corpus-20261231]
+    paths:
+      - 'research/ust/**'
+      - '.github/workflows/javascript-exact-corpus.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  javascript-exact-corpus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Preserve frozen source and existing UST
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 158d5fa7fea6e1a24f0ccd83ed8b0da7e72f2d07
+          git diff --exit-code FETCH_HEAD HEAD -- rc-1.1 integration research/ust/UST.lean research/ust/Certificates.lean research/ust/ust.mjs research/ust/test.mjs research/ust/SOURCE_SHA256.txt
+          node --version
+          node --check research/ust/audit-exact-corpus.mjs
+          node research/ust/audit-exact-corpus.mjs --self-test
+      - uses: actions/download-artifact@v4
+        with:
+          name: final-exact-export
+          run-id: 52780039766
+          github-token: ${{ github.token }}
+          path: exact-export
+      - name: Run existing mathematical UST suite and reproduce Lean certificates
+        run: |
+          set -euo pipefail
+          cd research/ust
+          sha256sum -c SOURCE_SHA256.txt
+          node test.mjs | tee js-result.log
+          sha256sum -c SOURCE_SHA256.txt
+          git diff --exit-code -- Certificates.lean
+      - name: Audit all exported expressions and root occurrences using Node.js
+        run: |
+          set -euo pipefail
+          zstd -d exact-export/export.ndjson.zst -o exact-export/export.ndjson
+          (cd exact-export && sha256sum -c export.sha256)
+          node --max-old-space-size=4096 research/ust/audit-exact-corpus.mjs exact-export
+          echo 'JavaScript structural audit of all exact root occurrences plus existing UST computational certificates. Not full JS semantic proof replay.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: javascript-corpus-evidence
+          path: |
+            exact-export/js-corpus-*.json
+            research/ust/js-result.log
+          if-no-files-found: error
