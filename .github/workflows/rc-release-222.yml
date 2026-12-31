@@ -1,0 +1,448 @@
+name: ROVGRID — 222-module exact release contraction
+on:
+  push:
+    branches: [integration/release-222-20261231]
+    paths: ['integration/native-realization/prepare_release_222.py','integration/native-realization/verify_release_222_scope.py','integration/native-realization/verify_release_222_roots.py','.github/workflows/rc-release-222.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rc-release-222-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  growth-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Fresh replay of all Std-only recovered proofs and three-layer bridges
+        run: |
+          set -euo pipefail
+          # A failed download/install must remain a failure, with a useful trace.
+          set -x
+          curl --retry 4 --retry-all-errors --connect-timeout 20 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          installed=0
+          for attempt in 1 2 3; do
+            if sh /tmp/elan-init.sh -y --default-toolchain none && "$HOME/.elan/bin/elan" --version; then
+              installed=1
+              break
+            fi
+            echo "Elan bootstrap attempt $attempt failed" >&2
+            sleep "$((attempt*3))"
+          done
+          test "$installed" -eq 1
+          export PATH="$HOME/.elan/bin:$PATH"
+          echo "ELAN_BOOTSTRAP_OK"
+          elan toolchain install leanprover/lean4:v4.36.0
+          elan run leanprover/lean4:v4.36.0 lean --version
+          echo "PINNED_TOOLCHAIN_OK"
+          git diff --exit-code 8de5cc3389063dfb8ed078945840ddd5db8d84bd -- rc-1.1 integration/native-realization/NativeRealization.lean integration/native-realization/supplement integration/native-realization/AllTypePreservation.lean
+          git diff --exit-code d70c37eb98908a0052910df1ea21b6630514b3a4 -- research/ust/UST.lean research/ust/Certificates.lean research/ust/ust.mjs research/ust/test.mjs research/ust/README.md
+          git diff --exit-code 6aff2ea45aee1a7896eef182c8ec98d57ed9d6d7 -- rc-1.1 research/ust integration/native-realization/supplement integration/native-realization/NativeRealization.lean integration/native-realization/AllTypePreservation.lean
+          git diff --exit-code 591875747d3c8e8c03f0144f6c479feba6a34193 -- research/review-five research/source-capacity
+          # Verify the exact uploaded archive bytes, not textual shell trace comparisons.
+          sha256sum --strict -c - <<'SHA256'
+          9a93dbd7b51285d60bc77b4cb0871a7f19305f0ea084b4c1b04d7eedad94271b  research/native-selection/PairSum.lean
+          c46da9bd1ea4603b2314822fd195ef84e4a8efab2342170d85e314c01014d168  research/native-selection/Symmetry.lean
+          705c753b0b68fad1f7339a7f21fe8d6365ae5646bd8de9297b7443fdd17c176f  research/native-selection/OrbitControls.lean
+          SHA256
+          git diff --exit-code 774921e411e3e887cf66023f5cf2b90b87e7d3ea -- rc-1.1 research/ust research/native-selection research/review-five research/source-capacity integration/native-realization/supplement integration/native-realization/NativeRealization.lean integration/native-realization/AllTypePreservation.lean
+          git diff --exit-code 003283a683372081d7ec8760b3ae7ef4cbab4764 -- research/native-physics
+          sha256sum --strict -c - <<'SHA256'
+          565b8fee9d60349c354eb0d0b9157dbda4dd3245d51ea8f1abbb7053d7f73373  research/e8-logical/Bridge8.lean
+          SHA256
+          # Exact port only: qualify the ambiguous Lean.Grind classes.
+          git show b14145056f668acd81842378b31648a1d708859b:research/e8-logical/Rigidity.lean > /tmp/Rigidity.original.lean
+          echo 'c359489aa5b1762e9098426644603ea0e00e8cde03834f126fed7beae24e5cf8  /tmp/Rigidity.original.lean' | sha256sum --strict -c -
+          python3 research/e8-logical/check_rigidity_port.py
+          echo "ARCHIVE_BYTES_VERIFIED"
+          (cd research/ust && sha256sum -c SOURCE_SHA256.txt && node test.mjs | tee js-result.log)
+          git diff --exit-code d70c37eb98908a0052910df1ea21b6630514b3a4 -- research/ust/Certificates.lean
+          python3 -c 'import json; assert json.load(open("research/ust/js-result.log"))=={"passed":116054,"certificates":245}'
+          python3 integration/native-realization/prepare_release_222.py "$PWD/rc-growth-preflight"
+          cd rc-growth-preflight
+          lean --version
+          export LEAN_PATH="$PWD"
+          bin="$(lean --print-prefix)/bin"
+          mkdir -p evidence
+          for mod in SpectralGeometricBridge TensorSpectralBridge SimultaneousBridge GridWordBridge NormBridge OfficialDictionary OrbitReconstruction ProjectedEvolution NativeRealization HexOverlap SourceRelationClosure FeedbackProvenance NativeScalarKernel Fold UnifiedThreeLayers UST Certificates ScaledCodec Controls BinduPossibilityView; do
+            lean -j1 -o "$mod.olean" "$mod.lean" 2>&1 | tee "evidence/$mod.log"
+            "$bin/leanchecker" "$mod"
+            "$bin/leanchecker-paranoid" "$mod"
+          done
+          printf '%s\n' 'import HexOverlap' 'example : ROVGRID.HexOverlap.commonCount 3 = 15 := by decide' > NegativeHex.lean
+          if lean NegativeHex.lean > evidence/negative-hex.log 2>&1; then exit 1; fi
+          grep -q 'is false' evidence/negative-hex.log
+          printf '%s\n' 'import FeedbackProvenance' 'example : ROVGRID.FeedbackProvenance.hasIndependentSources [0,0] = true := by decide' > NegativeFeedback.lean
+          if lean NegativeFeedback.lean > evidence/negative-feedback.log 2>&1; then exit 1; fi
+          grep -q 'is false' evidence/negative-feedback.log
+          test "$(grep -c 'does not depend on any axioms' evidence/BinduPossibilityView.log)" -eq 11
+          cp ../research/native-bindu/Negative.lean NegativeBindu.lean
+          if lean NegativeBindu.lean > evidence/negative-bindu.log 2>&1; then exit 1; fi
+          test "$(grep -c 'error:' evidence/negative-bindu.log)" -eq 2
+          grep -q 'selectFalse.value = selectTrue.value' evidence/negative-bindu.log
+          grep -q '2 = 3' evidence/negative-bindu.log
+          ! grep -R 'sorryAx' evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-preflight
+          path: rc-growth-preflight/evidence
+  delta-preflight:
+    needs: growth-preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check UST and exact source transport before full replay
+        run: |
+          set -euo pipefail
+          # A failed download/install must remain a failure, with a useful trace.
+          set -x
+          curl --retry 4 --retry-all-errors --connect-timeout 20 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          installed=0
+          for attempt in 1 2 3; do
+            if sh /tmp/elan-init.sh -y --default-toolchain none && "$HOME/.elan/bin/elan" --version; then
+              installed=1
+              break
+            fi
+            echo "Elan bootstrap attempt $attempt failed" >&2
+            sleep "$((attempt*3))"
+          done
+          test "$installed" -eq 1
+          export PATH="$HOME/.elan/bin:$PATH"
+          echo "ELAN_BOOTSTRAP_OK"
+          elan toolchain install leanprover/lean4:v4.36.0
+          elan run leanprover/lean4:v4.36.0 lean --version
+          echo "PINNED_TOOLCHAIN_OK"
+          python3 integration/native-realization/prepare_release_222.py "$PWD/rc-delta-work"
+          cd rc-delta-work
+          mkdir -p logs
+          lake exe cache get
+          lake exe cache get Archive.Wiedijk100Theorems.PerfectNumbers
+          lake build +Research17 +Bridge +Connect +Overlap +DualBalanceSelection +OverlapExchangeBridge +GeometryCompressionBridge +LocalDimensionBridge +ReadoutDuplicateBridge +InternalDimension +USTSourceBridge +Certificates +Controls +UnifiedNative +NativePhysics +E8LogicalReconstruction +BinduCandidateRoot 2>&1 | tee logs/build.log
+          bin="$(lean --print-prefix)/bin"
+          for mod in Research17 Bridge Connect Overlap DualBalanceSelection OverlapExchangeBridge InternalDimension UST Certificates ScaledCodec Controls USTSourceBridge NecessityAudit SourceCapacity NativeSelection PairSum Symmetry OrbitControls ReflectionBridge UnifiedNative NativePhysics Bridge8 Glue Rigidity E8LogicalReconstruction BinduPossibilityView BinduCandidateRoot; do
+            lake env "$bin/leanchecker" "$mod" 2>&1 | tee "logs/$mod.native.log"
+            lake env "$bin/leanchecker-paranoid" "$mod" 2>&1 | tee "logs/$mod.paranoid.log"
+          done
+          cp ../integration/native-realization/AllTypePreservation.lean .
+          lake env lean -j1 -o .lake/build/lib/lean/AllTypePreservation.olean AllTypePreservation.lean 2>&1 | tee logs/all-types.log
+          test "$(grep -c 'EXACT_OLD_TYPE_ACCEPTED' logs/all-types.log)" -eq 21
+          lake env "$bin/leanchecker" AllTypePreservation 2>&1 | tee logs/all-types-native.log
+          lake env "$bin/leanchecker-paranoid" AllTypePreservation 2>&1 | tee logs/all-types-paranoid.log
+          printf '%s\n' 'import InternalDimension' 'example : ROVGRID.InternalDimension.nOne 2 3 ≠ ROVGRID.InternalDimension.nTwo 2 3 := by decide' > NegativePair.lean
+          printf '%s\n' 'import InternalDimension' 'example : ROVGRID.InternalDimension.cofaceCount 4 3 ≠ 2 := by decide' > NegativeCoface.lean
+          printf '%s\n' 'import InternalDimension' 'example : ROVGRID.InternalDimension.bettiCount 4 2 = 1 := by decide' > NegativeBetti.lean
+          printf '%s\n' 'import InternalDimension' 'example : ROVGRID.InternalDimension.cycle4Family.card ≠ 4 := by decide' > NegativeCycle.lean
+          printf '%s\n' 'import UST' 'open RovGrid.UST' 'example : check 10 1 .mul 24 37 240 370 88800 = true := by decide' > NegativeUST.lean
+          cp ../research/native-selection/SelectionAudit.lean ../research/native-selection/SelectionTypeReplay.lean .
+          lake env lean -j1 SelectionTypeReplay.lean 2>&1 | tee logs/selection-types.log
+          lake env lean -j1 SelectionAudit.lean 2>&1 | tee logs/selection-axioms.log
+          python3 - <<'PY'
+          import pathlib
+          lines=[l for l in pathlib.Path('logs/selection-axioms.log').read_text().splitlines() if 'depends on axioms:' in l or 'does not depend on any axioms' in l]
+          assert len(lines)==37,len(lines)
+          for line in lines:
+              if 'depends on axioms:' in line:
+                  a=line.split('depends on axioms:',1)[1].strip().strip('[]')
+                  assert set(x.strip() for x in a.split(',') if x.strip()) <= {'propext','Classical.choice','Quot.sound'},line
+          print('HANDOFF_37_AXIOMS PASS')
+          PY
+          printf '%s\n' 'import UnifiedNative' 'example : ROVGRID.NativeSelection.gap 4 = ROVGRID.NativeSelection.free 4 := by decide' > NegativeSelectionGap.lean
+          printf '%s\n' 'import UnifiedNative' 'example : (ROVGRID.OrbitControls.reps 4 3).length=0 := by decide' > NegativeSelectionOrbit.lean
+          cp ../research/native-physics/NativePhysicsExport.lean .
+          lake env lean --run NativePhysicsExport.lean > logs/native-tables.json
+          node ../research/native-physics/regression.mjs logs/native-tables.json | tee logs/native-reversal.json
+          printf '%s\n' 'import NativePhysics' 'example : ROVGRID.NativePhysics.fixedSwapStates.length = 0 := by decide +kernel' > NegativePhysics.lean
+          printf '%s\n' 'import E8LogicalReconstruction' 'example : (169 : Fin 256) ∈ ROVGRID.AffineCubeE8.code := by decide +kernel' > NegativeE8Permutation.lean
+          for n in NegativePair NegativeCoface NegativeBetti NegativeCycle NegativeUST NegativeSelectionGap NegativeSelectionOrbit NegativePhysics NegativeE8Permutation; do
+            if lake env lean -j1 "$n.lean" > "logs/$n.log" 2>&1; then exit 1; fi
+            grep -q 'is false' "logs/$n.log"
+          done
+          cp ../research/native-bindu/SelectionRegression.lean .
+          lake env lean -j1 -DwarningAsError=true SelectionRegression.lean 2>&1 | tee logs/bindu-selection-regression.log
+          ! grep -R 'sorryAx' logs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: delta-preflight-evidence
+          path: rc-delta-work/logs
+          if-no-files-found: error
+  native-modules:
+    needs: delta-preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: All native modules and exact declaration scope
+        run: |
+          set -euo pipefail
+          # A failed download/install must remain a failure, with a useful trace.
+          set -x
+          curl --retry 4 --retry-all-errors --connect-timeout 20 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          installed=0
+          for attempt in 1 2 3; do
+            if sh /tmp/elan-init.sh -y --default-toolchain none && "$HOME/.elan/bin/elan" --version; then
+              installed=1
+              break
+            fi
+            echo "Elan bootstrap attempt $attempt failed" >&2
+            sleep "$((attempt*3))"
+          done
+          test "$installed" -eq 1
+          export PATH="$HOME/.elan/bin:$PATH"
+          echo "ELAN_BOOTSTRAP_OK"
+          elan toolchain install leanprover/lean4:v4.36.0
+          elan run leanprover/lean4:v4.36.0 lean --version
+          echo "PINNED_TOOLCHAIN_OK"
+          python3 integration/native-realization/prepare_release_222.py "$PWD/rc-native-work"
+          cd rc-native-work
+          mkdir -p logs
+          lake exe cache get
+          lake exe cache get Archive.Wiedijk100Theorems.PerfectNumbers
+          lake build 2>&1 | tee logs/build.log
+          bin="$(lean --print-prefix)/bin"
+          while read -r mod; do
+            lake env "$bin/leanchecker" -v "$mod" > "logs/$mod.kernel.log" 2>&1
+            echo "KERNEL $mod PASS"
+          done < build-order.txt
+          lake env lean -j1 AuditMaster.lean 2>&1 | tee logs/axioms.log
+          python3 ../integration/native-realization/verify_release_222_scope.py "$PWD"
+          # Fresh exact-type insertion for every mapping in the original 21-row archive.
+          cp ../integration/native-realization/AllTypePreservation.lean .
+          lake env lean -j1 -o .lake/build/lib/lean/AllTypePreservation.olean AllTypePreservation.lean 2>&1 | tee logs/all-types.log
+          test "$(grep -c 'EXACT_OLD_TYPE_ACCEPTED' logs/all-types.log)" -eq 21
+          lake env "$bin/leanchecker" AllTypePreservation 2>&1 | tee logs/all-types-native.log
+          lake env "$bin/leanchecker-paranoid" AllTypePreservation 2>&1 | tee logs/all-types-paranoid.log
+          sed 's/source_first_selection_reconstructed/source_first_pair_reconstructed/' AllTypePreservation.lean > NegativeAllTypePreservation.lean
+          if lake env lean -j1 NegativeAllTypePreservation.lean > logs/negative-types.log 2>&1; then exit 1; fi
+          grep -q 'declaration type mismatch' logs/negative-types.log
+          echo '21/21 exact old declaration types and negative control: PASS'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-native-modules
+          path: rc-native-work/logs
+          if-no-files-found: error
+  export:
+    needs: delta-preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: final-exact-export
+          run-id: 52780039766
+          github-token: ${{ github.token }}
+          path: baseline-export
+      - name: Export exact frozen source set in sandbox
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap zstd
+          # A failed download/install must remain a failure, with a useful trace.
+          set -x
+          curl --retry 4 --retry-all-errors --connect-timeout 20 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          installed=0
+          for attempt in 1 2 3; do
+            if sh /tmp/elan-init.sh -y --default-toolchain none && "$HOME/.elan/bin/elan" --version; then
+              installed=1
+              break
+            fi
+            echo "Elan bootstrap attempt $attempt failed" >&2
+            sleep "$((attempt*3))"
+          done
+          test "$installed" -eq 1
+          export PATH="$HOME/.elan/bin:$PATH"
+          echo "ELAN_BOOTSTRAP_OK"
+          elan toolchain install leanprover/lean4:v4.36.0
+          elan run leanprover/lean4:v4.36.0 lean --version
+          echo "PINNED_TOOLCHAIN_OK"
+          python3 integration/native-realization/prepare_release_222.py "$PWD/rc-export-work"
+          mkdir -p "$PWD/rc-export-evidence"
+          evidence="$PWD/rc-export-evidence"
+          git rev-parse HEAD > "$evidence/commit.txt"
+          cp rc-export-work/scope.json "$evidence/scope.json"
+          cp rc-export-work/source-transport.json "$evidence/source-transport.json"
+          tar -czf "$PWD/ROVGRID-1.1-222-source.tar.gz" -C rc-export-work --exclude=.lake .
+          cp rc-export-work/lakefile.toml "$evidence/lakefile.toml"
+          cd rc-export-work
+          lean --version | tee "$evidence/lean-version.txt"
+          lake exe cache get
+          lake exe cache get Archive.Wiedijk100Theorems.PerfectNumbers
+          prefix="$(lean --print-prefix)"
+          for tool in leanexport leanchecker leanchecker-paranoid lean4lean nanoda_bin con-leche con-ron; do
+            test -x "$prefix/bin/$tool"
+            sha256sum "$prefix/bin/$tool"
+          done | tee "$evidence/checker-sha256.txt"
+          mkdir -p .lake
+          bwrap --ro-bind / / --tmpfs /home --tmpfs /root --tmpfs /run/user --tmpfs /tmp --dir /tmp/home \
+            --dev /dev --proc /proc --clearenv --ro-bind "$PWD" "$PWD" --ro-bind "$prefix" "$prefix" \
+            --bind "$PWD/.lake" "$PWD/.lake" --setenv PATH "$prefix/bin:/usr/bin:/bin" \
+            --setenv HOME /tmp/home --setenv LEAN_ABORT_ON_PANIC 1 \
+            --tmpfs /run --tmpfs /var --unshare-all --die-with-parent --new-session --chdir "$PWD" \
+            -- /bin/bash -c 'set -euo pipefail; lake build >&2; lake env lean --run ClosureExport.lean' > "$evidence/export.ndjson" 2> "$evidence/export.log"
+          test -s "$evidence/export.ndjson"
+          python3 ../rc-1.1/test_closure_coverage.py
+          python3 ../rc-1.1/verify_closure_export.py "$evidence"
+          python3 ../integration/native-realization/verify_release_222_roots.py "$evidence" "$PWD/../baseline-export"
+          (cd "$evidence" && sha256sum export.ndjson > export.sha256 && zstd -T2 -3 --rm export.ndjson)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-exact-export
+          path: rc-export-evidence
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-222-source
+          path: ROVGRID-1.1-222-source.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: closure-root-coverage
+          path: rc-export-evidence/coverage.json
+          if-no-files-found: error
+  kernel:
+    needs: [export, native-modules]
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        engine: [native, leanchecker-paranoid, lean4lean, nanoda, con-leche, con-ron]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: final-exact-export
+          path: input-export
+      - name: Replay one kernel from the exact hashed export
+        env:
+          ENGINE: ${{ matrix.engine }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap zstd
+          # A failed download/install must remain a failure, with a useful trace.
+          set -x
+          curl --retry 4 --retry-all-errors --connect-timeout 20 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          installed=0
+          for attempt in 1 2 3; do
+            if sh /tmp/elan-init.sh -y --default-toolchain none && "$HOME/.elan/bin/elan" --version; then
+              installed=1
+              break
+            fi
+            echo "Elan bootstrap attempt $attempt failed" >&2
+            sleep "$((attempt*3))"
+          done
+          test "$installed" -eq 1
+          export PATH="$HOME/.elan/bin:$PATH"
+          echo "ELAN_BOOTSTRAP_OK"
+          elan toolchain install leanprover/lean4:v4.36.0
+          elan run leanprover/lean4:v4.36.0 lean --version
+          echo "PINNED_TOOLCHAIN_OK"
+          mkdir -p kernel-evidence
+          test "$(cat input-export/commit.txt)" = "$(git rev-parse HEAD)"
+          (cd input-export && zstd -d --rm export.ndjson.zst && sha256sum -c export.sha256)
+          cp input-export/{commit.txt,scope.json,export.sha256,checker-sha256.txt} kernel-evidence/
+          python3 integration/native-realization/prepare_release_222.py "$PWD/rc-replay-work"
+          cmp input-export/scope.json rc-replay-work/scope.json
+          cd rc-replay-work
+          lean --version | tee ../kernel-evidence/lean-version.txt
+          prefix="$(lean --print-prefix)"
+          bin="$prefix/bin"
+          input="$(realpath ../input-export)"
+          evidence="$(realpath ../kernel-evidence)"
+          export_file="$input/export.ndjson"
+          { date -u; free -h; df -h "$PWD" "$input"; nproc; } | tee "$evidence/runner-resources.txt"
+          # Every engine binary must be byte-identical to the export environment.
+          sha256sum -c "$input/checker-sha256.txt"
+          if [ "$ENGINE" = native ]; then
+            /usr/bin/time -v -o "$evidence/check-resources.txt" lake check --from-export "$export_file" 2>&1 | tee "$evidence/check.log"
+          else
+            case "$ENGINE" in
+              leanchecker-paranoid) cmd=("$bin/leanchecker-paranoid" --silent --from-export "$export_file");;
+              lean4lean) cmd=("$bin/lean4lean" --import "$export_file");;
+              nanoda)
+                python3 - "$export_file" "$input/nanoda.json" <<'PY'
+          import json,sys
+          from pathlib import Path
+          # Same policy as the existing isolated workflow; the separate native and
+          # full FinalAll axiom gates are mandatory for the aggregate verdict.
+          Path(sys.argv[2]).write_text(json.dumps({
+              "use_stdin": False, "export_file_path": sys.argv[1],
+              "permitted_axioms": ["propext","Classical.choice","Quot.sound"],
+              "unpermitted_axiom_hard_error": True, "num_threads": 2,
+              "nat_extension": True, "string_extension": True}))
+          PY
+                cmd=("$bin/nanoda_bin" "$input/nanoda.json");;
+              con-leche|con-ron) cmd=("$bin/$ENGINE" "$export_file");;
+              *) exit 2;;
+            esac
+            sha256sum "${cmd[0]}" | tee "$evidence/engine-sha256.txt"
+            /usr/bin/time -v -o "$evidence/check-resources.txt" bwrap --ro-bind / / --tmpfs /home --tmpfs /root --tmpfs /run/user --tmpfs /tmp --dir /tmp/home \
+              --dev /dev --proc /proc --clearenv --ro-bind "$prefix" "$prefix" \
+              --ro-bind "$input" "$input" --setenv HOME /tmp/home \
+              --setenv LEAN_ABORT_ON_PANIC 1 --tmpfs /run --tmpfs /var --unshare-all --die-with-parent \
+              --new-session --chdir /tmp -- "${cmd[@]}" 2>&1 | tee "$evidence/check.log"
+          fi
+          printf 'ACCEPTED %s\n' "$ENGINE" | tee "$evidence/verdict.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-${{ matrix.engine }}-evidence
+          path: kernel-evidence
+          if-no-files-found: error
+  exact-corpus-gate:
+    if: always()
+    needs: [native-modules, export, kernel]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: final-native-modules
+          path: native-audit
+      - uses: actions/download-artifact@v4
+        with:
+          name: closure-root-coverage
+          path: root-coverage
+      - name: Require every gate, without treating cancellation as acceptance
+        env:
+          NATIVE_MODULES: ${{ needs.native-modules.result }}
+          EXPORT_RESULT: ${{ needs.export.result }}
+          KERNEL_RESULT: ${{ needs.kernel.result }}
+        run: |
+          set -euo pipefail
+          test "$NATIVE_MODULES" = success
+          test "$EXPORT_RESULT" = success
+          test "$KERNEL_RESULT" = success
+          python3 - <<'PY'
+          import json,pathlib
+          r=json.loads(pathlib.Path('root-coverage/coverage.json').read_text())
+          a=list(pathlib.Path('native-audit').rglob('axioms.log'))
+          assert len(a)==1,a
+          rows=sorted([x.split('|',3)[1:3] for x in a[0].read_text().splitlines() if x.startswith('ROW|')])
+          assert r['module_count']==222 and r['audited_rows']==rows, 'Root coverage differs from native audit'
+          print('All native-audited theorem and axiom declarations are present in the dependency-closed export.')
+          PY
+          echo '222-module exact release contraction: dependency-closed export, native audit and six-kernel replay succeeded on the same commit.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Separate legacy strict runtime gate, interpretation, author approval and publication are not certified by this result.' >> "$GITHUB_STEP_SUMMARY"
