@@ -34,6 +34,9 @@ function verifyRoots(roots,decls){
   });
 }
 function selfTest(){
+  assert.deepEqual(moduleNames({M:{path:'M.lean',sha256:'a'.repeat(64)}}),['M']);
+  assert.throws(()=>moduleNames(['M']),/invalid scope manifest/);
+  assert.throws(()=>moduleNames({M:{path:'M.lean',sha256:'bad'}}),/invalid module metadata/);
   const l=ledger(8);l.add(0);l.ref(0);l.finish();
   assert.throws(()=>l.add(0),/duplicate/);
   l.ref(1);assert.throws(()=>l.finish(),/missing expression/);
@@ -53,10 +56,18 @@ requireThat(read(dir,'commit.txt').trim()===SOURCE,'wrong source commit');
 const rawHash=createHash('sha256');
 for await(const chunk of createReadStream(join(dir,'export.ndjson')))rawHash.update(chunk);
 requireThat(rawHash.digest('hex')===RAW,'wrong export bytes');
-const manifest=JSON.parse(read(dir,'scope.json'));
+// scope.json is a map from module name to pinned source metadata.
+function moduleNames(scope){
+  requireThat(scope!==null&&typeof scope==='object'&&!Array.isArray(scope),'invalid scope manifest');
+  for(const [name,v] of Object.entries(scope)){
+    requireThat(name.length>0&&typeof v.path==='string'&&/^[a-f0-9]{64}$/.test(v.sha256),'invalid module metadata '+name);
+  }
+  return Object.keys(scope);
+}
+const manifest=moduleNames(JSON.parse(read(dir,'scope.json')));
 const modules=[],roots=[],rootHash=createHash('sha256');
 for(const line of read(dir,'export.log').split(/\r?\n/)){
-  if(line.startsWith('MODULE|'))modules.push(line.slice(7));
+  if(line.startsWith('MODULE|'))modules.push(line.slice(7).trim());
   if(line.startsWith('ROOT|')){
     const r=JSON.parse(line.slice(5));roots.push(r);
     rootHash.update('ROOT|'+JSON.stringify({audited:r.audited,display:r.display,identity_verified:r.identity_verified,module:r.module,name:r.name})+'\n');
@@ -64,7 +75,7 @@ for(const line of read(dir,'export.log').split(/\r?\n/)){
 }
 requireThat(rootHash.digest('hex')===ROOTS,'wrong ordered root ledger');
 const modSet=new Set(modules),rootSet=new Set(roots.map(r=>key(r.name)));
-requireThat(modules.length===226&&modSet.size===226&&manifest.length===226&&manifest.every(m=>modSet.has(m)),'module mismatch');
+requireThat(modules.length===226&&modSet.size===226&&manifest.length===226&&manifest.every(m=>modSet.has(m)),'module mismatch: log='+modules.length+' unique='+modSet.size+' scope='+manifest.length+' missing='+manifest.filter(m=>!modSet.has(m)).slice(0,8).join(','));
 requireThat(roots.length===9975&&rootSet.size===9971&&roots.every(r=>modSet.has(r.module)),'root mismatch');
 const names=new Map([[0,[]]]),decls=new Map(),axioms=new Set(),expressions=ledger();
 let expressionCount=0,declarationCount=0,records=0;
