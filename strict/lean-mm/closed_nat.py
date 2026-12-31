@@ -190,7 +190,7 @@ class Compiler:
         self.used=collections.Counter()
         self.norm_cache={};self.expansions={};self.expanding=set();self.samples={}
         self.universal_memo={};self.universal_active=set();self.universal_failures={}
-        self.universal_scope_serial=0;self.binder_blockers=collections.Counter();self.binder_examples={};self.lambda_examples={};self.current_root=None;self.finite_budget=0;self.finite_trace={};self.finite_samples={}
+        self.universal_scope_serial=0;self.binder_blockers=collections.Counter();self.binder_examples={};self.lambda_examples={};self.current_root=None;self.finite_budget=0;self.finite_trace={};self.finite_samples={};self.decide_domains=collections.Counter()
     def emit(self,f,proof):
         need(len(proof)<=50000,"proof size resource bound")
         label="mm-proof-"+str(len(self.lines)+1)
@@ -306,8 +306,48 @@ class Compiler:
             need(k is not None and 0<=k<n,"Fin constructor outside domain")
             return v
         key=s.name(h)
+        if key in ("Fin.xor","HXor.hXor"):
+            need(n>0 and n&(n-1)==0,"Fin xor requires a power-of-two domain")
+            if key=="Fin.xor":
+                need(s.levels_are(h,()) and len(a)==3 and self.finite_size_value(a[0],context)==n,"Fin.xor domain")
+                operands=a[1:]
+            else:
+                need(s.levels_are(h,(0,0,0)) and len(a)==6
+                     and all(self.finite_domain(t,context)==n for t in a[:3]),"Fin HXor domain")
+                ih,ia=s.head(a[3])
+                need(s.name(ih)=="instHXorOfXorOp" and s.levels_are(ih,(0,)) and len(ia)==2
+                     and self.finite_domain(ia[0],context)==n,"Fin HXor instance")
+                fh,fa=s.head(ia[1])
+                need(s.name(fh)=="Fin.instXorOp" and s.levels_are(fh,()) and len(fa)==1
+                     and self.finite_size_value(fa[0],context)==n,"Fin xor instance")
+                operands=a[4:]
+            x,y=(self.fin_value(j,n,context) for j in operands)
+            return self.finite_xor(n,x,y)
         if key not in self.finite_samples:self.finite_samples[key]=self.describe(i,5)
         raise Blocked("unsupported Fin value: "+key)
+    def finite_xor(self,n,x,y):
+        # Fin.xor is Nat.xor modulo n. For powers of two there is no
+        # overflow. Expand each bit by a+b-2ab in the existing arithmetic
+        # language, retaining independent input decomposition certificates.
+        # This is a restricted semantic interpretation, NOT a general
+        # dependent-type translation or an extra Metamath assertion.
+        nx,px=self.norm(x);ny,py=self.norm(y)
+        a,b=value(nx),value(ny)
+        need(n>0 and n&(n-1)==0 and a is not None and b is not None
+             and 0<=a<n and 0<=b<n,"invalid finite xor inputs")
+        lhs=rhs=out=num(0)
+        for i in range(n.bit_length()-1):
+            w=num(1<<i);u=num((a>>i)&1);v=num((b>>i)&1)
+            lhs=("add",lhs,("mul",w,u))
+            rhs=("add",rhs,("mul",w,v))
+            bit=("sub",("add",u,v),("mul",num(2),("mul",u,v)))
+            out=("add",out,("mul",w,bit))
+        pa=self.nat_equal(x,lhs);pb=self.nat_equal(y,rhs)
+        key=str(n)+":"+str(a)+":"+str(b)
+        if key not in self.finite_trace:
+            self.finite_trace[key]={"domain":n,"left":a,"right":b,"target":flat(out),
+                                    "left_decomposition":pa,"right_decomposition":pb}
+        return out
     def finite_formula(self,i,context,depth=0):
         s=self.s;h=s.node(i)
         need(depth<=8,"finite quantifier nesting bound")
@@ -455,7 +495,15 @@ class Compiler:
             need(s.name(eh)=="And" and len(ea)==2 and ik=="instDecidableAnd" and s.levels_are(ih,()) and len(ia)==4 and ia[:2]==ea,"unrecognized conjunction decision")
             self.checked_decision(ea[0],ia[2]);self.checked_decision(ea[1],ia[3])
             return
-        need(p[0]=="=" and s.name(eh)=="Eq" and len(ea)==3 and s.const(ea[0],"Nat",()),"decide outside Nat equality/conjunction")
+        if p[0]=="ltN":
+            need(ik in ("Nat.decLt","Nat.decLe") and s.levels_are(ih,()) and len(ia)==2,
+                 "unrecognized Nat order decision instance: "+ik)
+            x,y=map(self.nat,ia)
+            need(p==("ltN",x,("s",y) if ik=="Nat.decLe" else y),"decision order operands disagree")
+            return
+        if p[0]!="=" or s.name(eh)!="Eq" or len(ea)!=3 or not s.const(ea[0],"Nat",()):
+            self.sample("unsupported-decision-"+ik,instance)
+            raise Blocked("decide outside Nat equality/conjunction")
         if ik in ("Nat.decEq","instDecidableEqNat") and s.levels_are(ih,()) and len(ia)==2:
             operands=ia
         elif ik=="decEq" and s.levels_are(ih,(1,)) and len(ia)==4 and s.const(ia[0],"Nat",()) and s.const(ia[1],"instDecidableEqNat",()):
@@ -467,12 +515,11 @@ class Compiler:
         if p[0]=="true":return ["true-i"]
         if p[0]=="ltN":
             a,pa=self.norm(p[1]);b,pb=self.norm(p[2])
-            # Only exact normalized endpoints are accepted here. No
-            # unproved substitution rule is added to the target calculus.
-            need(a==p[1] and b==p[2],"nonliteral finite order endpoints")
             gap=value(b)-value(a)
             need(gap>0,"false finite order")
-            return self.units.lt(a,b,gap)
+            # lt-witness takes arbitrary arithmetic terms and a verified
+            # equation, so replay the ORIGINAL endpoints, not just literals.
+            return self.units.lt(p[1],p[2],gap)
         if p[0]=="=": return self.nat_equal(p[1],p[2])
         if p[0]=="and":
             return app("and-i",list(p[1:]),self.prove_decided(p[1]),self.prove_decided(p[2]))
@@ -940,6 +987,17 @@ def universal_selftest():
     try:c.prove_decided(c.finite_formula(falsequant,[]))
     except Blocked:pass
     else:raise AssertionError("accepted false finite quantifier")
+    # Replay bit arithmetic for 3 XOR 5 = 6, and reject 3 XOR 5 = 7.
+    xor=c.finite_xor(8,num(3),num(5))
+    c.emit(E(xor,num(6)),c.nat_equal(xor,num(6)))
+    try:c.nat_equal(xor,num(7))
+    except Blocked:pass
+    else:raise AssertionError("accepted false Fin xor")
+    order=("ltN",("add",num(2),num(3)),("s",num(5)))
+    c.prove_decided(order)
+    try:c.prove_decided(("ltN",num(5),num(5)))
+    except Blocked:pass
+    else:raise AssertionError("accepted false strict order")
     # Add the positive open proof to both independent preflight databases.
     pre=pathlib.Path("mm-preflight")
     if (pre/"translated.mm").is_file() and (pre/"invalid.mm").is_file():
@@ -995,6 +1053,9 @@ def main():
         else:
             try:
                 kind,typ,body,ls=store.decls[name]
+                if body is not None and store.node(typ)[0]=="forallE" and store.name(store.head(body)[0])=="of_decide_eq_true":
+                    domain=store.node(typ)[1]
+                    c.decide_domains[store.name(store.head(domain)[0])]+=1
                 if kind=="thm" and body is not None and not ls and store.node(typ)[0]=="forallE" and store.name(store.head(body)[0])=="of_decide_eq_true" and store.name(store.head(store.node(typ)[1])[0])=="Fin":
                     f,p,case_count=c.finite_decision(body,typ)
                     label=c.emit(f,p)[0]
@@ -1024,9 +1085,10 @@ def main():
              "blocked_audited_rows":sum(blocked.values()),
              "nonproof_root_occurrences":sum(not r["audited"] for r in roots),
              "proof_steps_generated":len(c.lines),"blocked_reasons":blocked,
-             "proof_heads_encountered":c.used,"binder_blockers":c.binder_blockers,"binder_examples":c.binder_examples,"lambda_examples":c.lambda_examples,"finite_samples":c.finite_samples,"full_semantic_correspondence":False,"full_corpus_status":"BLOCKED"}
+             "proof_heads_encountered":c.used,"binder_blockers":c.binder_blockers,"binder_examples":c.binder_examples,"lambda_examples":c.lambda_examples,"finite_samples":c.finite_samples,"finite_decide_domains":c.decide_domains,"full_semantic_correspondence":False,"full_corpus_status":"BLOCKED"}
     need(summary["closed_fragment_rows"]+summary["dependent_proof_rows"]+summary["blocked_audited_rows"]==summary["audited_rows"],"incomplete audited partition")
     (out/"unit-trace.json").write_text(json.dumps(c.units.trace,indent=2))
+    (out/"finite-xor-trace.json").write_text(json.dumps(c.finite_trace,indent=2))
     (out/"rows.json").write_text(json.dumps(rows,ensure_ascii=True,indent=2)+"\n")
     (out/"summary.json").write_text(json.dumps(summary,indent=2)+"\n")
     (out/"definition-expansions.json").write_text(json.dumps(c.expansions,indent=2)+"\n")
