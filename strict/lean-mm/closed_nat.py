@@ -86,7 +86,7 @@ def value(t):
         if v is not None:return 2*v+(t[0]=="b1")
     return None
 def flat(t):
-    if t[0]=="var":return t[1]
+    if t[0] in ("var","pvar"):return t[1]
     return " ".join([t[0]]+[flat(a) for a in t[1:]])
 def E(a,b):return ("=",a,b)
 def PE(a,b):return ("peq",a,b)
@@ -94,6 +94,9 @@ def C(a,b):return ("and",a,b)
 ARITH={"primeCount":"t-count","units":"t-units","z":"tz","b0":"tb0","b1":"tb1","s":"ts","add":"ta","mul":"tmul","sub":"t-sub","pow":"t-pow"}
 PROP={"=":"w-eq","and":"w-and","peq":"w-peq","true":"w-true"}
 def syn(t):
+    if t[0]=="pvar":
+        need(t[1] in ("p","q","r","s1"),"unknown proposition variable")
+        return [{"p":"fp","q":"fq","r":"fr","s1":"fs"}[t[1]]]
     if t[0]=="var":
         need(t[1] in ("x","y","u","v"),"unknown universal variable")
         return ["v"+t[1]]
@@ -187,6 +190,7 @@ class Compiler:
         self.used=collections.Counter()
         self.norm_cache={};self.expansions={};self.expanding=set();self.samples={}
         self.universal_memo={};self.universal_active=set();self.universal_failures={}
+        self.universal_scope_serial=0;self.binder_blockers=collections.Counter();self.binder_examples={};self.current_root=None
     def emit(self,f,proof):
         need(len(proof)<=50000,"proof size resource bound")
         label="mm-proof-"+str(len(self.lines)+1)
@@ -207,6 +211,7 @@ class Compiler:
         context = [] if hole is None else hole if isinstance(hole, list) else [hole]
         if h[0]=="bvar":
             need(not a and 0<=h[1]<len(context),"unsupported bound variable")
+            need(context[h[1]][0] not in ("hyp","pvar"),"non-Nat bound variable")
             return context[h[1]]
         if h[0]=="letE" and not a:
             need(s.const(h[1],"Nat",()),"unsupported let type")
@@ -271,6 +276,12 @@ class Compiler:
         raise Blocked("unsupported Nat term: "+k)
     def formula(self,i,hole=None):
         s=self.s;h,a=s.head(i);k=s.name(h)
+        context=[] if hole is None else hole if isinstance(hole,list) else [hole]
+        if h[0]=="bvar":
+            need(not a and 0<=h[1]<len(context) and context[h[1]][0]=="pvar","unsupported proposition variable")
+            return context[h[1]]
+        if h[0]=="letE" and not a and s.const(h[1],"Nat",()):
+            return self.formula(h[3],[self.nat(h[2],context)]+context)
         if k=="Eq" and len(a)==3:
             if s.const(a[0],"Nat",()) and s.levels_are(h,(1,)):return E(self.nat(a[1],hole),self.nat(a[2],hole))
             if s.sort(a[0],0) and s.levels_are(h,(1,)):return PE(self.formula(a[1],hole),self.formula(a[2],hole))
@@ -525,20 +536,44 @@ class Compiler:
             s=self.s
             k,t,b,ls=s.decls[name]
             need(k=="thm" and b is not None and not ls,"unsupported universal declaration")
-            binders=[]
+            binders=[];ncount=pcount=0
+            self.universal_scope_serial+=1
+            serial=self.universal_scope_serial
             while s.node(t)[0]=="forallE":
                 _,ty,t=s.node(t)
                 lam=s.node(b)
-                need(len(binders)<4 and s.const(ty,"Nat",()),"non-Nat or excessive universal binders")
-                need(lam[0]=="lam" and s.const(lam[1],"Nat",()),"universal proof is not a matching Nat lambda")
-                binders.append(("var",("x","y","u","v")[len(binders)]))
+                need(len(binders)<32,"universal binder resource bound")
+                need(lam[0]=="lam" and lam[1]==ty,"universal proof is not a matching lambda")
+                context=list(reversed(binders))
+                if s.const(ty,"Nat",()):
+                    need(ncount<4,"too many Nat binders")
+                    entry=("var",("x","y","u","v")[ncount]);ncount+=1
+                elif s.sort(ty,0):
+                    need(pcount<4,"too many proposition binders")
+                    entry=("pvar",("p","q","r","s1")[pcount]);pcount+=1
+                else:
+                    try:
+                        premise=self.formula(ty,context)
+                    except Blocked:
+                        head,args=s.head(ty);key=s.name(head)
+                        self.binder_blockers[key]+=1
+                        if key not in self.binder_examples:
+                            self.binder_examples[key]={"root":list(name),"type":self.describe(ty,4),"proof_head":s.name(s.head(lam[2])[0])}
+                        raise Blocked("unsupported universal binder: "+key)
+                    entry=("hyp","mm-hyp-"+str(serial)+"-"+str(len(binders)),premise)
+                binders.append(entry)
                 b=lam[2]
             need(bool(binders),"no universal binders")
             f=self.formula(t,list(reversed(binders)))
             proof=self.universal_proof(b,f,list(reversed(binders)))
             need(len(proof)<=50000,"universal proof size resource bound")
             label="mm-universal-"+str(len(self.lines)+1)
+            premises=[v for v in binders if v[0]=="hyp"]
+            if premises:
+                self.lines.append("${")
+                self.lines.extend(v[1]+" $e |- "+flat(v[2])+" $." for v in premises)
             self.lines.append(label+" $p |- "+flat(f)+" $= "+" ".join(proof)+" $.")
+            if premises:self.lines.append("$}")
             result=(f,label,tuple(binders))
             self.universal_memo[name]=result
             return result
@@ -547,13 +582,13 @@ class Compiler:
         finally:self.universal_active.remove(name)
     @staticmethod
     def universal_vars(t):
-        if t[0]=="var":return {t[1]}
+        if t[0] in ("var","pvar"):return {t[1]}
         out=set()
         for child in t[1:]:out.update(Compiler.universal_vars(child))
         return out
     @staticmethod
     def universal_subst(t,sub):
-        if t[0]=="var":return sub[t[1]]
+        if t[0] in ("var","pvar"):return sub[t[1]]
         return (t[0],)+tuple(Compiler.universal_subst(child,sub) for child in t[1:])
     def universal_proof(self,i,expected,context):
         s=self.s;h,a=s.head(i);k=s.name(h)
@@ -563,6 +598,19 @@ class Compiler:
             need(expected==actual,"universal conclusion mismatch")
             return proof
         def rec(j,f):return self.universal_proof(j,f,context)
+        if h[0]=="bvar":
+            need(not a and 0<=h[1]<len(context),"unbound universal proof")
+            v=context[h[1]]
+            need(v[0]=="hyp","not a proof hypothesis")
+            return exact(v[2],[v[1]])
+        if k=="congrArg" and len(a)==6 and s.const(a[0],"Nat",()) and s.levels_are(h,(1,1)):
+            isprop=s.sort(a[1],0)
+            need(isprop or s.const(a[1],"Nat",()),"universal congrArg codomain")
+            lam=s.node(a[4]);need(lam[0]=="lam" and s.const(lam[1],"Nat",()),"universal congrArg binder")
+            x,y=nat(a[2]),nat(a[3]);eq=rec(a[5],E(x,y))
+            parse=self.formula if isprop else self.nat
+            p,q=parse(lam[2],[x]+context),parse(lam[2],[y]+context)
+            return exact((PE if isprop else E)(p,q),self.contextual(p,q,x,y,eq,isprop))
         if k in ("Eq.refl","Eq.symm","Eq.trans"):
             need(len(a)=={"Eq.refl":2,"Eq.symm":4,"Eq.trans":6}[k],"universal equality proof arity")
             if s.const(a[0],"Nat",()) and s.levels_are(h,(1,)):
@@ -595,11 +643,16 @@ class Compiler:
                 return exact(f,p)
             f,label,binders=self.universal_theorem(h[1])
             need(len(a)==len(binders),"universal application arity")
-            sub={v[1]:nat(j) for v,j in zip(binders,a)}
+            sub={};premise_proofs=[];used=self.universal_vars(f)
+            for v,j in zip(binders,a):
+                if v[0]=="var":sub[v[1]]=nat(j)
+                elif v[0]=="pvar":sub[v[1]]=form(j)
+                else:
+                    used.update(self.universal_vars(v[2]))
+                    premise_proofs.extend(rec(j,self.universal_subst(v[2],sub)))
             actual=self.universal_subst(f,sub)
-            used=self.universal_vars(f)
-            syntax=sum((syn(sub[v]) for v in ("x","y","u","v") if v in used),[])
-            return exact(actual,syntax+[label])
+            syntax=sum((syn(sub[v]) for v in ("x","y","u","v","p","q","r","s1") if v in used),[])
+            return exact(actual,syntax+premise_proofs+[label])
         raise Blocked("unsupported universal proof head: "+k)
 
     def theorem(self,name):
@@ -652,6 +705,22 @@ def universal_selftest():
         try:c.universal_theorem(n)
         except Blocked:pass
         else:raise AssertionError("accepted invalid universal proof")
+    prop=node(("sort",0))
+    # forall p : Prop, p -> p: p is a wff variable, not a theorem.
+    identity=("universal_test","identity")
+    inner=node(("forallE",x,y));outer=node(("forallE",prop,inner))
+    proof=node(("lam",prop,node(("lam",x,x))))
+    s.decls[identity]=("thm",outer,proof,())
+    f,label,binders=c.universal_theorem(identity)
+    need(f==("pvar","p") and binders[1][0]=="hyp","premise identity target")
+    # forall p q : Prop, p -> q is not proved by the p hypothesis.
+    badprop=("universal_test","badprop")
+    badty=node(("forallE",prop,node(("forallE",prop,node(("forallE",y,y))))))
+    badpf=node(("lam",prop,node(("lam",prop,node(("lam",y,x))))))
+    s.decls[badprop]=("thm",badty,badpf,())
+    try:c.universal_theorem(badprop)
+    except Blocked:pass
+    else:raise AssertionError("accepted unsupported hypothesis weakening")
     # Add the positive open proof to both independent preflight databases.
     pre=pathlib.Path("mm-preflight")
     if (pre/"translated.mm").is_file() and (pre/"invalid.mm").is_file():
@@ -700,8 +769,8 @@ def main():
                 if store.node(typ)[0]=="forallE":
                     f,label,binders=c.universal_theorem(name)
                     r.update(status="DEPENDENT_PROOF",mm_label=label,target=flat(f),
-                             interpretation="implicit-universal-Nat-only",
-                             binder_context=[v[1] for v in binders])
+                             interpretation="implicit-universal-Nat-Prop-and-explicit-premises",
+                             binder_context=[{"kind":v[0],"name":v[1],**({"premise":flat(v[2])} if v[0]=="hyp" else {})} for v in binders])
                 else:
                     f,p=c.theorem(name)
                     r.update(status="CLOSED_FRAGMENT_PROOF",mm_label=p[0],target=flat(f))
@@ -721,7 +790,7 @@ def main():
              "blocked_audited_rows":sum(blocked.values()),
              "nonproof_root_occurrences":sum(not r["audited"] for r in roots),
              "proof_steps_generated":len(c.lines),"blocked_reasons":blocked,
-             "proof_heads_encountered":c.used,"full_semantic_correspondence":False,"full_corpus_status":"BLOCKED"}
+             "proof_heads_encountered":c.used,"binder_blockers":c.binder_blockers,"binder_examples":c.binder_examples,"full_semantic_correspondence":False,"full_corpus_status":"BLOCKED"}
     need(summary["closed_fragment_rows"]+summary["dependent_proof_rows"]+summary["blocked_audited_rows"]==summary["audited_rows"],"incomplete audited partition")
     (out/"unit-trace.json").write_text(json.dumps(c.units.trace,indent=2))
     (out/"rows.json").write_text(json.dumps(rows,ensure_ascii=True,indent=2)+"\n")
