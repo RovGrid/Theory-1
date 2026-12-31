@@ -92,7 +92,7 @@ def E(a,b):return ("=",a,b)
 def PE(a,b):return ("peq",a,b)
 def C(a,b):return ("and",a,b)
 ARITH={"primeCount":"t-count","units":"t-units","z":"tz","b0":"tb0","b1":"tb1","s":"ts","add":"ta","mul":"tmul","sub":"t-sub","pow":"t-pow"}
-PROP={"=":"w-eq","and":"w-and","peq":"w-peq","true":"w-true"}
+PROP={"=":"w-eq","and":"w-and","peq":"w-peq","true":"w-true","ltN":"w-ltN"}
 def syn(t):
     if t[0]=="pvar":
         need(t[1] in ("p","q","r","s1"),"unknown proposition variable")
@@ -184,13 +184,13 @@ pow-odd $a |- = pow x b1 y mul x mul pow x y pow x y $.
 """.replace("SCOPE",chr(36)+"{")
 class Compiler:
     def __init__(self,store,header):
-        self.s=store; self.header=header+EXT+"\n"+finite_units.header()
+        self.s=store; self.header=header+EXT+"\n"+finite_units.header()+"\nw-ltN $a wff ltN x y $.\n"
         self.units=finite_units.Units(self,num,app,need)
         self.lines=[]; self.memo={}; self.active=set(); self.failures={}; self.proof_count=0
         self.used=collections.Counter()
         self.norm_cache={};self.expansions={};self.expanding=set();self.samples={}
         self.universal_memo={};self.universal_active=set();self.universal_failures={}
-        self.universal_scope_serial=0;self.binder_blockers=collections.Counter();self.binder_examples={};self.current_root=None
+        self.universal_scope_serial=0;self.binder_blockers=collections.Counter();self.binder_examples={};self.lambda_examples={};self.current_root=None
     def emit(self,f,proof):
         need(len(proof)<=50000,"proof size resource bound")
         label="mm-proof-"+str(len(self.lines)+1)
@@ -286,6 +286,16 @@ class Compiler:
             if s.const(a[0],"Nat",()) and s.levels_are(h,(1,)):return E(self.nat(a[1],hole),self.nat(a[2],hole))
             if s.sort(a[0],0) and s.levels_are(h,(1,)):return PE(self.formula(a[1],hole),self.formula(a[2],hole))
             raise Blocked("equality outside Nat/Prop")
+        if k in ("Nat.lt","Nat.le") and len(a)==2 and s.levels_are(h,()):
+            x,y=map(lambda j:self.nat(j,context),a)
+            return ("ltN",x,("s",y) if k=="Nat.le" else y)
+        if k in ("LT.lt","LE.le","GT.gt","GE.ge") and len(a)==4 and s.levels_are(h,(0,)) and s.const(a[0],"Nat",()):
+            # GT/GE reverse operands; only exact standard Nat instances.
+            lt=k in ("LT.lt","GT.gt")
+            need(s.const(a[1],"instLTNat" if lt else "instLENat",()),"nonstandard Nat order instance")
+            x,y=map(lambda j:self.nat(j,context),a[2:])
+            if k in ("GT.gt","GE.ge"):x,y=y,x
+            return ("ltN",x,y if lt else ("s",y))
         if k=="Iff" and len(a)==2 and s.levels_are(h,()):return PE(self.formula(a[0],hole),self.formula(a[1],hole))
         if k=="And" and len(a)==2 and s.levels_are(h,()):return C(self.formula(a[0],hole),self.formula(a[1],hole))
         if k=="True" and not a and s.levels_are(h,()):return ("true",)
@@ -548,8 +558,16 @@ class Compiler:
                 _,ty,t=s.node(t)
                 lam=s.node(b)
                 need(len(binders)<32,"universal binder resource bound")
-                need(lam[0]=="lam" and lam[1]==ty,"universal proof is not a matching lambda")
                 context=list(reversed(binders))
+                matching=lam[0]=="lam" and (lam[1]==ty or s.node(lam[1])==s.node(ty))
+                if lam[0]=="lam" and not matching:
+                    try:matching=self.formula(ty,context)==self.formula(lam[1],context)
+                    except Blocked:pass
+                if not matching:
+                    key=s.name(s.head(b)[0])
+                    if key not in self.lambda_examples:
+                        self.lambda_examples[key]={"root":list(name),"binder":self.describe(ty,4),"proof":self.describe(b,4)}
+                    raise Blocked("universal proof is not a matching lambda: "+key)
                 if s.const(ty,"Nat",()):
                     need(ncount<4,"too many Nat binders")
                     entry=("var",("x","y","u","v")[ncount]);ncount+=1
@@ -616,6 +634,9 @@ class Compiler:
             lhs,rhs,label=rules[k]
             p=app(label,[x]) if label else app("sub-exact",[x,z,x],app("add-lz",[x]))
             return exact(E(lhs,rhs),p)
+        if k in ("Nat.zero_lt_succ","Nat.zero_le") and len(a)==1 and s.levels_are(h,()):
+            x=nat(a[0]);z=num(0);succ=("s",x)
+            return exact(("ltN",z,succ),app("lt-witness",[z,succ,x],app("add-lz",[succ])))
         if k in ("Iff.rfl","Iff.refl") and len(a)==1 and s.levels_are(h,()):
             p=form(a[0]);return exact(PE(p,p),self.per(p))
         if k in ("Iff.mp","Iff.mpr") and len(a)==4 and s.levels_are(h,()):
@@ -778,6 +799,20 @@ def universal_selftest():
     try:c.compile(ap(inst,two),E(("add",num(2),num(0)),num(0)))
     except Blocked:pass
     else:raise AssertionError("accepted wrong universal instantiation")
+    # The Nat order interpretation uses existing strict-order witnesses.
+    lt=node(("const",("Nat","lt"),()))
+    le=node(("const",("Nat","le"),()))
+    succ=node(("const",("Nat","succ"),()))
+    zls=node(("const",("Nat","zero_lt_succ"),()))
+    zl=node(("const",("Nat","zero_le"),()))
+    for suffix,relation,upper,lemma in (("lt",lt,ap(succ,x),zls),("le",le,x,zl)):
+        n=("universal_test","order_"+suffix)
+        s.decls[n]=("thm",pi(ap(relation,zero,upper)),lam(ap(lemma,x)),())
+        f,label,bs=c.universal_theorem(n)
+        need(f==("ltN",num(0),("s",("var","x"))),"order interpretation mismatch")
+    try:c.compile(ap(zl,two),("ltN",num(2),num(0)))
+    except Blocked:pass
+    else:raise AssertionError("accepted false order conclusion")
     # Add the positive open proof to both independent preflight databases.
     pre=pathlib.Path("mm-preflight")
     if (pre/"translated.mm").is_file() and (pre/"invalid.mm").is_file():
@@ -847,7 +882,7 @@ def main():
              "blocked_audited_rows":sum(blocked.values()),
              "nonproof_root_occurrences":sum(not r["audited"] for r in roots),
              "proof_steps_generated":len(c.lines),"blocked_reasons":blocked,
-             "proof_heads_encountered":c.used,"binder_blockers":c.binder_blockers,"binder_examples":c.binder_examples,"full_semantic_correspondence":False,"full_corpus_status":"BLOCKED"}
+             "proof_heads_encountered":c.used,"binder_blockers":c.binder_blockers,"binder_examples":c.binder_examples,"lambda_examples":c.lambda_examples,"full_semantic_correspondence":False,"full_corpus_status":"BLOCKED"}
     need(summary["closed_fragment_rows"]+summary["dependent_proof_rows"]+summary["blocked_audited_rows"]==summary["audited_rows"],"incomplete audited partition")
     (out/"unit-trace.json").write_text(json.dumps(c.units.trace,indent=2))
     (out/"rows.json").write_text(json.dumps(rows,ensure_ascii=True,indent=2)+"\n")
