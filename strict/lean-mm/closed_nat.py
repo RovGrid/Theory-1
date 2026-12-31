@@ -818,7 +818,17 @@ def universal_selftest():
     if (pre/"translated.mm").is_file() and (pre/"invalid.mm").is_file():
         for filename in ("translated.mm","invalid.mm"):
             p=pre/filename;data=p.read_text()
-            extra="\n".join(c.lines)+"\n"
+            # The synthetic databases are independent compiler instances.
+            # Namespace every generated label, including references and
+            # local essential hypotheses, before composing certificates.
+            import re
+            extra=re.sub(r"\bmm-(?:proof|universal|hyp)-[0-9]+(?:-[0-9]+)?\b",
+                         lambda m:"preflight-universal-"+m.group(0),"\n".join(c.lines)+"\n")
+            def labels(db):
+                return re.findall(r"(?m)^([^\s]+)\s+\$(?:a|p|e|f)\s",db)
+            old,new=labels(data),labels(extra)
+            need(len(old)==len(set(old)) and len(new)==len(set(new))
+                 and not set(old).intersection(new),"preflight label collision")
             if filename=="invalid.mm":
                 marker=data.index("mm-negative $p")
                 data=data[:marker]+extra+data[marker:]
