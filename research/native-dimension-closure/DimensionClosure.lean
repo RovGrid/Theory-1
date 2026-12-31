@@ -79,7 +79,10 @@ theorem encode_injective : Function.Injective encode := by
   have hb := congrArg (fun p : Obs => p.2.1) e'
   have hc := congrArg (fun p : Obs => p.2.2) e'
   simp [liftCount] at ha hb hc
-  simp [ha,hb,hc]
+  have h1 : a=d := by omega
+  have h2 : b=e := by omega
+  have h3 : c=f := by omega
+  simp [h1,h2,h3]
 
 def addCount (p q : Count) : Count :=
   (p.1+q.1,p.2.1+q.2.1,p.2.2+q.2.2)
