@@ -74,9 +74,12 @@ theorem encodeZ_injective : Function.Injective encodeZ := by
 
 theorem encode_injective : Function.Injective encode := by
   rintro ⟨a,b,c⟩ ⟨d,e,f⟩ h
-  have e' := encodeZ_injective h
-  simp [liftCount] at e'
-  omega
+  have e' : liftCount (a,b,c) = liftCount (d,e,f) := encodeZ_injective h
+  have ha := congrArg Prod.fst e'
+  have hb := congrArg (fun p : Obs => p.2.1) e'
+  have hc := congrArg (fun p : Obs => p.2.2) e'
+  simp [liftCount] at ha hb hc
+  simp [ha,hb,hc]
 
 def addCount (p q : Count) : Count :=
   (p.1+q.1,p.2.1+q.2.1,p.2.2+q.2.2)
@@ -147,6 +150,7 @@ def cycle : Step → Step
   | .c => .a
 
 theorem rotate_period (v : Obs) : rotate (rotate (rotate v)) = v := by
+  rcases v with ⟨n,x,y⟩
   simp [rotate] <;> omega
 
 theorem rotate_read (xs : List Step) : read (xs.map cycle) = rotate (read xs) := by
