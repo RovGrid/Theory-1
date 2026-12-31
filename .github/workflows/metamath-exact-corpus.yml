@@ -2,7 +2,7 @@ name: ROVGRID Metamath exact 226-module translation frontier
 on:
   push:
     branches: [audit/metamath-exact-corpus-20261231]
-    paths: ['strict/lean-mm/coverage_gate.py','strict/lean-mm/test_coverage_gate.py','strict/lean-mm/closed_nat.py','strict/lean-mm/test_closed_nat.py','strict/lean-mm/verify_closed_nat.py','.github/workflows/metamath-exact-corpus.yml']
+    paths: ['strict/lean-mm/test_finite_units.py','strict/lean-mm/finite_units.py','strict/lean-mm/coverage_gate.py','strict/lean-mm/test_coverage_gate.py','strict/lean-mm/closed_nat.py','strict/lean-mm/test_closed_nat.py','strict/lean-mm/verify_closed_nat.py','.github/workflows/metamath-exact-corpus.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,6 +23,7 @@ jobs:
           python3 -m py_compile strict/lean-mm/{closed_nat,test_closed_nat,verify_closed_nat}.py
           python3 strict/lean-mm/test_closed_nat.py
           python3 strict/lean-mm/test_coverage_gate.py
+          python3 strict/lean-mm/test_finite_units.py
       - name: Fetch immutable six-kernel accepted source export
         uses: actions/download-artifact@v4
         with:

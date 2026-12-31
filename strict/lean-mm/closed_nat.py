@@ -5,6 +5,7 @@ No theorem is introduced as an axiom; no unsupported source hypothesis is
 silently discharged. The mathematical interpretation is Nat and Prop only.
 This is not a translation of dependent type theory.
 """
+import finite_units
 import argparse, collections, functools, json, pathlib, sys
 sys.setrecursionlimit(4000)
 ROOT=pathlib.Path(__file__).resolve().parents[2]
@@ -89,7 +90,7 @@ def flat(t):
 def E(a,b):return ("=",a,b)
 def PE(a,b):return ("peq",a,b)
 def C(a,b):return ("and",a,b)
-ARITH={"z":"tz","b0":"tb0","b1":"tb1","s":"ts","add":"ta","mul":"tmul","sub":"t-sub","pow":"t-pow"}
+ARITH={"primeCount":"t-count","units":"t-units","z":"tz","b0":"tb0","b1":"tb1","s":"ts","add":"ta","mul":"tmul","sub":"t-sub","pow":"t-pow"}
 PROP={"=":"w-eq","and":"w-and","peq":"w-peq","true":"w-true"}
 def syn(t):
     return sum((syn(x) for x in t[1:]),[])+[(ARITH|PROP)[t[0]]]
@@ -176,7 +177,8 @@ pow-odd $a |- = pow x b1 y mul x mul pow x y pow x y $.
 """.replace("SCOPE",chr(36)+"{")
 class Compiler:
     def __init__(self,store,header):
-        self.s=store; self.header=header+EXT
+        self.s=store; self.header=header+EXT+"\n"+finite_units.header()
+        self.units=finite_units.Units(self,num,app,need)
         self.lines=[]; self.memo={}; self.active=set(); self.failures={}; self.proof_count=0
         self.used=collections.Counter()
         self.norm_cache={};self.expansions={};self.expanding=set();self.samples={}
@@ -209,6 +211,11 @@ class Compiler:
             need(not a,"applied numeral");return num(int(h[1]))
         if k=="Nat.zero" and not a and s.levels_are(h,()):return num(0)
         if k=="Nat.succ" and len(a)==1 and s.levels_are(h,()):return ("s",self.nat(a[0],hole))
+        if k=="_private.PrimeLucasReconstruction.0.ROVGRID.PrimeLucasReconstruction.countRange":
+            self.units.match_range(h,a)
+            return ("primeCount",self.nat(a[0],hole),self.nat(a[1],hole))
+        if k=="Nat.totient" and h[0]=="const" and len(a)==1 and s.levels_are(h,()):
+            return ("units",self.nat(a[0],hole))
         direct={"Nat.add":"add","Nat.mul":"mul","Nat.sub":"sub","Nat.pow":"pow"}
         if k in direct and len(a)==2 and s.levels_are(h,()):
             return (direct[k],self.nat(a[0],hole),self.nat(a[1],hole))
@@ -275,8 +282,8 @@ class Compiler:
     def congr(self,a,b,ps):
         need(a[0]==b[0] and len(a)==len(b),"congruence shape")
         op=a[0]
-        if op in ("b0","b1","s"):return app("cong-"+op,[a[1],b[1]],ps[0])
-        if op in ("add","mul","sub","pow"):
+        if op in ("b0","b1","s","units"):return app("cong-"+op,[a[1],b[1]],ps[0])
+        if op in ("add","mul","sub","pow","primeCount"):
             return app("cong-"+op,[a[1],b[1],a[2],b[2]],*ps)
         if op=="=":return app("nat-eq-cong",[a[1],b[1],a[2],b[2]],*ps)
         if op in ("and","peq"):return app(op+"-cong",[a[1],b[1],a[2],b[2]],*ps)
@@ -286,6 +293,13 @@ class Compiler:
         need(len(self.norm_cache)<250000,"arithmetic proof budget")
         out=self._norm(t);self.norm_cache[t]=out;return out
     def _norm(self,t):
+        if t[0]=="primeCount":
+            a,pa=self.norm(t[1]);b,pb=self.norm(t[2])
+            reduced=("primeCount",a,b)
+            if reduced==t:return self.units.tally(t,value)
+            y,py=self.norm(reduced)
+            return y,self.emit(E(t,y),self.eqt(t,reduced,y,self.congr(t,reduced,[pa,pb]),py))
+        if t[0]=="units":return self.units.norm(t,value)
         v=value(t)
         if v is not None and t==num(v):return t,self.eqr(t)
         need(t[0] in ARITH and len(t)>1,"nonclosed Nat expression")
@@ -395,6 +409,67 @@ class Compiler:
     def compile(self,i,expected):
         s=self.s;h,a=s.head(i);k=s.name(h)
         self.used[k]+=1
+        if h[0]=="letE" and not a and s.node(h[3])==("bvar",0):
+            f=self.formula(h[1])
+            return self.align(expected,f,self.compile(h[2],f))
+        if k=="of_eq_true" and len(a)==2 and s.levels_are(h,()) and expected[0]=="=" and expected[1][0]=="primeCount":
+            wh,wa=s.head(a[1])
+            need(s.name(wh)=="Eq.trans" and s.levels_are(wh,(1,)) and len(wa)==6
+                 and s.sort(wa[0],0) and wa[1]==a[0] and s.const(wa[3],"True",()),
+                 "range proof wrapper")
+            need(self.formula(a[0])==expected,"range statement mismatch")
+            return self.nat_equal(*expected[1:])
+        if k=="Trans.trans":
+            need(len(a)==12 and s.levels_are(h,(0,0,0,1,1,1)) and
+                 all(s.const(j,"Nat",()) for j in a[:3]),"not Nat transitivity")
+            rel,ra=s.head(a[3]);inst,ia=s.head(a[6])
+            need(a[3]==a[4]==a[5] and s.name(rel)=="Eq" and s.levels_are(rel,(1,)) and
+                 ra==[a[0]] and s.name(inst)=="instTransEq" and s.levels_are(inst,(0,1,1))
+                 and ia==[a[0],a[1],a[3]],"nonstandard equality transitivity")
+            x,y,z=map(self.nat,a[7:10])
+            if x[0]=="primeCount" and y[0]=="add" and all(t[0]=="primeCount" for t in y[1:]):
+                wh,wa=s.head(a[10])
+                need(s.name(wh)=="Eq.mp" and s.levels_are(wh,(0,)) and len(wa)==4,
+                     "range split witness")
+                statement=self.formula(wa[1])
+                need(statement[0]=="=" and statement[1][0]=="primeCount" and statement[2]==y,
+                     "range split statement")
+                p=self.align(E(x,y),statement,self.nat_equal(*statement[1:]))
+            else:p=self.compile(a[10],E(x,y))
+            q=self.compile(a[11],E(y,z))
+            return self.align(expected,E(x,z),self.eqt(x,y,z,p,q))
+        if k in ("Nat.totient_zero","Nat.totient_one"):
+            need(not a and s.levels_are(h,()),"unit count base arity")
+            n=num(int(k=="Nat.totient_one"));u=("units",n)
+            return self.align(expected,E(u,n),self.nat_equal(u,n))
+        if k in ("Nat.totient_mul_of_dvd","Nat.totient_mul_of_prime_of_not_dvd"):
+            fresh=k.endswith("not_dvd")
+            need(len(a)==3+fresh and s.levels_are(h,()),"unit count step arity")
+            x,y=self.nat(a[0]),self.nat(a[1])
+            p,m=value(x),value(y)
+            need(p is not None and m is not None and 2<=p<=1024 and 1<=m<=1024//p,
+                 "nonliteral unit count step")
+            need(bool(m%p)==fresh,"wrong divisibility branch")
+            if fresh:
+                ph,pa=s.head(a[2])
+                need(s.name(ph)=="Mathlib.Meta.NormNum.isNat_prime_2" and s.levels_are(ph,())
+                     and len(pa)>=2 and pa[0]==a[0] and self.nat(pa[1])==x,"wrong prime witness")
+            dh,da=s.head(a[-1])
+            need(s.name(dh)=="of_decide_eq_true" and s.levels_are(dh,()) and len(da)==3,"wrong divisibility proof")
+            prop=da[0]
+            if fresh:
+                nh,na=s.head(prop)
+                need(s.name(nh)=="Not" and not nh[2] and len(na)==1,"wrong negation")
+                prop=na[0]
+            vh,va=s.head(prop)
+            need(s.name(vh)=="Dvd.dvd" and len(va)==4 and s.const(va[0],"Nat",())
+                 and s.const(va[1],"Nat.instDvd",()) and va[2:]==a[:2],"wrong divisibility arguments")
+            self.units.prime(p)
+            self.units.hints[p*m]=p
+            left=("units",("mul",x,y))
+            right=("mul",("sub",x,num(1)) if fresh else x,("units",y))
+            self.units.trace[i]=dict(factor=p,cofactor=m,lemma=k,witnesses=a[2:])
+            return self.align(expected,E(left,right),self.nat_equal(left,right))
         if k=="of_decide_eq_true":return self.decide_eq_true(i,a,h,expected)
         if k in ("Eq.refl","Eq.symm","Eq.trans"):
             need(len(a)=={"Eq.refl":2,"Eq.symm":4,"Eq.trans":6}[k],"equality proof arity")
@@ -502,6 +577,7 @@ def main():
              "proof_steps_generated":len(c.lines),"blocked_reasons":blocked,
              "proof_heads_encountered":c.used,"full_semantic_correspondence":False,"full_corpus_status":"BLOCKED"}
     need(summary["closed_fragment_rows"]+summary["blocked_audited_rows"]==summary["audited_rows"],"incomplete audited partition")
+    (out/"unit-trace.json").write_text(json.dumps(c.units.trace,indent=2))
     (out/"rows.json").write_text(json.dumps(rows,ensure_ascii=True,indent=2)+"\n")
     (out/"summary.json").write_text(json.dumps(summary,indent=2)+"\n")
     (out/"definition-expansions.json").write_text(json.dumps(c.expansions,indent=2)+"\n")
