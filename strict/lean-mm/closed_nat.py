@@ -195,9 +195,16 @@ class Compiler:
         if k not in self.samples:self.samples[k]=self.describe(i,5)
     def nat(self,i,hole=None):
         s=self.s; h,a=s.head(i); k=s.name(h)
+        # Context binds translated Nat terms, nearest binder first. The
+        # existing congrArg call supplies a single Nat hole as a tuple.
+        context = [] if hole is None else hole if isinstance(hole, list) else [hole]
         if h[0]=="bvar":
-            need(not a and h[1]==0 and hole is not None,"unsupported bound variable")
-            return hole
+            need(not a and 0<=h[1]<len(context),"unsupported bound variable")
+            return context[h[1]]
+        if h[0]=="letE" and not a:
+            need(s.const(h[1],"Nat",()),"unsupported let type")
+            val=self.nat(h[2],context)
+            return self.nat(h[3],[val]+context)
         if h[0]=="natVal":
             need(not a,"applied numeral");return num(int(h[1]))
         if k=="Nat.zero" and not a and s.levels_are(h,()):return num(0)
@@ -222,18 +229,29 @@ class Compiler:
                 if s.name(ph)=="instPowNat" and s.levels_are(ph,(0,)) and len(pa)==2 and s.const(pa[0],"Nat",()) and s.const(pa[1],"instNatPowNat",()):
                     return ("pow",self.nat(a[4],hole),self.nat(a[5],hole))
             self.sample("HPow-instance",i)
-        # A closed monomorphic definition of type Nat has its actual body
-        # translated recursively. This is definitional expansion, not an axiom.
-        if h[0]=="const" and not a and s.levels_are(h,()) and h[1] in s.decls:
+        # Fully applied, closed monomorphic Nat-valued definitions.
+        # Match every declared Pi binder and body lambda to Nat; substitute
+        # translated arguments in de Bruijn order. No arbitrary evaluator,
+        # no theorem axioms, no partial application or dependent casts.
+        if h[0]=="const" and s.levels_are(h,()) and h[1] in s.decls:
             kind,typ,body,ls=s.decls[h[1]]
-            if kind=="def" and body is not None and not ls and s.const(typ,"Nat",()):
-                need(h[1] not in self.expanding,"cyclic Nat definition")
-                self.expanding.add(h[1])
-                try:
-                    t=self.nat(body)
-                    self.expansions[k]={"type_expr":typ,"value_expr":body,"target":flat(t)}
-                    return t
-                finally:self.expanding.remove(h[1])
+            if kind=="def" and body is not None and not ls:
+                bt,bb=typ,body
+                for _ in a:
+                    tn,bn=s.node(bt),s.node(bb)
+                    need(tn[0]=="forallE" and s.const(tn[1],"Nat",()),"non-Nat definition parameter")
+                    need(bn[0]=="lam" and s.const(bn[1],"Nat",()),"non-Nat definition lambda")
+                    bt,bb=tn[2],bn[2]
+                if s.const(bt,"Nat",()):
+                    args=[self.nat(x,context) for x in a]
+                    need(h[1] not in self.expanding,"cyclic Nat definition")
+                    self.expanding.add(h[1])
+                    try:
+                        t=self.nat(bb,list(reversed(args)))
+                        key=k if not args else k+"("+",".join(map(flat,args))+")"
+                        self.expansions[key]={"type_expr":typ,"value_expr":body,"arguments":list(map(flat,args)),"target":flat(t)}
+                        return t
+                    finally:self.expanding.remove(h[1])
         raise Blocked("unsupported Nat term: "+k)
     def formula(self,i,hole=None):
         s=self.s;h,a=s.head(i);k=s.name(h)

@@ -51,6 +51,33 @@ d=node(("const",("test","defNat"),()))
 s.decls[("test","defNat")]=("def",nat,sum23,())
 s.decls[("test","defEq")]=("thm",ap(eq,nat,d,five),ap(oft,ap(eq,nat,d,five),ap(dec,d,five),w),())
 c.theorem(("test","defEq"))
+# Closed monomorphic two-argument definition, verifying parameter order.
+# f(a,b)=a+(b+b), evaluated at (2,3) gives 8, reversed gives 7.
+b0=node(("bvar",0));b1=node(("bvar",1))
+twoNat=node(("forallE",nat,node(("forallE",nat,nat))))
+fbody=node(("lam",nat,node(("lam",nat,ap(add,b1,ap(add,b0,b0))))))
+fn=node(("const",("test","fn"),()))
+s.decls[("test","fn")]=("def",twoNat,fbody,())
+eight=node(("natVal","8"))
+seven=node(("natVal","7"))
+f23=ap(fn,two,three);f32=ap(fn,three,two)
+assert c.norm(c.nat(f23))[0]==num(8) and c.norm(c.nat(f32))[0]==num(7)
+eq8=ap(eq,nat,f23,eight)
+s.decls[("test","fnEq")]=("thm",eq8,ap(oft,eq8,ap(dec,f23,eight),w),())
+c.theorem(("test","fnEq"))
+eq7=ap(eq,nat,f23,seven)
+s.decls[("test","falseFnEq")]=("thm",eq7,ap(oft,eq7,ap(dec,f23,seven),w),())
+try:c.theorem(("test","falseFnEq"))
+except Blocked:pass
+else:raise AssertionError("false function equality accepted")
+# Nested let binding and a function application nested in an argument.
+le=node(("letE",nat,three,ap(fn,two,b0)))
+assert c.norm(c.nat(le))[0]==num(8)
+assert c.norm(c.nat(ap(fn,f23,two)))[0]==num(12)
+for expr in (ap(fn,two),ap(fn,two,three,five),b0):
+    try:c.nat(expr)
+    except Blocked:pass
+    else:raise AssertionError("partial/overapplied/unbound term accepted")
 out=Path("mm-preflight");out.mkdir(exist_ok=True)
 (out/"translated.mm").write_text(c.database())
 (out/"invalid.mm").write_text(c.database()+"mm-negative $p |- = z b1 z $= "+c.memo[("test","good")][1][0]+" $.\n")
