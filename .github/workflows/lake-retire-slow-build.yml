@@ -1,0 +1,21 @@
+name: ROVGRID — Retire superseded slow Lake build
+on:
+  push:
+    branches: [audit/lake-exact-shards-20270101]
+    paths: ['.github/workflows/lake-retire-slow-build.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lake-exact-shards-final-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  record-supersession:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Record replacement without touching proof sources
+        run: |
+          echo 'Superseded Python shard build 53118704353 had not reached checker steps.'
+          echo 'Replacement C++ exact shard replay 53125715658 and full original monolithic 53125223438 remain independent and active.'
+          echo 'No verification PASS is asserted by this bookkeeping job.'
