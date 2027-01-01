@@ -1,7 +1,7 @@
 name: Lean verification
 on:
   push:
-    branches-ignore: [audit/strict-resume-b18c7b1, audit/rovgrid-1.1-rc-integration, research/dependency-closed-six-kernels, integration/native-realization-20261228]
+    branches-ignore: [audit/strict-resume-b18c7b1, audit/rovgrid-1.1-rc-integration, research/dependency-closed-six-kernels, integration/native-realization-20261228, audit/runtime-exact-20270101]
     paths-ignore:
       - 'autoprover/**'
       - '.github/workflows/autoprover.yml'
