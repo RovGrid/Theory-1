@@ -1,0 +1,55 @@
+name: ROVGRID — Exact remaining Con-Ron replay
+on:
+  push:
+    branches: [audit/atlas-reflection-final-20270101]
+    paths:
+      - 'audit/atlas-reflection-20270101/**'
+      - '.github/workflows/atlas-reflection-final.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: atlas-reflection-final-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  exact-reflection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify exact input and pinned checker
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/atlas-replay"
+          cat audit/atlas-reflection-20270101/part-* > "$RUNNER_TEMP/atlas-replay.tar.zst"
+          echo '9f5e993e6f597227d11e072e5dac63e46d7fd235a2b4b7e2c12f9eb61dc51c7e  '"$RUNNER_TEMP/atlas-replay.tar.zst" | sha256sum -c -
+          tar --zstd -xf "$RUNNER_TEMP/atlas-replay.tar.zst" -C "$RUNNER_TEMP/atlas-replay"
+          cd "$RUNNER_TEMP/atlas-replay"
+          printf '%s  %s\n' 332309fdcb4c05166bf0f91371b27091e5f98e2c5ca560a6ae75fa33101ef2af atlas_reflection.ndjson 4e5616d94374cae37324dad2594f6230c2bb2297240249fc78ff508f3bc5acef bin/con-ron | sha256sum -c -
+          cat atlas_reflection.receipt.json
+          free -h
+      - name: Replay exact reflection, verified mode
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/atlas-replay"
+          (while sleep 30; do tail -3 con-ron.log 2>/dev/null || true; done) &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          /usr/bin/time -v -o check-resources.txt bash RUN_CON_RON.sh
+      - name: Preserve logs and receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: exact-atlas-reflection-con-ron-evidence
+          path: |
+            ${{ runner.temp }}/atlas-replay/con-ron.log
+            ${{ runner.temp }}/atlas-replay/con-ron.run
+            ${{ runner.temp }}/atlas-replay/con-ron.exit
+            ${{ runner.temp }}/atlas-replay/check-resources.txt
+            ${{ runner.temp }}/atlas-replay/evidence.sha256
+            ${{ runner.temp }}/atlas-replay/*receipt.json
+          if-no-files-found: warn
