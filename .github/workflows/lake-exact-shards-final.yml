@@ -1,0 +1,124 @@
+name: ROVGRID — Extended Lake strict Nanoda exact shards
+on:
+  push:
+    branches: [audit/lake-exact-shards-20270101]
+    paths: ['audit/lake-exact-shards-20270101/**', '.github/workflows/lake-exact-shards-final.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: lake-exact-shards-final-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: lake-exact-export
+          run-id: 52783046624
+          github-token: ${{ github.token }}
+          repository: RovGrid/Theory-1
+          path: input-export
+      - name: Recover exact source artifact and verify pinned checker
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat input-export/commit.txt)" = 505df081385e807ac748472f074f03efe01e3c8d
+          echo 'e60660a3ea745737587298b74045b2f9a71d78bb2919fee5a6c76c144120d297  input-export/scope.json' | sha256sum -c -
+          echo '64770a0215eeb028e12f3300c5759e3be916fbf067934885155dc3d0091c5790  input-export/checker-sha256.txt' | sha256sum -c -
+          zstd -d --rm input-export/export.ndjson.zst
+          echo '02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6  input-export/export.ndjson' | sha256sum -c -
+          curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.36.0
+          prefix="$("$HOME/.elan/bin/elan" run leanprover/lean4:v4.36.0 lean --print-prefix)"
+          echo '8241c5e6baa29490aa118d382f97961b208ae730fdb96545c2abed74c9ece5a8  '"$prefix/bin/nanoda_bin" | sha256sum -c -
+          echo "NANODA=$prefix/bin/nanoda_bin" >> "$GITHUB_ENV"
+          free -h
+          df -h .
+      - name: Index full original export and fail closed on unpermitted axioms
+        run: |
+          python3 -u audit/lake-exact-shards-20270101/lake_exact_shards.py input-export/export.ndjson 02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6 "$NANODA" evidence --plan-only
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: lake-strict-preflight
+          path: evidence/
+          if-no-files-found: warn
+  nanoda:
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        lane: [0,1,2,3,4,5,6,7,8,9,10,11]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: lake-exact-export
+          run-id: 52783046624
+          github-token: ${{ github.token }}
+          repository: RovGrid/Theory-1
+          path: input-export
+      - name: Recover exact source artifact and verify pinned checker
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat input-export/commit.txt)" = 505df081385e807ac748472f074f03efe01e3c8d
+          echo 'e60660a3ea745737587298b74045b2f9a71d78bb2919fee5a6c76c144120d297  input-export/scope.json' | sha256sum -c -
+          echo '64770a0215eeb028e12f3300c5759e3be916fbf067934885155dc3d0091c5790  input-export/checker-sha256.txt' | sha256sum -c -
+          zstd -d --rm input-export/export.ndjson.zst
+          echo '02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6  input-export/export.ndjson' | sha256sum -c -
+          curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.36.0
+          prefix="$("$HOME/.elan/bin/elan" run leanprover/lean4:v4.36.0 lean --print-prefix)"
+          echo '8241c5e6baa29490aa118d382f97961b208ae730fdb96545c2abed74c9ece5a8  '"$prefix/bin/nanoda_bin" | sha256sum -c -
+          echo "NANODA=$prefix/bin/nanoda_bin" >> "$GITHUB_ENV"
+          free -h
+          df -h .
+      - name: Build exact dependency-closed shards and reverse-check each row
+        run: |
+          python3 -u audit/lake-exact-shards-20270101/lake_exact_shards.py input-export/export.ndjson 02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6 "$NANODA" evidence --lane ${{ matrix.lane }} --lanes 12 --max-expr 4000000 --max-groups 25000 --build-only
+      - name: Replay shards using original checker and strict axiom policy
+        run: python3 -u audit/lake-exact-shards-20270101/check_lake_shards.py evidence "$NANODA"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: lake-lane-${{ matrix.lane }}
+          path: |
+            evidence/*.json
+            evidence/*.log
+            evidence/*.bin
+            !evidence/*.ndjson
+          if-no-files-found: warn
+  coverage:
+    needs: nanoda
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: lake-lane-*
+          path: lane-evidence
+      - name: Verify all original declaration groups are covered by accepted shards
+        run: python3 audit/lake-exact-shards-20270101/aggregate_lake.py lane-evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: exact-extended-lake-nanoda-receipt
+          path: extended-lake-nanoda-receipt.json
+          if-no-files-found: error
