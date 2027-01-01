@@ -7,6 +7,7 @@ on:
 permissions:
   contents: read
   actions: read
+  statuses: write
 jobs:
   full-original-nanoda:
     runs-on: ubuntu-latest
@@ -66,7 +67,10 @@ jobs:
           sudo sysctl vm.swappiness=80
           { free -h; swapon --show; df -h "$RUNNER_TEMP"; } | tee evidence/runner-resources.log
       - name: Replay monolithic original exported bytes and original used-axiom policy
+        id: replay
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           input="$(realpath input-export)"; ev="$(realpath evidence)"
@@ -78,7 +82,10 @@ jobs:
           cp "$input/nanoda.json" "$ev/config.json"
           # Same official used-axiom policy and same executable; only runner memory and thread count differ.
           (while true; do date -u; free -h; ps -C nanoda_bin -o pid,rss,vsz,etime,pcpu || true; sleep 30; done) > "$ev/resource-progress.log" &
-          mon=$!; trap 'kill "$mon" 2>/dev/null || true' EXIT
+          mon=$!
+          python3 -u audit/nanoda_heartbeat.py "$ev" &
+          heartbeat=$!
+          trap 'kill "$mon" "$heartbeat" 2>/dev/null || true' EXIT
           set +e
           /usr/bin/time -v -o "$ev/time.log" timeout --signal=TERM --kill-after=15s 320m bwrap --ro-bind / / --tmpfs /home --tmpfs /root --tmpfs /run/user --tmpfs /tmp --dir /tmp/home --dev /dev --proc /proc --clearenv --ro-bind "$LEAN_PREFIX" "$LEAN_PREFIX" --ro-bind "$input" "$input" --setenv HOME /tmp/home --setenv LEAN_ABORT_ON_PANIC 1 --setenv MALLOC_ARENA_MAX 2 --tmpfs /run --tmpfs /var --unshare-all --die-with-parent --new-session --chdir /tmp -- "$NANODA" "$input/nanoda.json" 2>&1 | tee "$ev/check.log"
           rc=${PIPESTATUS[0]}
@@ -91,6 +98,12 @@ jobs:
           grep -F 'Skipped exported but unpermitted axioms ["sorryAx"]' "$ev/check.log"
           printf 'ACCEPTED nanoda; exact full original export, original used-axiom policy\n' > "$ev/verdict.txt"
           (cd "$ev" && sha256sum * > SHA256SUMS.txt)
+      - name: Publish terminal heartbeat (not a substitute for the replay gate)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPLAY_OUTCOME: ${{ steps.replay.outcome }}
+        run: python3 audit/nanoda_heartbeat.py --terminal "$REPLAY_OUTCOME"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
