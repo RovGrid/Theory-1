@@ -1,0 +1,104 @@
+--- a/run.sh
++++ b/run.sh
+@@ -13,13 +13,26 @@
+ KNIFE=$(python3 -c "import json;print({t['name']:t['revision'] for t in json.load(open('tools.lock.json'))['tools']}['Metamath-Knife'])")
+ EXE=$(python3 -c "import json;print({t['name']:t['revision'] for t in json.load(open('tools.lock.json'))['tools']}['Metamath'])")
+ MMV=$(python3 -c "import json;print({t['name']:t['revision'] for t in json.load(open('tools.lock.json'))['tools']}['MMVerify'])")
+-get(){ [ -d "tools/$1" ] || { mkdir -p "tools/$1"; curl -fsSL "https://github.com/$2/archive/$3.tar.gz" | tar xz --strip-components 1 -C "tools/$1"; echo "$3" > "tools/$1/.revision"; }
+- [ "$(cat "tools/$1/.revision")" = "$3" ] || { echo "tools/$1 is not revision $3"; exit 2; }; }
++get(){
++ local dest="tools/$1" tmp
++ if [ ! -d "$dest" ]; then
++  tmp=$(mktemp -d "tools/.${1}.XXXXXX")
++  if ! (set -o pipefail; curl -fsSL "https://github.com/$2/archive/$3.tar.gz" | tar xz --strip-components 1 -C "$tmp"); then
++   rm -rf "$tmp"; echo "download failed: $1" >&2; exit 2
++  fi
++  echo "$3" > "$tmp/.revision"; mv "$tmp" "$dest"
++ fi
++ [ -f "$dest/.revision" ] && [ "$(cat "$dest/.revision")" = "$3" ] || { echo "$dest is incomplete or not revision $3" >&2; exit 2; }
++}
+ get metamath-knife metamath/metamath-knife "$KNIFE"; get metamath-exe metamath/metamath-exe "$EXE"; get mmverify david-a-wheeler/mmverify.py "$MMV"
+ [ -x tools/metamath-knife/target/release/metamath-knife ] || (cd tools/metamath-knife && cargo build --release)
+ [ -x tools/metamath-exe/metamath ] || (cd tools/metamath-exe && cc -O2 -o metamath src/*.c)
+ (cd translator && cargo build --release --locked); (cd linkcheck && cargo build --release --locked)
+-[ -f input/export.ndjson ] || zstd -d input/export/export.ndjson.zst -o input/export.ndjson
++if [ ! -f input/export.ndjson ]; then
++ rm -f input/export.ndjson.partial
++ zstd -d input/export/export.ndjson.zst -o input/export.ndjson.partial
++ mv input/export.ndjson.partial input/export.ndjson
++fi
+ python3 - <<'P'
+ import hashlib;h=hashlib.sha256();f=open('input/export.ndjson','rb')
+ while b:=f.read(1<<20): h.update(b)
+--- a/pipeline/build.py
++++ b/pipeline/build.py
+@@ -14,12 +14,25 @@
+ if PASS==1 and not os.path.exists(S+'/ledger.jsonl'): assert not os.listdir(S+'/parts')
+ ledger=rd(S+'/ledger.jsonl');done={i for p in ledger for i in p['proved']};fails={}
+ for f in rd(S+'/fail.jsonl'): fails[f['i']]=f
+-todo=[i for i in need if i not in done and (i not in fails or fails[i]['pass']<PASS)]
++retry3=os.environ.get('ROVGRID_RETRY_PASS3','0')=='1'
++def eligible(i):
++    if i in done: return False
++    f=fails.get(i)
++    if f is None or f['pass']<PASS: return True
++    # Retry only resource/size limits, not rejected proof parts or unexplained failures.
++    return PASS==3 and retry3 and f['pass']==3 and f['why'].startswith(('resource bound','size bound'))
++todo=[i for i in need if eligible(i)]
+ if PASS==2: todo.sort(key=lambda i:(fails.get(i,{}).get('bytes',0),i))
+ if PASS==3: # shared lemmas: declarations of one family (same name up to numbers) stay together, families with few steps first
+     fam=lambda i:re.sub(r'\d+','#',table[i][7]);cost={}
+     for i in todo: cost.setdefault(fam(i),[]).append(fails.get(i,{}).get('steps',0))
+     todo.sort(key=lambda i:(sorted(cost[fam(i)])[len(cost[fam(i)])//2]//500_000,fam(i),i))
++if os.environ.get('ROVGRID_PRIORITY'):
++    priority=[int(x) for x in open(os.environ['ROVGRID_PRIORITY']).read().split()]
++    if len(priority)!=len(set(priority)) or any(i<0 or i>=len(table) for i in priority):
++        raise ValueError('invalid ROVGRID_PRIORITY indices')
++    ranks={i:n for n,i in enumerate(priority)}
++    todo.sort(key=lambda i:ranks.get(i,len(ranks)))
+ LEM=' --lem --split 150' if PASS==3 else ''
+ num=max([p['part'] for p in ledger],default=0)+1;lock=threading.Lock();L=open(S+'/ledger.jsonl','a',buffering=1);F=open(S+'/fail.jsonl','a',buffering=1);log=open(R+f'/logs/pass{PASS}.log','a',buffering=1)
+ def say(*a): print(time.strftime('%H:%M:%S'),*a,file=log)
+--- a/pipeline/report.py
++++ b/pipeline/report.py
+@@ -9,10 +9,12 @@
+ led=[json.loads(l) for l in open(S+'/ledger.jsonl')];part={};deps={};spec=collections.defaultdict(set);imports=set();lem=collections.defaultdict(list);limp=set();heads=collections.Counter()
+ assert len({p['part'] for p in led})==len(led)
+ for p in led:
+-    assert p['audit'] and len(p['verifiers'])==3 and all(p['verifiers'].values());seen=set();hd='header.mm'
++    assert p['audit'] is True and set(p['verifiers'])=={'knife','metamath.exe','mmverify.py'} and all(v is True for v in p['verifiers'].values());seen=set();hd='header.mm'
+     for l in gzip.open(f"{S}/parts/{p['part']}.link.gz",'rt'):
+         f=l.rstrip('\n').split('\t')
+-        if f[0]=='PROVED': i=int(f[1]);part[i]=p['part'];deps[i]=f[4].split();seen.add(i)
++        if f[0]=='PROVED':
++            i=int(f[1]);assert 0<=i<N and not prim[i] and i not in part, f'duplicate/invalid proof ownership {i}'
++            part[i]=p['part'];deps[i]=f[4].split();seen.add(i)
+         elif f[0]=='LEMMA': lem[f[1]].append(f[2].split());limp|={x[1:] for x in lem[f[1]][-1] if x[0]=='L'}
+         elif f[0]=='HEADER': hd=f[1]
+         elif f[0]=='SPEC': spec[f[1]].add(tuple(f[3:6]))
+@@ -27,14 +29,14 @@
+         g[i]=True
+         if T[i][2]=='axiom': ax[i]={T[i][7]}
+ # Least fixed point: a declaration or shared lemma is grounded only after everything it cites is. Circular support is never grounded.
+-gl={};split=lambda ds:([int(d[1:]) for d in ds if d[0] in 'tv'],[d[1:] for d in ds if d[0]=='L']);D={i:split(v) for i,v in deps.items()};Q=[(h,split(v)) for h,vs in lem.items() for v in vs];new=True
++gl={};split=lambda ds:([int(d[1:]) for d in ds if d[0] in 'tv'],[d[1:] for d in ds if d[0]=='L']);D={i:split([d for d in v if d!=f'v{i}']) for i,v in deps.items()};Q=[(h,split(v)) for h,vs in lem.items() for v in vs];new=True
+ while new:
+     new=False
+     for h,(c,l) in Q:
+         if h not in gl and all(g[d] for d in c) and all(x in gl for x in l): gl[h]=set().union(*[ax[d] for d in c],*[gl[x] for x in l]);new=True
+     for i in sorted(D):
+         c,l=D[i]
+-        if not g[i] and all(g[d] or d==i for d in c) and all(x in gl for x in l): g[i]=True;ax[i]=set().union(*[ax[d] for d in c],*[gl[x] for x in l]);new=True
++        if not g[i] and all(g[d] for d in c) and all(x in gl for x in l): g[i]=True;ax[i]=set().union(*[ax[d] for d in c],*[gl[x] for x in l]);new=True
+ for i,(c,l) in D.items():
+     if not g[i]: why[i]=[T[d][7] for d in c if not g[d] and d!=i][:1] or ['a shared lemma']
+ ix={t[7]:i for i,t in enumerate(T)};rows=json.load(open(R+'/input/mm-corpus/rows.json'));name=lambda r:'.'.join(map(str,r['name']))
+@@ -44,7 +46,7 @@
+     for l in open(S+'/fail.jsonl'): f=json.loads(l);fails[f['i']]=f
+ val=[i for i in range(N) if not prim[i]]
+ def cnt(v): return {'total':len(v),'covered':sum(prim[i] or i in part for i in v),'grounded':sum(g[i] for i in v)}
+-full=all(i in part and g[i] for i in val) and not badspec
++full=all(i in part and g[i] for i in val) and not badspec and not ((limp|{d[1:] for v in deps.values() for d in v if d[0]=='L'})-set(lem))
+ kinds=collections.Counter(t[2] for t in T)
+ s222=json.load(open(R+'/reduced-222/scope-222.json'));mods={r['module'] for r in rows}
+ corpus={'modules':len(s222),'modules_before_reduction':len(s222)+4,'modules_with_rows':len(mods),'rows_in_a_dropped_module':sum(r['module'] not in s222 for r in rows)}
