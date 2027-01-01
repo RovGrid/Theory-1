@@ -1,0 +1,54 @@
+name: Metamath takeover
+on:
+  push:
+    branches:
+      - research/metamath-takeover-20270101
+    paths:
+      - '.github/workflows/metamath-takeover.yml'
+      - 'research/metamath-takeover/fetch-and-resume.sh'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: metamath-takeover
+  cancel-in-progress: false
+jobs:
+  resume:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install execution dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zstd build-essential patch
+          rustc --version
+          cargo --version
+          python3 -m venv "$RUNNER_TEMP/rovgrid-venv"
+          "$RUNNER_TEMP/rovgrid-venv/bin/pip" install gdown==5.2.0
+          echo "$RUNNER_TEMP/rovgrid-venv/bin" >> "$GITHUB_PATH"
+      - name: Fetch, authenticate and prepare original archive
+        env:
+          FETCH_ONLY: '1'
+        run: bash research/metamath-takeover/fetch-and-resume.sh "$RUNNER_TEMP/metamath-work"
+      - name: Continue without resetting previous ledger
+        env:
+          PAR: '1'
+          PART: '40'
+          ROVGRID_RETRY_PASS3: '1'
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout --signal=INT --kill-after=120s 290m bash research/metamath-takeover/fetch-and-resume.sh "$RUNNER_TEMP/metamath-work" 2>&1 | tee "$RUNNER_TEMP/metamath-resume.log"
+      - name: Preserve evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: metamath-continuation-evidence
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/metamath-resume.log
+            ${{ runner.temp }}/metamath-work/original-checksums.log
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/logs/
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/report/
