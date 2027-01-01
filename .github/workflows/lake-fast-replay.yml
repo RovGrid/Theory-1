@@ -1,4 +1,4 @@
-name: ROVGRID — Extended Lake accelerated exact shard replay
+name: ROVGRID — Extended Lake stack-reserve exact replay
 on:
   push:
     branches: [audit/lake-exact-shards-20270101]
@@ -9,11 +9,11 @@ permissions:
   contents: read
 concurrency:
   group: lake-fast-replay-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   nanoda:
     runs-on: ubuntu-latest
-    timeout-minutes: 47
+    timeout-minutes: 190
     strategy:
       fail-fast: false
       max-parallel: 12
@@ -69,13 +69,37 @@ jobs:
           if [ ! -f /usr/include/openssl/sha.h ]; then sudo apt-get update; sudo apt-get install -y libssl-dev; fi
           curl -fL --retry 3 https://raw.githubusercontent.com/nlohmann/json/v3.11.3/single_include/nlohmann/json.hpp -o "$RUNNER_TEMP/fastlake/json.hpp"
           echo '9bea4c8066ef4a1c206b2be5a36302f8926f7fdc6087af5d20b417d0cf103ea6  '"$RUNNER_TEMP/fastlake/json.hpp" | sha256sum -c -
-          g++ -O3 -std=c++17 -Wno-deprecated-declarations -I "$RUNNER_TEMP/fastlake" audit/lake-fast-20270101/fast_replay.cpp -lcrypto -o "$RUNNER_TEMP/fastlake/fast_replay"
+          # Only the documented worker stack resource setting changes; the pinned checker and all logical policies stay identical.
+          python3 - "$NANODA" "$RUNNER_TEMP/fastlake/fast_replay_stack.cpp" <<'PY'
+          import pathlib,sys
+          binary=pathlib.Path(sys.argv[1]).read_bytes()
+          assert b"stack_size_bytes" in binary, "pinned checker does not advertise configurable thread stack"
+          source=pathlib.Path("audit/lake-fast-20270101/fast_replay.cpp").read_text()
+          old='{"num_threads",2}'
+          assert source.count(old)==1
+          pathlib.Path(sys.argv[2]).write_text(source.replace(old, old+',{"stack_size_bytes",1073741824}'))
+          PY
+          sha256sum audit/lake-fast-20270101/fast_replay.cpp "$RUNNER_TEMP/fastlake/fast_replay_stack.cpp" | tee evidence/replay-source-sha256.log
+          g++ -O3 -std=c++17 -Wno-deprecated-declarations -I "$RUNNER_TEMP/fastlake" "$RUNNER_TEMP/fastlake/fast_replay_stack.cpp" -lcrypto -o "$RUNNER_TEMP/fastlake/fast_replay"
           python3 -u audit/lake-fast-20270101/fast_index.py input-export/export.ndjson 02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6 "$NANODA" index --reachability reachability --lane ${{ matrix.lane }} --lanes 12
           cp index/input.json evidence/
       - name: Strict independent Nanoda replay immediately after each exact inverse check
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/fastlake/fast_replay" input-export/export.ndjson index evidence "$NANODA" 02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6 ${{ matrix.lane }} 8000000 70000
+          ulimit -s unlimited
+          export RUST_MIN_STACK=1073741824
+          # First replay the precise formerly overflowing projection on lane 9; never count it twice.
+          if [ "${{ matrix.lane }}" = 9 ]; then
+            mkdir -p regression
+            cp index/input.json index/input.original.json
+            python3 -c 'import json,pathlib;p=pathlib.Path("index/input.json");d=json.loads(p.read_text());d.update(lo=545958,hi=546016);p.write_text(json.dumps(d))'
+            "$RUNNER_TEMP/fastlake/fast_replay" input-export/export.ndjson index regression "$NANODA" 02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6 9 8000000 70000
+            python3 -c 'import json;d=json.load(open("regression/0545958-0546016.receipt.json"));assert d["projection_sha256"]=="c1c455f52b4b0dfb92dd5750a358d0dd17aa88ee4275b4dc1d6b649b2ce36015" and d["exit"]==0 and d["configuration"]["stack_size_bytes"]==1073741824'
+            cp regression/0545958-0546016.receipt.json evidence/stack-regression.json
+            cp regression/0545958-0546016.log evidence/stack-regression.log
+            mv index/input.original.json index/input.json
+          fi
+          "$RUNNER_TEMP/fastlake/fast_replay" input-export/export.ndjson index evidence "$NANODA" 02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6 ${{ matrix.lane }} 24000000 180000
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
