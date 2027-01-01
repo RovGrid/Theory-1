@@ -64,6 +64,8 @@ for k,arr in index.items():
  with (out/(k+'.bin')).open('wb')as f:arr.tofile(f)
 with (out/'group-names.jsonl').open('w') as f:
  for i,ns in enumerate(groupNames):f.write(json.dumps({'id':i,'kind':groupKind[i],'names':[names[n]for n in ns]},ensure_ascii=False)+'\n')
+with (out/'all-names.jsonl').open('w') as f:
+ for n in names:f.write(json.dumps(n,ensure_ascii=False)+'\n')
 seeds=[i for i,ns in enumerate(groupNames) if groupKind[i]=='axiom' and any(names[n] not in ['propext','Classical.choice','Quot.sound'] for n in ns)]
 (out/'seed.json').write_text(json.dumps(seeds));(out/'seed.txt').write_text('\n'.join(map(str,seeds))+'\n')
 print('INDEX DONE',N,E,'unauthorized axiom groups',seeds,flush=True)

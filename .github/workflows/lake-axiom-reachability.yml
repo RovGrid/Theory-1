@@ -59,7 +59,7 @@ jobs:
           g++ -O3 -std=c++17 audit/lake-axiom-reachability-20270101/lake_taint.cpp -o "$RUNNER_TEMP/lake_taint"
           "$RUNNER_TEMP/lake_taint" index | tee evidence/fixed-point.log
           python3 audit/lake-axiom-reachability-20270101/report_lake_taint.py index original-roots.txt
-          cp index/{input.json,seed.json,tainted.bin,tainted-groups.json,taint-report.json} evidence/
+          cp index/{input.json,seed.json,tainted.bin,tainted-groups.json,unresolved-groups.json,unresolved-name-details.json,taint-report.json} evidence/
           (cd evidence && sha256sum * > SHA256SUMS.txt)
           cat evidence/taint-report.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
