@@ -21,3 +21,11 @@ Priority blockers (indices tied to the original export): 11908 (1766 audited row
 The original Claude archive is required. It is not yet in this repository; the GitHub connector currently supports text-file commits, not uploading the 114 MiB compressed archive as a release asset. On a host with Rust, C compiler, Python, zstd, curl and network access, extract that archive into a fresh directory, verify its SHA256SUMS, and apply takeover.patch from this directory using patch -p1. Set ROVGRID_PRIORITY to the absolute path of priority-top12.idx, ROVGRID_RETRY_PASS3=1, PAR=1 and PART=40, and run bash run.sh in the extracted archive. Never use --fresh on the inherited ledger. Preserve all failure logs and prior results. A failure is a research result, not a reason to delete the branch or weaken the gates.
 
 Publication authorized by Amit Mike Rov on 2027-01-01. Keep this research branch distinct from the release baseline.
+
+## External archive mirror (Google Drive)
+
+[Original archive, exact SHA-256 confirmed against Drive metadata](https://drive.google.com/file/d/11CXH4zT_md3_BNy8L3y39DPybTmxbLBO/view?usp=drivesdk).
+Bytes: 118539540. SHA-256: `42de49b92c7fb31a4ebf41ddb1e3b6fbf3b9acc6a5a2d846e7bd0893395a9508`.
+At the time of linking, Drive access is owner-only. The owner must enable General access → Anyone with the link → Viewer. The link will not download anonymously until access is enabled; no successful remote download is claimed yet.
+
+On a Linux runner, install `gdown==5.2.0` (in a venv), then run `bash research/metamath-takeover/fetch-and-resume.sh /absolute/path/to/metamath-work`. Use FETCH_ONLY=1 to verify and prepare the archive without running the translator. A checksum mismatch stops execution. The script never resets the inherited state. The original archive remains unmodified.
