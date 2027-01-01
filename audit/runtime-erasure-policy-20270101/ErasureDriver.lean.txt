@@ -1,0 +1,28 @@
+import LeanParanoia
+import Lean
+import Lean.Data.Json
+open Lean LeanParanoia
+unsafe def main (args : List String) : IO UInt32 := do
+  match args with
+  | mode :: mod :: rest =>
+    if rest.isEmpty then throw (IO.userError "missing declaration names")
+    unless mode == "erased" || mode == "original" do throw (IO.userError "bad mode")
+    initSearchPath (← findSysroot)
+    let env ← importModules #[{module := mod.toName}] {} 0
+    let csimpCache ← IO.mkRef LeanParanoia.mkCSimpCache
+    let sourceCache ← IO.mkRef (Std.HashMap.emptyWithCapacity : LeanParanoia.SourceFileCache)
+    let mut failed := false
+    for nm in rest do
+      let decl := nm.toName
+      let some info := env.find? decl | throw (IO.userError s!"declaration not found: {nm}")
+      if mode == "erased" then
+        match info with
+        | .thmInfo _ => pure ()
+        | _ => throw (IO.userError "erasure scope requires a theorem")
+      IO.println s!"ERASURE_AUDIT_ROOT {mode} {mod} {nm}"
+      let failures ← LeanParanoia.runChecks VerificationConfig.default env decl csimpCache sourceCache (proofErased := mode == "erased")
+      let result := VerificationResult.fromFailures failures
+      IO.println ((Lean.toJson result).compress)
+      if !result.success then failed := true
+    return if failed then 1 else 0
+  | _ => throw (IO.userError "expected mode module and declaration names")

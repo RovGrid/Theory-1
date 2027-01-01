@@ -1,0 +1,162 @@
+name: ROVGRID — Erasure-aware theorem safety candidate
+on:
+  push:
+    branches: [audit/runtime-exact-20270101]
+    paths: ['audit/runtime-erasure-policy-20270101/**', '.github/workflows/runtime-erasure-policy.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  runtime-diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 52
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: final-exact-export
+          run-id: 52982593604
+          github-token: ${{ github.token }}
+          repository: RovGrid/Theory-1
+          path: original-227
+      - name: Install pinned compiler and verify exact public source staging
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          elan toolchain install leanprover/lean4:v4.36.0
+          lean --version | tee evidence/toolchain.txt
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          echo "ELAN_TOOLCHAIN=leanprover/lean4:v4.36.0" >> "$GITHUB_ENV"
+          echo 'dd4e4e9e540aff56925a81827822eae298416a3d21292728b29f0b1a1d01dfd9  original-227/scope.json' | sha256sum -c -
+          python3 integration/native-realization/prepare_dimension_union.py "$PWD/candidate"
+          python3 - <<'PY'
+          import json,hashlib,pathlib
+          p=pathlib.Path("candidate");d=json.load(open(p/"scope.json"));o=json.load(open("original-227/scope.json"));assert d==o and len(d)==227
+          for n,v in d.items():assert hashlib.sha256((p/(n+".lean")).read_bytes()).hexdigest()==v["sha256"],n
+          assert d["StrictChain"]["sha256"]=="b85fd50445aadb3d54d55d8eecaa0f0f055e2f405ba2198382e62519ed2c1a30"
+          seen=set()
+          def walk(n):
+           if n in seen:return
+           seen.add(n)
+           for k in d[n]["dependencies"]:walk(k)
+          walk("StrictChain");assert "DimensionClosure" not in seen
+          pathlib.Path("evidence/source-scope.json").write_text(json.dumps({"public_original_commit":"502e8382cc5519df8b5397d0c5f6b661918091be","staged_sources":227,"checked_root":"StrictChain","unchanged_source_dependency_closure":sorted(seen),"scope":"Exact public original source closure; repaired DimensionClosure not involved"},indent=2))
+          PY
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: exact-runtime-proof-erasure-audit
+          run-id: 53121047593
+          github-token: ${{ github.token }}
+          repository: RovGrid/Theory-1
+          path: evidence/proven-erasure
+      - name: Authenticate original-policy rejection and exact theorem erasure
+        run: |
+          cd evidence/proven-erasure
+          sha256sum -c SHA256SUMS.txt
+          echo 'be8a7b0b25032b2ff5dc106a2dd86399585aa7baf3c0b6a15f9b55112c62c4d8  runtime-boundary-receipt.json' | sha256sum -c -
+          echo '9de73329f03e78e3a13975e4ec4d18b712a9ec392f5ebe61b217bff67eea2a63  StrictChain.c' | sha256sum -c -
+          echo '078f2d6c5de029a9c2f3aef19304c0b66b980e6cf641fb9db53d0126e27861fc  StrictChain.o' | sha256sum -c -
+          python3 -c 'import json;d=json.load(open("runtime-boundary-receipt.json"));assert d["original_policy"]=="RUNTIME_BLOCKED" and len(d["roots"])==4 and all(not x["emitted_theorem_code"] for x in d["roots"])'
+      - name: Build original default checker and an explicitly separate proof-erased mode
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -u - <<'PY' | tee evidence/paranoia-build.log
+          import importlib.util
+          s=importlib.util.spec_from_file_location("r","strict/run_tools.py")
+          m=importlib.util.module_from_spec(s);s.loader.exec_module(m);print(m.build_lean("LeanParanoia"))
+          PY
+          P="$RUNNER_TEMP/rovgrid-tools/LeanParanoia"
+          echo "PARANOIA_DIR=$P" >> "$GITHUB_ENV"
+          cp "$P/LeanParanoia/Checker.lean" evidence/Checker.original-ported.lean.txt
+          python3 - "$P/LeanParanoia/Checker.lean" <<'PY'
+          import pathlib,sys
+          p=pathlib.Path(sys.argv[1]);s=p.read_text()
+          a='(csimpCache : IO.Ref CSimpCache) (sourceCache : IO.Ref SourceFileCache) :\n    IO (List CheckFailure) := do'
+          b='(csimpCache : IO.Ref CSimpCache) (sourceCache : IO.Ref SourceFileCache) (proofErased : Bool := false) :\n    IO (List CheckFailure) := do'
+          assert s.count(a)==1;s=s.replace(a,b)
+          a='    let failuresRef ← IO.mkRef #[]'
+          b='    if proofErased then\n      match info with\n      | .thmInfo _ => pure ()\n      | _ => return [{name := "RuntimeScope", reason := "erasure mode requires a theorem"}]\n    let failuresRef ← IO.mkRef #[]'
+          assert s.count(a)==1;s=s.replace(a,b)
+          a='visitTransitiveDeps env name visitor ∅ config.trustModules allowOpaqueBodies'
+          b='visitTransitiveDeps env name visitor ∅ config.trustModules allowOpaqueBodies (followCompilerImpl := !proofErased)'
+          assert s.count(a)==1;s=s.replace(a,b)
+          p.write_text(s)
+          PY
+          cp "$P/LeanParanoia/Checker.lean" evidence/Checker.erasure-aware.lean.txt
+          diff -u evidence/Checker.original-ported.lean.txt evidence/Checker.erasure-aware.lean.txt > evidence/checker-patch.diff || test "$?" = 1
+          (cd "$P" && lake build paranoia)
+          sha256sum "$P/.lake/build/bin/paranoia" > evidence/erasure-mode-checker.sha256
+      - name: Guard erasure mode and reject negative proof controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$PWD"; mkdir -p "$RUNNER_TEMP/erasure-controls"
+          cp audit/runtime-erasure-policy-20270101/ErasureDriver.lean.txt "$RUNNER_TEMP/erasure-controls/ErasureDriver.lean"
+          cp audit/runtime-exact-20270101/RuntimeControl.lean "$RUNNER_TEMP/erasure-controls/RuntimeControl.lean"
+          cp audit/runtime-exact-20270101/RuntimeNegative.lean "$RUNNER_TEMP/erasure-controls/RuntimeNegative.lean"
+          cd "$RUNNER_TEMP/erasure-controls"
+          export LEAN_PATH="$PWD:$PARANOIA_DIR/.lake/build/lib/lean:$PARANOIA_DIR/.lake/packages/lean4checker/.lake/build/lib/lean"
+          lean -DwarningAsError=true -o RuntimeControl.olean -c "$root/evidence/RuntimeControl.c" RuntimeControl.lean
+          lean -o RuntimeNegative.olean -c "$root/evidence/RuntimeNegative.c" RuntimeNegative.lean
+          for n in basic coreName ctor; do if grep -F "l_RuntimeControl_$n" "$root/evidence/RuntimeControl.c"; then exit 1; fi; done
+          lean --run ErasureDriver.lean erased RuntimeControl RuntimeControl.basic RuntimeControl.coreName RuntimeControl.ctor > "$root/evidence/positive-erased.log"
+          for n in direct transitive admitted native; do
+            rc=0; lean --run ErasureDriver.lean erased RuntimeNegative "RuntimeNegative.$n" > "$root/evidence/negative-erased-$n.log" 2>&1 || rc=$?
+            echo "$rc" > "$root/evidence/negative-erased-$n.exit"; test "$rc" = 1
+            grep -F '"success":false' "$root/evidence/negative-erased-$n.log"
+          done
+          rc=0; lean --run ErasureDriver.lean original RuntimeControl RuntimeControl.coreName > "$root/evidence/original-control.log" 2>&1 || rc=$?
+          test "$rc" = 1
+          grep -F 'lcProof' "$root/evidence/original-control.log"
+          printf 'import Lean\nnamespace RuntimeExecutable\nunsafe def unsafeCompute (n : Nat) : Nat := unsafeCast n\nend RuntimeExecutable\n' > RuntimeExecutable.lean
+          lean -o RuntimeExecutable.olean -c "$root/evidence/RuntimeExecutable.c" RuntimeExecutable.lean
+          grep -F 'l_RuntimeExecutable_unsafeCompute' "$root/evidence/RuntimeExecutable.c"
+          rc=0; lean --run ErasureDriver.lean erased RuntimeExecutable RuntimeExecutable.unsafeCompute > "$root/evidence/erased-executable-rejected.log" 2>&1 || rc=$?
+          test "$rc" != 0; grep -F 'erasure scope requires a theorem' "$root/evidence/erased-executable-rejected.log"
+          rc=0; lean --run ErasureDriver.lean original RuntimeExecutable RuntimeExecutable.unsafeCompute > "$root/evidence/original-unsafe-executable.log" 2>&1 || rc=$?
+          test "$rc" = 1; grep -F 'Unsafe' "$root/evidence/original-unsafe-executable.log"
+      - name: Compile exact unchanged StrictChain source and all imports
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd candidate
+          lake exe cache get
+          lake exe cache get Archive.Wiedijk100Theorems.PerfectNumbers
+          lake build +StrictChain:olean 2>&1 | tee ../evidence/source-build.log
+      - name: Recompile exact root and run all unchanged logical safety checks for erased theorem scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$PWD"; cd candidate
+          echo 'b85fd50445aadb3d54d55d8eecaa0f0f055e2f405ba2198382e62519ed2c1a30  StrictChain.lean' | sha256sum -c -
+          lake env lean -c "$root/evidence/StrictChain-current.c" StrictChain.lean > "$root/evidence/compiler-current.log"
+          echo '9de73329f03e78e3a13975e4ec4d18b712a9ec392f5ebe61b217bff67eea2a63  '"$root/evidence/StrictChain-current.c" | sha256sum -c -
+          export LEAN_PATH="$(lake env printenv LEAN_PATH):$PARANOIA_DIR/.lake/build/lib/lean:$PARANOIA_DIR/.lake/packages/lean4checker/.lake/build/lib/lean"
+          rc=0
+          lean --run "$RUNNER_TEMP/erasure-controls/ErasureDriver.lean" erased StrictChain ROVGRID.StrictCandidate.derived_cyclotomic ROVGRID.StrictCandidate.derived_triangular ROVGRID.StrictCandidate.derived_face_compatibility ROVGRID.StrictCandidate.constructed_chain > "$root/evidence/erasure-aware.log" 2>&1 || rc=$?
+          echo "$rc" > "$root/evidence/erasure-aware.exit"
+          cat "$root/evidence/erasure-aware.log"
+          cd "$root"
+          python3 - <<'PY'
+          import json,pathlib
+          p=pathlib.Path("evidence");lines=(p/"erasure-aware.log").read_text().splitlines();roots=[x for x in lines if x.startswith("ERASURE_AUDIT_ROOT ")];results=[json.loads(x) for x in lines if x.startswith('{"failures"') and '"success"' in x];assert len(roots)==4 and len(results)==4
+          rc=int((p/"erasure-aware.exit").read_text());assert rc==(0 if all(x["success"] for x in results) else 1)
+          res={"status":"ERASURE_AWARE_THEOREM_SCOPE_PASS" if rc==0 else "ERASURE_AWARE_THEOREM_SCOPE_REJECTED","exit":rc,"results":list(zip(roots,results)),"original_policy":"RUNTIME_BLOCKED","original_policy_unchanged":True,"policy_note":"Separate candidate: all original logical checks enabled, no trust overrides; compiler implementation traversal omitted ONLY for four independently proven non-emitted theorem roots. Does not certify arbitrary executable definitions or change prior gate."}
+          (p/"erasure-aware-receipt.json").write_text(json.dumps(res,indent=2));print(json.dumps(res,indent=2))
+          PY
+          (cd evidence && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
+          test "$rc" = 0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: erasure-aware-theorem-safety-candidate
+          path: evidence/
+          if-no-files-found: warn
