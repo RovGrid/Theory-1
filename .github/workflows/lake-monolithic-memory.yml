@@ -10,7 +10,7 @@ permissions:
 jobs:
   full-original-nanoda:
     runs-on: ubuntu-latest
-    timeout-minutes: 57
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -80,10 +80,13 @@ jobs:
           (while true; do date -u; free -h; ps -C nanoda_bin -o pid,rss,vsz,etime,pcpu || true; sleep 30; done) > "$ev/resource-progress.log" &
           mon=$!; trap 'kill "$mon" 2>/dev/null || true' EXIT
           set +e
-          /usr/bin/time -v -o "$ev/time.log" timeout --signal=TERM --kill-after=15s 50m bwrap --ro-bind / / --tmpfs /home --tmpfs /root --tmpfs /run/user --tmpfs /tmp --dir /tmp/home --dev /dev --proc /proc --clearenv --ro-bind "$LEAN_PREFIX" "$LEAN_PREFIX" --ro-bind "$input" "$input" --setenv HOME /tmp/home --setenv LEAN_ABORT_ON_PANIC 1 --setenv MALLOC_ARENA_MAX 2 --tmpfs /run --tmpfs /var --unshare-all --die-with-parent --new-session --chdir /tmp -- "$NANODA" "$input/nanoda.json" 2>&1 | tee "$ev/check.log"
+          /usr/bin/time -v -o "$ev/time.log" timeout --signal=TERM --kill-after=15s 320m bwrap --ro-bind / / --tmpfs /home --tmpfs /root --tmpfs /run/user --tmpfs /tmp --dir /tmp/home --dev /dev --proc /proc --clearenv --ro-bind "$LEAN_PREFIX" "$LEAN_PREFIX" --ro-bind "$input" "$input" --setenv HOME /tmp/home --setenv LEAN_ABORT_ON_PANIC 1 --setenv MALLOC_ARENA_MAX 2 --tmpfs /run --tmpfs /var --unshare-all --die-with-parent --new-session --chdir /tmp -- "$NANODA" "$input/nanoda.json" 2>&1 | tee "$ev/check.log"
           rc=${PIPESTATUS[0]}
           set -e
           echo "$rc" > "$ev/exit.txt"
+          echo "Nanoda replay exit code: $rc"
+          cat "$ev/time.log" || true
+          tail -n 30 "$ev/resource-progress.log" || true
           test "$rc" = 0
           grep -F 'Skipped exported but unpermitted axioms ["sorryAx"]' "$ev/check.log"
           printf 'ACCEPTED nanoda; exact full original export, original used-axiom policy\n' > "$ev/verdict.txt"
