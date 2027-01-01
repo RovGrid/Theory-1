@@ -1,4 +1,4 @@
-name: ROVGRID — Original-policy Runtime diagnostic
+name: ROVGRID — Runtime proof-erasure and compiler-path audit
 on:
   push:
     branches: [audit/runtime-exact-20270101]
@@ -48,30 +48,39 @@ jobs:
           walk("StrictChain");assert "DimensionClosure" not in seen
           pathlib.Path("evidence/source-scope.json").write_text(json.dumps({"public_original_commit":"502e8382cc5519df8b5397d0c5f6b661918091be","staged_sources":227,"checked_root":"StrictChain","unchanged_source_dependency_closure":sorted(seen),"scope":"Exact public original source closure; repaired DimensionClosure not involved"},indent=2))
           PY
-      - name: Build pinned LeanParanoia and test original default controls
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: original-policy-runtime-diagnostic
+          run-id: 53114072912
+          github-token: ${{ github.token }}
+          repository: RovGrid/Theory-1
+          path: evidence/original-policy/
+      - name: Authenticate unchanged original-policy rejection
+        run: |
+          cd evidence/original-policy
+          echo 'a1533a4d27ca5a2edc433fde932e188e20ba3764052d725fc1e6d10b4b838916  runtime-receipt.json' | sha256sum -c -
+          echo 'af3939cb6fc8907bfe9f5c0625da32a9157c6cf4097d6140d9143af2325c0ccc  exact-runtime.log' | sha256sum -c -
+          test "$(cat exact-runtime.exit)" = 1
+          for n in direct transitive admitted native; do test "$(cat negative-$n.exit)" = 1; done
+      - name: Compile and test independent proof-erasure and execution controls
         shell: bash
         run: |
           set -euo pipefail
-          python3 -u - <<'PY' | tee evidence/paranoia-build.log
-          import importlib.util
-          s=importlib.util.spec_from_file_location("r","strict/run_tools.py")
-          m=importlib.util.module_from_spec(s);s.loader.exec_module(m);print(m.build_lean("LeanParanoia"))
-          PY
-          P="$RUNNER_TEMP/rovgrid-tools/LeanParanoia"
-          B="$P/.lake/build/bin/paranoia"
-          sha256sum "$B" > evidence/checker.sha256
-          echo "PARANOIA_DIR=$P" >> "$GITHUB_ENV"
-          cd audit/runtime-exact-20270101
+          mkdir -p "$RUNNER_TEMP/boundary"
+          cp audit/runtime-exact-20270101/RuntimeBoundary.lean.txt "$RUNNER_TEMP/boundary/RuntimeBoundary.lean"
+          cp audit/runtime-exact-20270101/BoundaryControl.lean.txt "$RUNNER_TEMP/boundary/BoundaryControl.lean"
+          root="$PWD"
+          cd "$RUNNER_TEMP/boundary"
           export LEAN_PATH="$PWD"
-          lean -DwarningAsError=true -o RuntimeControl.olean RuntimeControl.lean > ../../evidence/control-kernel.log
-          lean -o RuntimeNegative.olean RuntimeNegative.lean > ../../evidence/negative-kernel.log
-          for n in basic coreName ctor; do
-            rc=0; "$B" "RuntimeControl.$n" > "../../evidence/control-$n.log" 2>&1 || rc=$?; echo "$rc" > "../../evidence/control-$n.exit"
-          done
-          test "$(cat ../../evidence/control-basic.exit)" = 0
-          for n in direct transitive admitted native; do
-            rc=0; "$B" "RuntimeNegative.$n" > "../../evidence/negative-$n.log" 2>&1 || rc=$?; echo "$rc" > "../../evidence/negative-$n.exit"; test "$rc" = 1
-          done
+          lean -o BoundaryControl.olean -c "$root/evidence/BoundaryControl.c" BoundaryControl.lean
+          lean --run RuntimeBoundary.lean BoundaryControl BoundaryControl.proofCore BoundaryControl.executable > "$root/evidence/control-paths.log"
+          cc -I "$(lean --print-prefix)/include" -c "$root/evidence/BoundaryControl.c" -o "$root/evidence/BoundaryControl.o"
+          nm -a "$root/evidence/BoundaryControl.o" > "$root/evidence/control-symbols.txt"
+          grep -F 'ROOT_KIND BoundaryControl.proofCore THEOREM AXIOMS #[]' "$root/evidence/control-paths.log"
+          grep -F 'TYPE:Lean.Name.str, IMPLEMENTED_BY:Lean.Name.str._override, BODY:unsafeCast' "$root/evidence/control-paths.log"
+          grep -F 'PATH BoundaryControl.executable unsafeCast NOT_REACHED' "$root/evidence/control-paths.log"
+          grep -F 'l_BoundaryControl_executable' "$root/evidence/control-symbols.txt"
+          ! grep -F 'l_BoundaryControl_proofCore' "$root/evidence/control-symbols.txt"
       - name: Compile exact unchanged StrictChain source and all imports
         shell: bash
         run: |
@@ -80,29 +89,39 @@ jobs:
           lake exe cache get
           lake exe cache get Archive.Wiedijk100Theorems.PerfectNumbers
           lake build +StrictChain:olean 2>&1 | tee ../evidence/source-build.log
-      - name: Collect original-policy strict Runtime verdicts (no trust overrides)
+      - name: Inspect exact theorem compiler-edge paths and actual emitted symbols
         shell: bash
         run: |
           set -euo pipefail
           root="$PWD"; cd candidate
-          export LEAN_PATH="$(lake env printenv LEAN_PATH):$PARANOIA_DIR/.lake/build/lib/lean:$PARANOIA_DIR/.lake/packages/lean4checker/.lake/build/lib/lean"
-          rc=0
-          lean --run "$root/audit/runtime-exact-20270101/RuntimeDriver.lean" StrictChain ROVGRID.StrictCandidate.derived_cyclotomic ROVGRID.StrictCandidate.derived_triangular ROVGRID.StrictCandidate.derived_face_compatibility ROVGRID.StrictCandidate.constructed_chain > "$root/evidence/exact-runtime.log" 2>&1 || rc=$?
-          echo "$rc" > "$root/evidence/exact-runtime.exit"
-          cat "$root/evidence/exact-runtime.log"
+          echo 'b85fd50445aadb3d54d55d8eecaa0f0f055e2f405ba2198382e62519ed2c1a30  StrictChain.lean' | sha256sum -c -
+          lake env lean -c "$root/evidence/StrictChain.c" StrictChain.lean > "$root/evidence/compiler.log"
+          cc -I "$(lean --print-prefix)/include" -c "$root/evidence/StrictChain.c" -o "$root/evidence/StrictChain.o"
+          nm -a "$root/evidence/StrictChain.o" > "$root/evidence/exact-symbols.txt"
+          export LEAN_PATH="$(lake env printenv LEAN_PATH)"
+          lean --run "$RUNNER_TEMP/boundary/RuntimeBoundary.lean" StrictChain ROVGRID.StrictCandidate.derived_cyclotomic ROVGRID.StrictCandidate.derived_triangular ROVGRID.StrictCandidate.derived_face_compatibility ROVGRID.StrictCandidate.constructed_chain ROVGRID.StrictCandidate.canonicalN > "$root/evidence/exact-paths.log"
+          cat "$root/evidence/exact-paths.log"
           cd "$root"
           python3 - <<'PY'
-          import json,pathlib
-          p=pathlib.Path("evidence");lines=(p/"exact-runtime.log").read_text().splitlines();roots=[x for x in lines if x.startswith("EXACT_RUNTIME_ROOT ")];results=[json.loads(x) for x in lines if x.startswith('{"failures"') and '"success"' in x];assert len(roots)==4 and len(results)==4, "Incomplete diagnostics"
-          rc=int((p/"exact-runtime.exit").read_text());assert rc==(0 if all(x["success"] for x in results) else 1)
-          status="SCOPED_RUNTIME_PASS" if rc==0 else "RUNTIME_BLOCKED"
-          (p/"runtime-receipt.json").write_text(json.dumps({"status":status,"result_scope":"Four original StrictChain roots; not full 227 runtime","exit":rc,"results":list(zip(roots,results)),"policy":"original default without trust overrides"},indent=2))
-          print(status)
+          import hashlib,json,pathlib
+          p=pathlib.Path("evidence");s=(p/'exact-symbols.txt').read_text();c=(p/'StrictChain.c').read_text();l=(p/'exact-paths.log').read_text().splitlines()
+          names=['derived_cyclotomic','derived_triangular','derived_face_compatibility','constructed_chain'];base='ROVGRID.StrictCandidate.'
+          results=[]
+          for n in names:
+           name=base+n;row=[x for x in l if x.startswith('ROOT_KIND '+name+' ')];assert len(row)==1 and ' THEOREM AXIOMS ' in row[0],row
+           paths=[x for x in l if x.startswith('PATH '+name+' ')];assert len(paths)==2
+           sym='l_ROVGRID_StrictCandidate_'+n
+           assert sym not in s and sym not in c,('unexpected theorem runtime symbol',n)
+           results.append({'root':name,'classification':row[0],'compiler_dependency_paths':paths,'emitted_theorem_code':False})
+          assert 'l_ROVGRID_StrictCandidate_canonicalN' in s and 'l_ROVGRID_StrictCandidate_canonicalN' in c
+          prior=json.loads((p/'original-policy/runtime-receipt.json').read_text());assert prior['status']=='RUNTIME_BLOCKED' and prior['exit']==1
+          res={'status':'PROOF_ERASURE_VERIFIED_NOT_ORIGINAL_POLICY_PASS','scope':'four original StrictChain theorem roots only; canonicalN positive executable symbol control; not full executable runtime verification','original_policy':'RUNTIME_BLOCKED','original_policy_exit':1,'roots':results,'actual_computational_control':[x for x in l if x.startswith(('ROOT_KIND '+base+'canonicalN ','PATH '+base+'canonicalN '))],'compiler_output_sha256':hashlib.sha256((p/'StrictChain.c').read_bytes()).hexdigest(),'native_object_sha256':hashlib.sha256((p/'StrictChain.o').read_bytes()).hexdigest(),'source_sha256':'b85fd50445aadb3d54d55d8eecaa0f0f055e2f405ba2198382e62519ed2c1a30'}
+          (p/'runtime-boundary-receipt.json').write_text(json.dumps(res,indent=2));print(json.dumps(res,indent=2))
           PY
-          cat evidence/runtime-receipt.json >> "$GITHUB_STEP_SUMMARY"
+          (cd evidence && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: original-policy-runtime-diagnostic
+          name: exact-runtime-proof-erasure-audit
           path: evidence/
           if-no-files-found: warn

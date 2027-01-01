@@ -1,0 +1,5 @@
+import Lean
+namespace BoundaryControl
+theorem proofCore : Lean.Name.str .anonymous "example" = Lean.Name.str .anonymous "example" := rfl
+def executable (n : Nat) : Nat := n+1
+end BoundaryControl

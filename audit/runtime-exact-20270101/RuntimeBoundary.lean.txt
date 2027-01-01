@@ -1,0 +1,64 @@
+import Lean
+import Lean.Compiler.ImplementedByAttr
+open Lean
+partial def collectNames (e : Expr) : NameSet :=
+  let rec go (todo : List Expr) (seen : NameSet) : NameSet :=
+    match todo with
+    | [] => seen
+    | e :: tail =>
+      match e with
+      | .const n _ => go tail (seen.insert n)
+      | .app f x => go (f :: x :: tail) seen
+      | .lam _ t b _ | .forallE _ t b _ => go (t :: b :: tail) seen
+      | .letE _ t v b _ => go (t :: v :: b :: tail) seen
+      | .mdata _ b => go (b :: tail) seen
+      | .proj _ _ b => go (b :: tail) seen
+      | _ => go tail seen
+  go [e] ∅
+
+def edges (env : Environment) (n : Name) : Array (String × Name) := Id.run do
+  let some ci := env.find? n | return #[]
+  let mut out := #[]
+  for d in (collectNames ci.type).toList do
+    out := out.push ("TYPE", d)
+  if let some v := ci.value? (allowOpaque := true) then
+    for d in (collectNames v).toList do
+      out := out.push ("BODY", d)
+  if let some impl := Lean.Compiler.implementedByAttr.getParam? env n then
+    out := out.push ("IMPLEMENTED_BY", impl)
+  return out
+
+def pathTo (env : Environment) (root target : Name) : Option (List (String × Name)) := Id.run do
+  let mut seen : NameSet := ∅
+  seen := seen.insert root
+  let mut q : Array (Name × List (String × Name)) := #[(root, [("ROOT",root)])]
+  let mut i := 0
+  while i < q.size do
+    let (n,p) := q[i]!
+    i := i+1
+    if n == target then return some p.reverse
+    for (kind,d) in edges env n do
+      if !seen.contains d then
+        seen := seen.insert d
+        q := q.push (d,(kind,d)::p)
+  return none
+
+unsafe def main (args : List String) : IO UInt32 := do
+  let mod :: names := args | throw (IO.userError "module and root names required")
+  initSearchPath (← findSysroot)
+  let env ← importModules #[{module := mod.toName}] {} 0
+  for s in names do
+    let n := s.toName
+    let some ci := env.find? n | throw (IO.userError s!"missing {s}")
+    let kind := match ci with
+      | .thmInfo _ => "THEOREM"
+      | .defnInfo _ => "DEFINITION"
+      | _ => "OTHER"
+    let axs ← (Lean.collectAxioms n : CoreM (Array Name)).toIO' {fileName := "", fileMap := default} {env := env}
+    IO.println s!"ROOT_KIND {s} {kind} AXIOMS {axs}"
+    for dest in [`lcProof, `unsafeCast] do
+      if let some path := pathTo env n dest then
+        IO.println s!"PATH {s} {dest} {path.map (fun (k,v) => k ++ ":" ++ v.toString)}"
+      else
+        IO.println s!"PATH {s} {dest} NOT_REACHED"
+  return 0
