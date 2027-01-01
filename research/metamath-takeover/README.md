@@ -29,3 +29,6 @@ Bytes: 118539540. SHA-256: `42de49b92c7fb31a4ebf41ddb1e3b6fbf3b9acc6a5a2d846e7bd
 At the time of linking, Drive access is owner-only. The owner must enable General access → Anyone with the link → Viewer. The link will not download anonymously until access is enabled; no successful remote download is claimed yet.
 
 On a Linux runner, install `gdown==5.2.0` (in a venv), then run `bash research/metamath-takeover/fetch-and-resume.sh /absolute/path/to/metamath-work`. Use FETCH_ONLY=1 to verify and prepare the archive without running the translator. A checksum mismatch stops execution. The script never resets the inherited state. The original archive remains unmodified.
+
+## CI attempt d52b8fc — 2027-01-01
+[Run 53128115772](https://github.com/RovGrid/Theory-1/actions/runs/53128115772) failed at archive retrieval, before patch application, translator compilation or any proof replay. Rust/Cargo and gdown installation passed. gdown reported "Cannot retrieve the public link of the file." Drive metadata confirmed owner-only permission. No proof was rejected in this run; no new proof was verified. Preserve this run as evidence. Retry failed jobs after the archive owner enables anonymous reader access. No change to Lean proofs or verification gates.
