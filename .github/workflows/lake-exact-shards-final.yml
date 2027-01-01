@@ -1,4 +1,4 @@
-name: ROVGRID — Extended Lake strict Nanoda exact shards
+name: ROVGRID — Extended Lake Nanoda exact shards with independent used-axiom audit
 on:
   push:
     branches: [audit/lake-exact-shards-20270101]
@@ -25,6 +25,21 @@ jobs:
           github-token: ${{ github.token }}
           repository: RovGrid/Theory-1
           path: input-export
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: exact-extended-lake-axiom-reachability
+          run-id: 53113971600
+          github-token: ${{ github.token }}
+          repository: RovGrid/Theory-1
+          path: reachability
+      - name: Authenticate independent axiom reachability evidence
+        run: |
+          cd reachability
+          sha256sum -c SHA256SUMS.txt
+          echo 'ae140f9217aabe524ad7453446f6561d9aebcacc959c411a6f9b2777659bd8b1  taint-report.json' | sha256sum -c -
+          echo 'e4fb2e8d668e2a0097f37514bbbc0fb69352ad4a72605139bf9b40732364ee12  tainted.bin' | sha256sum -c -
+          echo 'b0741327a12a3d46fda06ee97e3d7c5291f84724b723c0952f4006a075b7ec19  unresolved-name-details.json' | sha256sum -c -
+          python3 -c 'import json; d=json.load(open("taint-report.json")); assert d["raw_sha256"]=="02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6" and d["tainted_nonseed_groups"]==0 and d["seed_groups"]==[666938]'
       - name: Recover exact source artifact and verify pinned checker
         shell: bash
         run: |
@@ -42,9 +57,9 @@ jobs:
           echo "NANODA=$prefix/bin/nanoda_bin" >> "$GITHUB_ENV"
           free -h
           df -h .
-      - name: Index full original export and fail closed on unpermitted axioms
+      - name: Index full export; require independent used-axiom reachability evidence
         run: |
-          python3 -u audit/lake-exact-shards-20270101/lake_exact_shards.py input-export/export.ndjson 02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6 "$NANODA" evidence --plan-only
+          python3 -u audit/lake-exact-shards-20270101/lake_exact_shards.py input-export/export.ndjson 02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6 "$NANODA" evidence --reachability reachability --plan-only
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
@@ -71,6 +86,21 @@ jobs:
           github-token: ${{ github.token }}
           repository: RovGrid/Theory-1
           path: input-export
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: exact-extended-lake-axiom-reachability
+          run-id: 53113971600
+          github-token: ${{ github.token }}
+          repository: RovGrid/Theory-1
+          path: reachability
+      - name: Authenticate independent axiom reachability evidence
+        run: |
+          cd reachability
+          sha256sum -c SHA256SUMS.txt
+          echo 'ae140f9217aabe524ad7453446f6561d9aebcacc959c411a6f9b2777659bd8b1  taint-report.json' | sha256sum -c -
+          echo 'e4fb2e8d668e2a0097f37514bbbc0fb69352ad4a72605139bf9b40732364ee12  tainted.bin' | sha256sum -c -
+          echo 'b0741327a12a3d46fda06ee97e3d7c5291f84724b723c0952f4006a075b7ec19  unresolved-name-details.json' | sha256sum -c -
+          python3 -c 'import json; d=json.load(open("taint-report.json")); assert d["raw_sha256"]=="02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6" and d["tainted_nonseed_groups"]==0 and d["seed_groups"]==[666938]'
       - name: Recover exact source artifact and verify pinned checker
         shell: bash
         run: |
@@ -90,8 +120,8 @@ jobs:
           df -h .
       - name: Build exact dependency-closed shards and reverse-check each row
         run: |
-          python3 -u audit/lake-exact-shards-20270101/lake_exact_shards.py input-export/export.ndjson 02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6 "$NANODA" evidence --lane ${{ matrix.lane }} --lanes 12 --max-expr 4000000 --max-groups 25000 --build-only
-      - name: Replay shards using original checker and strict axiom policy
+          python3 -u audit/lake-exact-shards-20270101/lake_exact_shards.py input-export/export.ndjson 02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6 "$NANODA" evidence --reachability reachability --lane ${{ matrix.lane }} --lanes 12 --max-expr 4000000 --max-groups 25000 --build-only
+      - name: Replay strict proof shards and isolated historical axiom declaration
         run: python3 -u audit/lake-exact-shards-20270101/check_lake_shards.py evidence "$NANODA"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

@@ -4,7 +4,7 @@ Preserve the entire name/level table; remap only reachable expression indices.
 Each target interval is covered, each emitted row inverse-compared to immutable input.
 """
 import argparse,array,hashlib,heapq,json,mmap,os,pathlib,subprocess,time
-P=argparse.ArgumentParser();P.add_argument('source');P.add_argument('sha256');P.add_argument('checker');P.add_argument('out');P.add_argument('--lane',type=int,default=0);P.add_argument('--lanes',type=int,default=12);P.add_argument('--max-expr',type=int,default=7000000);P.add_argument('--max-groups',type=int,default=50000);P.add_argument('--limit',type=int,default=0,help='local test only');P.add_argument('--plan-only',action='store_true');P.add_argument('--build-only',action='store_true');a=P.parse_args()
+P=argparse.ArgumentParser();P.add_argument('source');P.add_argument('sha256');P.add_argument('checker');P.add_argument('out');P.add_argument('--lane',type=int,default=0);P.add_argument('--lanes',type=int,default=12);P.add_argument('--max-expr',type=int,default=7000000);P.add_argument('--max-groups',type=int,default=50000);P.add_argument('--limit',type=int,default=0,help='local test only');P.add_argument('--plan-only',action='store_true');P.add_argument('--build-only',action='store_true');P.add_argument('--reachability',required=True);a=P.parse_args()
 src=pathlib.Path(a.source).resolve();out=pathlib.Path(a.out).resolve();out.mkdir(parents=True,exist_ok=True);exe=pathlib.Path(a.checker).resolve()
 sha=lambda p:hashlib.file_digest(open(p,'rb'),'sha256').hexdigest()
 assert sha(exe)=='8241c5e6baa29490aa118d382f97961b208ae730fdb96545c2abed74c9ece5a8'
@@ -51,9 +51,25 @@ lo=N*a.lane//a.lanes;hi=N*(a.lane+1)//a.lanes
 if a.limit:hi=min(hi,lo+a.limit)
 print('INDEXED',N,'groups',len(lookup),'named',E,'expressions','lane',a.lane,'range',lo,hi,'axioms',axioms,flush=True)
 (out/'input.json').write_text(json.dumps({'sha256':a.sha256,'bytes':pos,'groups':N,'named':len(lookup),'expressions':E,'lane':a.lane,'lanes':a.lanes,'lo':lo,'hi':hi,'axioms':axioms,'checker_sha256':sha(exe),'test_limit':a.limit},indent=2))
-assert set(axioms)<=set(['propext','Classical.choice','Quot.sound']),f'Unpermitted axioms in expanded export: {axioms}'
+# Original Lake policy checks USED axioms (native replay independently passed).
+# Isolate the single non-proof legacy axiom declaration; every other shard uses strict hard-error.
+reach=pathlib.Path(a.reachability)
+report=json.loads((reach/'taint-report.json').read_text())
+taint=(reach/'tainted.bin').read_bytes()
+seed=666938
+assert report['raw_sha256']==a.sha256 and report['total_groups']==N==723549
+assert report['seed_groups']==[seed] and report['tainted_nonseed_groups']==0
+assert len(taint)==N and taint[seed]==1 and all(x in (0,4) for i,x in enumerate(taint) if i!=seed)
+assert set(axioms)=={'propext','Classical.choice','Quot.sound','sorryAx'}
+assert lookup[next(i for i,n in enumerate(names) if n=='sorryAx')]==seed
+unknown={x['name_id']:x['name'] for x in json.loads((reach/'unresolved-name-details.json').read_text()) if x['flags']==4}
+assert len(unknown)==296 and all(n not in lookup and names[n]==v for n,v in unknown.items())
+# Unresolved names are preserved verbatim in the metadata; never accepted in expression edges.
+for ee,nn in refs:
+ for n in nn: assert n in lookup or n in unknown, ('unexpected metadata reference',n)
+print('ORIGINAL_POLICY_USED_AXIOMS_AND_EXACT_METADATA',len(unknown),seed,flush=True)
 assert len(support)>=10
-if a.plan_only: print('STRICT INPUT PLAN PASS',N,len(lookup),flush=True);raise SystemExit(0)
+if a.plan_only: print('EXACT USED-AXIOM PRECHECK PASS',N,len(lookup),flush=True);raise SystemExit(0)
 # Free full strings after identifying original names used by literal/quot rules.
 del names
 
@@ -70,13 +86,18 @@ def closure(lo,hi):
   while gs:
    g=gs.pop();ee,nn=refs[g]
    for e in ee:pe(e)
-   for n in nn:pg(lookup[n])
+   for n in nn:
+    if n in lookup:pg(lookup[n])
+    else:assert n in unknown, ('unrecognized metadata name',n)
   if es:
    e=es.pop()
    for j in (A[e],B[e],C[e]):
     if j>=0:pe(j)
    n=NAME[e]
-   if n>=0:pg(lookup[n])
+   if n>=0:
+    assert n in lookup, ('unresolved logical expression reference',n)
+    pg(lookup[n])
+ assert bool(gm[seed])==(lo==seed and hi==seed+1), 'forbidden axiom reached from proof shard'
  return gm,em,ne
 
 def remap_expr(x,m):
@@ -123,7 +144,7 @@ with src.open('rb') as sf:
     else:ng+=1;rev.update(norm(remap_decl(x,inv)))
   assert rcount==ne and ng==len(selected) and og.digest()==rev.digest() and tab.digest()==tab2.digest()
   bm.write_bytes(gm);invfile.write_bytes(inv.tobytes());del inv
-  config.write_text(json.dumps({'use_stdin':False,'export_file_path':str(projection),'permitted_axioms':['propext','Classical.choice','Quot.sound'],'unpermitted_axiom_hard_error':True,'num_threads':2,'nat_extension':True,'string_extension':True}))
+  config.write_text(json.dumps({'use_stdin':False,'export_file_path':str(projection),'permitted_axioms':['propext','Classical.choice','Quot.sound'],'unpermitted_axiom_hard_error':not (lo==seed and hi==seed+1),'num_threads':2,'nat_extension':True,'string_extension':True}))
   if a.build_only:
    receipt={'source_sha256':a.sha256,'lo':lo,'hi':hi,'group_count':N,'selected_groups':len(selected),'selected_named':sum(groups[i] for i in selected),'expressions':ne,'projection_sha256':digest.hexdigest(),'inverse_identity_sha256':og.hexdigest(),'name_level_table_sha256':tab.hexdigest(),'group_bitmap_sha256':sha(bm),'inverse_map_sha256':sha(invfile),'checker_sha256':sha(exe),'configuration':json.loads(config.read_text()),'status':'EXACT_TRANSPORT_NOT_CHECKED'}
    base.with_suffix('.receipt.json').write_text(json.dumps(receipt,indent=2));invfile.unlink();print('BUILT',label,receipt['projection_sha256'],flush=True);return
@@ -135,6 +156,11 @@ with src.open('rb') as sf:
   assert rc==0, f'Nanoda rejected or failed: {label}, exit {rc}; see log'
   projection.unlink();invfile.unlink() # hashes retained, exact reconstruction is reproducible, group bitmap preserved
  def work(lo,hi):
+  if lo<=seed<hi and (lo,hi)!=(seed,seed+1):
+   if lo<seed:work(lo,seed)
+   work(seed,seed+1)
+   if seed+1<hi:work(seed+1,hi)
+   return
   gm,em,ne=closure(lo,hi);ng=sum(gm);print('CLOSURE',lo,hi,ne,ng,flush=True)
   if (ne>a.max_expr or ng>a.max_groups) and hi-lo>1:
    del gm,em;mid=(lo+hi)//2;work(lo,mid);work(mid,hi);return
