@@ -31,6 +31,9 @@ jobs:
           sh /tmp/elan-init.sh -y --default-toolchain none
           export PATH="$HOME/.elan/bin:$PATH"
           elan toolchain install leanprover/lean4:v4.36.0
+          elan default leanprover/lean4:v4.36.0
+          echo 'ELAN_TOOLCHAIN=leanprover/lean4:v4.36.0' >> "$GITHUB_ENV"
+          export ELAN_TOOLCHAIN=leanprover/lean4:v4.36.0
           lean --version | tee evidence/toolchain.txt
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           echo 'dd4e4e9e540aff56925a81827822eae298416a3d21292728b29f0b1a1d01dfd9  original-227/scope.json' | sha256sum -c -
