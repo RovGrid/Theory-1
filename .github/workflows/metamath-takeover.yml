@@ -23,7 +23,7 @@ jobs:
       CNT: '2'
       ROVGRID_RETRY_PASS3: '1'
       ROVGRID_RETRY_EPOCH: '20270102-checkpoint-1'
-      ROVGRID_MAX_BATCHES: '20'
+      ROVGRID_MAX_BATCHES: '4'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,14 +51,14 @@ jobs:
           curl --fail --location --retry 3 --silent --show-error \
             --header "Authorization: Bearer $GH_TOKEN" \
             --header "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/RovGrid/Theory-1/actions/artifacts/18409179621/zip" \
+            "https://api.github.com/repos/RovGrid/Theory-1/actions/artifacts/18454787865/zip" \
             -o "$RUNNER_TEMP/metamath-prior.zip"
           cat > "$RUNNER_TEMP/restore-checkpoint.py" <<'PYRESTORE'
           #!/usr/bin/env python3
-          """Restore the authenticated complete append-only state of run 53128115772."""
+          """Restore the authenticated complete append-only state of run 53235937528, artifact 18454787865."""
           import gzip, hashlib, json, re, shutil, sys, tempfile, zipfile
           from pathlib import Path
-          EXPECTED="fd3d0d44b8c892d5dcb7eea2997ce1622b8711be121689f0c7c8aa4eefe46c07"
+          EXPECTED="deb69d451fccc71f02a65bc8978cdb9ae8a87dcb48ba2fd53795655e2c8091d6"
           PREFIX="metamath-work/rovgrid-metamath/state/"
           def require(ok,msg):
               if not ok: raise ValueError(msg)
@@ -67,8 +67,8 @@ jobs:
           def lines(data):
               require(not data or data.endswith(b"\n"),"incomplete JSONL record")
               return [json.loads(l) for l in data.splitlines()]
-          def validate(root, archive, expected=EXPECTED, minimum=65527):
-              require(digest(archive)==expected,"checkpoint ZIP digest mismatch")
+          def validate(root, archive, expected=EXPECTED, minimum=65555):
+              require(archive.stat().st_size==74947735 and digest(archive)==expected,"checkpoint ZIP size/digest mismatch")
               state=root/"state"
               original=state/"ledger.jsonl"
               with zipfile.ZipFile(archive) as z:
@@ -76,12 +76,23 @@ jobs:
                   require(len(names)==len(set(names)),"duplicate ZIP entry")
                   ledger=z.read(PREFIX+"ledger.jsonl")
                   fails=z.read(PREFIX+"fail.jsonl")
+                  require(hashlib.sha256(ledger).hexdigest()=="6409a29f1c913f1dbd7855bd69da4e549ace0bbcd786f936af881ecd4d14528c","exact ledger digest mismatch")
                   require(ledger.startswith(original.read_bytes()),"source ledger not append-only")
                   require(fails.startswith((state/"fail.jsonl").read_bytes()),"source failure ledger not append-only")
                   entries=lines(ledger); lines(fails)
+                  require(len(entries)==2319,"checkpoint ledger part count mismatch")
                   ids=set(); proofs=set()
                   with tempfile.TemporaryDirectory(dir=root) as temp:
                       stage=Path(temp); (stage/"parts").mkdir()
+                      # Retain rejected state and archived rejected evidence; never treat it as accepted.
+                      if (state/"rejected").exists(): shutil.copytree(state/"rejected",stage/"rejected")
+                      for entry in names:
+                          if entry.startswith(PREFIX+"rejected/") and not entry.endswith("/"):
+                              rel=Path(entry[len(PREFIX):]); require(".." not in rel.parts,"unsafe archive path")
+                              dest=stage/rel; dest.parent.mkdir(parents=True,exist_ok=True)
+                              data=z.read(entry)
+                              if dest.exists(): require(dest.read_bytes()==data,"rejected evidence changed")
+                              else: dest.write_bytes(data)
                       (stage/"ledger.jsonl").write_bytes(ledger)
                       (stage/"fail.jsonl").write_bytes(fails)
                       for p in entries:
@@ -98,7 +109,8 @@ jobs:
                           actual=[int(line.split("\t")[1]) for line in gzip.decompress(data).decode().splitlines() if line.startswith("PROVED\t")]
                           require(len(actual)==len(set(actual)) and set(actual)==set(declared),f"part {n} link ownership mismatch")
                           proofs.update(declared); (stage/"parts"/name).write_bytes(data)
-                      require(len(proofs)>=minimum and len(proofs)<=66488,"coverage lost or invalid")
+                      require(len(proofs)==minimum,"exact checkpoint proof ownership count mismatch")
+                      require({f"{p['part']}.link.gz" for p in lines(original.read_bytes())} <= {f"{n}.link.gz" for n in ids},"original owned parts missing")
                       require(not (root/"state.original").exists(),"restore already applied")
                       # Atomic handoff of validated state only; raw previous ZIP remains available.
                       state.rename(root/"state.original")
