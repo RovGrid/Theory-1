@@ -9,15 +9,25 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: metamath-takeover
   cancel-in-progress: false
 jobs:
   resume:
     runs-on: ubuntu-24.04
-    timeout-minutes: 350
+    timeout-minutes: 360
+    env:
+      PAR: '1'
+      PART: '40'
+      CNT: '2'
+      ROVGRID_RETRY_PASS3: '1'
+      ROVGRID_RETRY_EPOCH: '20270102-checkpoint-1'
+      ROVGRID_MAX_BATCHES: '20'
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Install execution dependencies
         run: |
           sudo apt-get update
@@ -27,28 +37,252 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/rovgrid-venv"
           "$RUNNER_TEMP/rovgrid-venv/bin/pip" install gdown==5.2.0
           echo "$RUNNER_TEMP/rovgrid-venv/bin" >> "$GITHUB_PATH"
-      - name: Fetch, authenticate and prepare original archive
+      - name: Fetch and authenticate original archive and unchanged verifier policy
         env:
           FETCH_ONLY: '1'
         run: bash research/metamath-takeover/fetch-and-resume.sh "$RUNNER_TEMP/metamath-work"
-      - name: Continue without resetting previous ledger
+      - name: Restore exact archived checkpoint, not the earlier archive baseline
+        id: restore
         env:
-          PAR: '1'
-          PART: '40'
-          ROVGRID_RETRY_PASS3: '1'
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --silent --show-error \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/RovGrid/Theory-1/actions/artifacts/18409179621/zip" \
+            -o "$RUNNER_TEMP/metamath-prior.zip"
+          cat > "$RUNNER_TEMP/restore-checkpoint.py" <<'PYRESTORE'
+          #!/usr/bin/env python3
+          """Restore the authenticated complete append-only state of run 53128115772."""
+          import gzip, hashlib, json, re, shutil, sys, tempfile, zipfile
+          from pathlib import Path
+          EXPECTED="fd3d0d44b8c892d5dcb7eea2997ce1622b8711be121689f0c7c8aa4eefe46c07"
+          PREFIX="metamath-work/rovgrid-metamath/state/"
+          def require(ok,msg):
+              if not ok: raise ValueError(msg)
+          def digest(p):
+              with open(p,"rb") as f: return hashlib.file_digest(f,"sha256").hexdigest()
+          def lines(data):
+              require(not data or data.endswith(b"\n"),"incomplete JSONL record")
+              return [json.loads(l) for l in data.splitlines()]
+          def validate(root, archive, expected=EXPECTED, minimum=65527):
+              require(digest(archive)==expected,"checkpoint ZIP digest mismatch")
+              state=root/"state"
+              original=state/"ledger.jsonl"
+              with zipfile.ZipFile(archive) as z:
+                  names=z.namelist()
+                  require(len(names)==len(set(names)),"duplicate ZIP entry")
+                  ledger=z.read(PREFIX+"ledger.jsonl")
+                  fails=z.read(PREFIX+"fail.jsonl")
+                  require(ledger.startswith(original.read_bytes()),"source ledger not append-only")
+                  require(fails.startswith((state/"fail.jsonl").read_bytes()),"source failure ledger not append-only")
+                  entries=lines(ledger); lines(fails)
+                  ids=set(); proofs=set()
+                  with tempfile.TemporaryDirectory(dir=root) as temp:
+                      stage=Path(temp); (stage/"parts").mkdir()
+                      (stage/"ledger.jsonl").write_bytes(ledger)
+                      (stage/"fail.jsonl").write_bytes(fails)
+                      for p in entries:
+                          n=p["part"]
+                          require(type(n) is int and n>0 and n not in ids,"invalid or duplicate part")
+                          ids.add(n)
+                          require(p["audit"] is True and p["verifiers"]==dict.fromkeys(("knife","metamath.exe","mmverify.py"),True),"missing verifier receipt")
+                          require(re.fullmatch(r"[a-f0-9]{64}",p["sha256"]) is not None and p["bytes"]>0,"bad digest or part size")
+                          declared=p["proved"]
+                          require(all(type(i) is int and 0<=i<69855 for i in declared) and len(declared)==len(set(declared)) and not proofs.intersection(declared),"invalid or duplicate proof ownership")
+                          name=f"{n}.link.gz"; data=z.read(PREFIX+"parts/"+name)
+                          previous=state/"parts"/name
+                          if previous.exists(): require(data==previous.read_bytes(),f"prior part {n} modified")
+                          actual=[int(line.split("\t")[1]) for line in gzip.decompress(data).decode().splitlines() if line.startswith("PROVED\t")]
+                          require(len(actual)==len(set(actual)) and set(actual)==set(declared),f"part {n} link ownership mismatch")
+                          proofs.update(declared); (stage/"parts"/name).write_bytes(data)
+                      require(len(proofs)>=minimum and len(proofs)<=66488,"coverage lost or invalid")
+                      require(not (root/"state.original").exists(),"restore already applied")
+                      # Atomic handoff of validated state only; raw previous ZIP remains available.
+                      state.rename(root/"state.original")
+                      stage.rename(state)
+                  print(f"RESTORED {len(ids)} authenticated receipts, {len(proofs)}/66488 covered declarations")
+                  print("No claims of complete grounding or new verifier replay.")
+          if __name__=="__main__":
+              validate(Path(sys.argv[1]).resolve(),Path(sys.argv[2]).resolve())
+          PYRESTORE
+          python3 "$RUNNER_TEMP/restore-checkpoint.py" "$RUNNER_TEMP/metamath-work/rovgrid-metamath" "$RUNNER_TEMP/metamath-prior.zip"
+          cat > "$RUNNER_TEMP/recovery-slices.py" <<'PYSLICE'
+          #!/usr/bin/env python3
+          """Add bounded work batches without removing any proof/verification checks."""
+          from pathlib import Path
+          import sys
+          p=Path(sys.argv[1])/"pipeline/build.py"
+          s=p.read_text()
+          def change(old,new):
+           global s
+           if s.count(old)!=1: raise RuntimeError("unexpected source: "+old[:80])
+           s=s.replace(old,new)
+          change("retry3=os.environ.get('ROVGRID_RETRY_PASS3','0')=='1'","retry3=os.environ.get('ROVGRID_RETRY_PASS3','0')=='1'\nepoch=os.environ.get('ROVGRID_RETRY_EPOCH','')\nmax_batches=int(os.environ.get('ROVGRID_MAX_BATCHES','0'))\nif max_batches<0: raise ValueError('negative batch limit')")
+          change("return PASS==3 and retry3 and f['pass']==3 and f['why'].startswith(('resource bound','size bound'))","return PASS==3 and retry3 and f['pass']==3 and f['why'].startswith(('resource bound','size bound')) and (not epoch or f.get('epoch')!=epoch)")
+          change("'bytes':b,'steps':st};F.write", "'bytes':b,'steps':st,'epoch':epoch};F.write")
+          change("say(f'pass {PASS}: {len(todo)} to do, {len(done)} done');g=start();rej=0","say(f'pass {PASS}: {len(todo)} to do, {len(done)} done');g=start();rej=0;batches=0")
+          change("while todo and time.time()-T0<W and rej<20:","while todo and time.time()-T0<W and rej<20 and (not max_batches or batches<max_batches):\n        batches+=1")
+          change("say(f'part {n}: {len(idx)} proofs {sz/1e6:.0f} MB {\"ok\" if ok else \"REJECTED\"} {time.time()-t:.0f}s; total {len(done)}/{len(need)}')","say(f'part {n}: {len(idx)} proofs {sz/1e6:.0f} MB {\"ok\" if ok else \"REJECTED\"} {time.time()-t:.0f}s; total {len(done)}/{len(need)}'); print(f'part {n}: {\"PASS\" if ok else \"REJECTED\"}, {len(done)}/{len(need)}',flush=True)")
+          p.write_text(s)
+          PYSLICE
+          python3 "$RUNNER_TEMP/recovery-slices.py" "$RUNNER_TEMP/metamath-work/rovgrid-metamath"
+          python3 -m py_compile "$RUNNER_TEMP/metamath-work/rovgrid-metamath/pipeline/build.py"
+          echo "ROVG_NOTE: prior archive digest and append-only ledger validated."
+      - name: Rebuild pinned tools and verify original negative controls
         shell: bash
         run: |
           set -o pipefail
-          timeout --signal=INT --kill-after=120s 290m bash research/metamath-takeover/fetch-and-resume.sh "$RUNNER_TEMP/metamath-work" 2>&1 | tee "$RUNNER_TEMP/metamath-resume.log"
-      - name: Preserve evidence even on failure
-        if: always()
+          cd "$RUNNER_TEMP/metamath-work/rovgrid-metamath"
+          bash run.sh --quick 2>&1 | tee "$RUNNER_TEMP/metamath-tools.log"
+      - name: Verify restored dependency coverage before continuing
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/metamath-work/rovgrid-metamath"
+          set +e
+          python3 pipeline/report.py > "$RUNNER_TEMP/baseline-report.log" 2>&1
+          rc=$?
+          set -e
+          cat "$RUNNER_TEMP/baseline-report.log"
+          test "$rc" -eq 0 || test "$rc" -eq 3
+      - name: Preserve checkpoint 0 (accepted receipts and failed attempts)
+        if: always() && steps.restore.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: metamath-continuation-evidence
-          if-no-files-found: warn
+          name: metamath-recovery-state-0-attempt-${{ github.run_attempt }}
+          if-no-files-found: error
           path: |
-            ${{ runner.temp }}/metamath-resume.log
+            ${{ runner.temp }}/metamath-*.log
+            ${{ runner.temp }}/baseline-report.log
             ${{ runner.temp }}/metamath-work/original-checksums.log
-            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/ledger.jsonl
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/fail.jsonl
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/parts/
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/rejected/
             ${{ runner.temp }}/metamath-work/rovgrid-metamath/logs/
             ${{ runner.temp }}/metamath-work/rovgrid-metamath/report/
+      - name: Continue unresolved proofs, bounded batch 1
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/metamath-work/rovgrid-metamath"
+          export ROVGRID_PRIORITY="$GITHUB_WORKSPACE/research/metamath-takeover/priority-top12.idx"
+          python3 pipeline/build.py 3 2>&1 | tee "$RUNNER_TEMP/metamath-slice-1.log"
+          set +e
+          python3 pipeline/report.py >> "$RUNNER_TEMP/metamath-slice-1.log" 2>&1
+          rc=$?
+          set -e
+          tail -60 "$RUNNER_TEMP/metamath-slice-1.log"
+          test "$rc" -eq 0 || test "$rc" -eq 3
+      - name: Preserve checkpoint 1 (accepted receipts and failed attempts)
+        if: always() && steps.restore.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: metamath-recovery-state-1-attempt-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/metamath-*.log
+            ${{ runner.temp }}/baseline-report.log
+            ${{ runner.temp }}/metamath-work/original-checksums.log
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/ledger.jsonl
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/fail.jsonl
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/parts/
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/rejected/
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/logs/
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/report/
+      - name: Continue unresolved proofs, bounded batch 2
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/metamath-work/rovgrid-metamath"
+          export ROVGRID_PRIORITY="$GITHUB_WORKSPACE/research/metamath-takeover/priority-top12.idx"
+          python3 pipeline/build.py 3 2>&1 | tee "$RUNNER_TEMP/metamath-slice-2.log"
+          set +e
+          python3 pipeline/report.py >> "$RUNNER_TEMP/metamath-slice-2.log" 2>&1
+          rc=$?
+          set -e
+          tail -60 "$RUNNER_TEMP/metamath-slice-2.log"
+          test "$rc" -eq 0 || test "$rc" -eq 3
+      - name: Preserve checkpoint 2 (accepted receipts and failed attempts)
+        if: always() && steps.restore.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: metamath-recovery-state-2-attempt-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/metamath-*.log
+            ${{ runner.temp }}/baseline-report.log
+            ${{ runner.temp }}/metamath-work/original-checksums.log
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/ledger.jsonl
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/fail.jsonl
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/parts/
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/rejected/
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/logs/
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/report/
+      - name: Continue unresolved proofs, bounded batch 3
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/metamath-work/rovgrid-metamath"
+          export ROVGRID_PRIORITY="$GITHUB_WORKSPACE/research/metamath-takeover/priority-top12.idx"
+          python3 pipeline/build.py 3 2>&1 | tee "$RUNNER_TEMP/metamath-slice-3.log"
+          set +e
+          python3 pipeline/report.py >> "$RUNNER_TEMP/metamath-slice-3.log" 2>&1
+          rc=$?
+          set -e
+          tail -60 "$RUNNER_TEMP/metamath-slice-3.log"
+          test "$rc" -eq 0 || test "$rc" -eq 3
+      - name: Preserve checkpoint 3 (accepted receipts and failed attempts)
+        if: always() && steps.restore.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: metamath-recovery-state-3-attempt-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/metamath-*.log
+            ${{ runner.temp }}/baseline-report.log
+            ${{ runner.temp }}/metamath-work/original-checksums.log
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/ledger.jsonl
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/fail.jsonl
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/parts/
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/rejected/
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/logs/
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/report/
+      - name: Continue unresolved proofs, bounded batch 4
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/metamath-work/rovgrid-metamath"
+          export ROVGRID_PRIORITY="$GITHUB_WORKSPACE/research/metamath-takeover/priority-top12.idx"
+          python3 pipeline/build.py 3 2>&1 | tee "$RUNNER_TEMP/metamath-slice-4.log"
+          set +e
+          python3 pipeline/report.py >> "$RUNNER_TEMP/metamath-slice-4.log" 2>&1
+          rc=$?
+          set -e
+          tail -60 "$RUNNER_TEMP/metamath-slice-4.log"
+          test "$rc" -eq 0 || test "$rc" -eq 3
+      - name: Preserve checkpoint 4 (accepted receipts and failed attempts)
+        if: always() && steps.restore.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: metamath-recovery-state-4-attempt-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/metamath-*.log
+            ${{ runner.temp }}/baseline-report.log
+            ${{ runner.temp }}/metamath-work/original-checksums.log
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/ledger.jsonl
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/fail.jsonl
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/parts/
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/state/rejected/
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/logs/
+            ${{ runner.temp }}/metamath-work/rovgrid-metamath/report/
+      - name: Exact terminal coverage and grounding gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/metamath-work/rovgrid-metamath"
+          python3 pipeline/report.py
