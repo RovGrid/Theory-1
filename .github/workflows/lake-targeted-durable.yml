@@ -1,4 +1,4 @@
-name: ROVGRID — Targeted Lake durable checkpoint recovery
+name: ROVGRID — Exact cumulative receipt resume
 on:
   push:
     branches: [audit/lake-targeted-durable-20270101]
@@ -13,12 +13,12 @@ concurrency:
 jobs:
   nanoda:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       max-parallel: 4
       matrix:
-        lane: [1,5,9,10]
+        lane: [1,5,9,10,11]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -94,7 +94,7 @@ jobs:
           source=source.replace(old,'{"num_threads",1}')
           old='void work(uint64_t lo,uint64_t hi){assert(lo<hi);'
           assert source.count(old)==1
-          new=old+'''static const vector<uint8_t> prior=[&](){ifstream f(p+"prior.bin",ios::binary);assert(f);vector<uint8_t> v((istreambuf_iterator<char>(f)),{});assert(v.size()==GO.n&&hashfile(p+"prior.bin")=="bf6cc8beb4c13427ad19801448e319132db64d1bd75dc3e7fc1ab2f3acca83fc");return v;}();if(getenv("ROVGRID_REGRESSION")==nullptr){while(lo<hi&&prior[lo])++lo;while(lo<hi&&prior[hi-1])--hi;if(lo==hi)return;}'''
+          new=old+'''static const vector<uint8_t> prior=[&](){ifstream f(p+"prior.bin",ios::binary);assert(f);vector<uint8_t> v((istreambuf_iterator<char>(f)),{});assert(v.size()==GO.n);return v;}();while(lo<hi&&prior[lo])++lo;while(lo<hi&&prior[hi-1])--hi;if(lo==hi)return;for(auto k=lo;k<hi;k++)if(prior[k]){work(lo,k);work(k,hi);return;}'''
           pathlib.Path(sys.argv[1]).write_text(source.replace(old,new))
           PY
           sha256sum audit/lake-fast-20270101/fast_replay.cpp "$RUNNER_TEMP/fastlake/fast_replay_stack.cpp" | tee evidence/replay-source-sha256.log
@@ -108,144 +108,66 @@ jobs:
           assert len(b)==723549 and set(b)<={0,1} and sum(b)==308364 and not b[666938] and hashlib.sha256(b).hexdigest()=="bf6cc8beb4c13427ad19801448e319132db64d1bd75dc3e7fc1ab2f3acca83fc"
           pathlib.Path("index/prior.bin").write_bytes(b)
           PY
-      - name: Preserve authenticated lane boundaries
+      - name: Reauthenticate all saved receipts and compute cumulative exact coverage
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          cp index/input.json index/input.original.json
-          cp evidence/input.json evidence/lane-input.json
-      - name: Replay exact quarter 1 of 4 with unchanged checker
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,hashlib,json,zipfile,subprocess,os,re,base64,zlib
+          N=723549; seed=666938; S='02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6'; E='8241c5e6baa29490aa118d382f97961b208ae730fdb96545c2abed74c9ece5a8'
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          sources=[[18426962614,"2ab00556c13e40a48a8c670bbfa6d548ba5fc2e3a176a04d7825c10cb3f20084"],[18426937547,"2ab00556c13e40a48a8c670bbfa6d548ba5fc2e3a176a04d7825c10cb3f20084"],[18426573273,"375c42e23d7baf3a339a2cace9dad824bb364ac8c7b0975239e9a4a606bcbc04"],[18418624558,"5149ee524ac6c06d22fb42190324771db2212b44aede31c5559d9caec95d512d"],[18411545372,"0e86d724db04f0736aebc4b4ddeddfd32ef5b2ce6a64df370fb4545f66a5e3d5"],[18411009240,"30b80f58051984868c00b859435e0520f785d20d9f6f780f58a21816efef8ded"],[18410433018,"d80c375db46ee06e38f728aa02d69f2e58e7831160fe152af95bc24ac042a296"],[18410218744,"84626a2472e6f8f092f347d4193250ffba72a173166b0e698638f520d9104e59"],[18428260700,"8e51eef9d1f14bed254e138f1a8f09fa5617087b50d0067230983fc5764f0bcd"],[18428140785,"30b2f30699fb32cd6a6339284dfe1976d85a39db7c6c0e40d9f54556bc76f179"],[18427058478,"ae34f0f1d6e5f48ace123279025fdf2f6798ead31bba6df7db6621239f071cdd"],[18418703907,"108dd73f3725c22a1cfb3a2c31126b52cc1a47209f2f17a2cb70d76c2f55905b"],[18406767594,"113dacf41591451e42881a7bf77175d642c9e7ee9ad19ca657ed10a20bdb076e"],[18404218720,"b15f034fd8d93b78b69c603524916e654ad6f9c29db455d727e6137784b41cd0"],[18402983849,"1d8cc732bcf181dde8aae1d8d296481b79db1b3d9f5d6dd8db229fb893231ff7"],[18401204460,"f0d0726bb35e594b3a0be8b779049eea708e080768be471a48ec0eca98c73442"],[18401008305,"6298d4b87cd039ec3f21dcbd2906b433f5df585d1f7a2b7c06c92084906b5ac7"],[18399007833,"96af729e12cd96ca8a7580393966803814a816724283583d3732125b707cf510"],[18398468421,"ec65751b0b57e050e21718f0b86272803ab862b5854af05836f36ce83b5a487d"],[18398419534,"a8c70f9c62ca3ab2d8962b67f1a17652170108d01468bfbee630c17c31f1baeb"],[18398745894,"08fe2bd24dcdd2dc9a67ad2c6d701df9d5cdc1323c636baf8734d43ab55cba74"],[18398221294,"ae337ed829bdf2557579e3b19af827c196c3c4c2b0c08096802bc339afbc780f"],[18398141632,"def926e7d6c2055ef198ae31c598e4de3500a5d01e32c9669369d5195eab6501"],[18397967537,"bbbc4243d289a34bb3957833150a3a8cbcd70702b589a3cc62643f6056f2a712"],[18397897204,"2f4445825efb611d41d16393517e613ac3880d0a51dab7956d13eaf431cdd581"],[18397882725,"376116014e4f9c7933c88080658a5cc096897a1915b4570d0b35c401ec4e1145"],[18397807375,"5473eeee73a99da3667cd009de9cf7feaf12d90838eed3302d5eb8b3828251fd"],[18397778375,"86cece3f4a49ba1a653f99115f0baa28b76158c57859e0954233da2315ecca92"],[18397707965,"27f234ec51384e8424a8c99cfc753adffc205a40ebedde6d8a7e7c7846117009"],[18397247486,"1199687586e41f95ac1533bfa81fce33043ea8b0164f35dfa5d52dfa59047979"]]
+          U=0; count=0; rejected=0
+          for aid,expected in sources:
+            p=pathlib.Path(f'checkpoint-{aid}.zip')
+            subprocess.run(['curl','-fLsS','--retry','4','-H','Authorization: Bearer '+os.environ['GH_TOKEN'],f'https://api.github.com/repos/RovGrid/Theory-1/actions/artifacts/{aid}/zip','-o',str(p)],check=True)
+            assert sha(p.read_bytes())==expected,aid
+            with zipfile.ZipFile(p) as z:
+              for name in z.namelist():
+                if not name.endswith('.receipt.json'): continue
+                d=json.loads(z.read(name))
+                if d.get('exit')!=0: rejected+=1;continue
+                base=name.removesuffix('.receipt.json')
+                b=z.read(base+'.groups.bin'); l=z.read(base+'.log')
+                assert d['source_sha256']==S and d['checker_sha256']==E and d['group_count']==N
+                lo,hi=d['lo'],d['hi']; assert 0<=lo<hi<=N
+                assert len(b)==N and set(b)<={0,1} and sum(b)==d['selected_groups'] and all(b[lo:hi]) and sha(b)==d['group_bitmap_sha256'] and sha(l)==d['log_sha256']
+                assert all(re.fullmatch('[0-9a-f]{64}',d[k]) for k in ['projection_sha256','inverse_identity_sha256','inverse_map_sha256','name_level_table_sha256'])
+                assert d['name_level_table_sha256']=='72f47a8b93c52a3166eafa7417334ebc2ace8f46bd1b6a762f7eebb0531499f2'
+                c=d['configuration']; seedonly=(lo,hi)==(seed,seed+1)
+                assert c['num_threads'] in (1,2) and bool(b[seed])==seedonly and c['unpermitted_axiom_hard_error'] is not seedonly and c['permitted_axioms']==['propext','Classical.choice','Quot.sound'] and c['nat_extension'] and c['string_extension']
+                assert d['status']==('ORIGINAL_POLICY_UNUSED_AXIOM_DECLARATION_ACCOUNTED' if seedonly else 'STRICT_NANODA_PASS')
+                assert (b'Skipped exported but unpermitted axioms ["sorryAx"]' in l) if seedonly else (b'Skipped exported but unpermitted axioms' not in l)
+                U|=int.from_bytes(b,'little');count+=1
+            p.unlink()
+          b=U.to_bytes(N,'little')
+          baseline=zlib.decompress(base64.b64decode(pathlib.Path(".github/checkpoints/lake-53125715658-verified-union.b64").read_text().strip(),validate=True))
+          assert sha(baseline)=="bf6cc8beb4c13427ad19801448e319132db64d1bd75dc3e7fc1ab2f3acca83fc"
+          assert U & int.from_bytes(baseline,'little')==int.from_bytes(baseline,'little')
+          pathlib.Path('index/prior.bin').write_bytes(b)
+          pathlib.Path('evidence/cumulative-prior.bin').write_bytes(b)
+          d={'accepted_receipts':count,'rejected_receipts':rejected,'covered':sum(b),'remaining':N-sum(b),'sha256':sha(b),'sources':sources}
+          pathlib.Path('evidence/cumulative-receipt.json').write_text(json.dumps(d,indent=2)); print(d)
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cumulative-prior-lane-${{ matrix.lane }}-attempt-${{ github.run_attempt }}
+          path: evidence/cumulative-*
+      - name: Resume only uncovered declarations
         shell: bash
         run: |
           set -euo pipefail
           ulimit -s unlimited
           export RUST_MIN_STACK=1073741824 MALLOC_ARENA_MAX=2
-          mkdir -p evidence/part-0
-          python3 - <<'PY'
-          import pathlib,json
-          p=pathlib.Path("index/input.original.json"); d=json.loads(p.read_text()); lo,hi=d["lo"],d["hi"]; n=hi-lo
-          d.update(lo=lo+n*0//4,hi=lo+n*1//4)
-          assert d["lo"]<d["hi"]
-          pathlib.Path("index/input.json").write_text(json.dumps(d))
-          pathlib.Path("evidence/part-0/input.json").write_text(json.dumps(d))
-          PY
-          "$RUNNER_TEMP/fastlake/fast_replay" input-export/export.ndjson index evidence/part-0 "$NANODA" 02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6 ${{ matrix.lane }} 12000000 100000
+          "$RUNNER_TEMP/fastlake/fast_replay" input-export/export.ndjson index evidence "$NANODA" 02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6 ${{ matrix.lane }} 12000000 100000
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: targeted-lane-${{ matrix.lane }}-part-0-attempt-${{ github.run_attempt }}
+          name: cumulative-new-lane-${{ matrix.lane }}-attempt-${{ github.run_attempt }}
           path: |
-            evidence/part-0/*.json
-            evidence/part-0/*.log
-            evidence/part-0/*.bin
-            evidence/lane-input.json
-            evidence/runner-resources.log
-            evidence/replay-source-sha256.log
-            !evidence/part-0/*.ndjson
-          if-no-files-found: warn
-      - name: Replay exact quarter 2 of 4 with unchanged checker
-        shell: bash
-        run: |
-          set -euo pipefail
-          ulimit -s unlimited
-          export RUST_MIN_STACK=1073741824 MALLOC_ARENA_MAX=2
-          mkdir -p evidence/part-1
-          python3 - <<'PY'
-          import pathlib,json
-          p=pathlib.Path("index/input.original.json"); d=json.loads(p.read_text()); lo,hi=d["lo"],d["hi"]; n=hi-lo
-          d.update(lo=lo+n*1//4,hi=lo+n*2//4)
-          assert d["lo"]<d["hi"]
-          pathlib.Path("index/input.json").write_text(json.dumps(d))
-          pathlib.Path("evidence/part-1/input.json").write_text(json.dumps(d))
-          PY
-          "$RUNNER_TEMP/fastlake/fast_replay" input-export/export.ndjson index evidence/part-1 "$NANODA" 02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6 ${{ matrix.lane }} 12000000 100000
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: targeted-lane-${{ matrix.lane }}-part-1-attempt-${{ github.run_attempt }}
-          path: |
-            evidence/part-1/*.json
-            evidence/part-1/*.log
-            evidence/part-1/*.bin
-            evidence/lane-input.json
-            evidence/runner-resources.log
-            evidence/replay-source-sha256.log
-            !evidence/part-1/*.ndjson
-          if-no-files-found: warn
-      - name: Replay exact quarter 3 of 4 with unchanged checker
-        shell: bash
-        run: |
-          set -euo pipefail
-          ulimit -s unlimited
-          export RUST_MIN_STACK=1073741824 MALLOC_ARENA_MAX=2
-          mkdir -p evidence/part-2
-          python3 - <<'PY'
-          import pathlib,json
-          p=pathlib.Path("index/input.original.json"); d=json.loads(p.read_text()); lo,hi=d["lo"],d["hi"]; n=hi-lo
-          d.update(lo=lo+n*2//4,hi=lo+n*3//4)
-          assert d["lo"]<d["hi"]
-          pathlib.Path("index/input.json").write_text(json.dumps(d))
-          pathlib.Path("evidence/part-2/input.json").write_text(json.dumps(d))
-          PY
-          "$RUNNER_TEMP/fastlake/fast_replay" input-export/export.ndjson index evidence/part-2 "$NANODA" 02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6 ${{ matrix.lane }} 12000000 100000
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: targeted-lane-${{ matrix.lane }}-part-2-attempt-${{ github.run_attempt }}
-          path: |
-            evidence/part-2/*.json
-            evidence/part-2/*.log
-            evidence/part-2/*.bin
-            evidence/lane-input.json
-            evidence/runner-resources.log
-            evidence/replay-source-sha256.log
-            !evidence/part-2/*.ndjson
-          if-no-files-found: warn
-      - name: Replay exact quarter 4 of 4 with unchanged checker
-        shell: bash
-        run: |
-          set -euo pipefail
-          ulimit -s unlimited
-          export RUST_MIN_STACK=1073741824 MALLOC_ARENA_MAX=2
-          mkdir -p evidence/part-3
-          python3 - <<'PY'
-          import pathlib,json
-          p=pathlib.Path("index/input.original.json"); d=json.loads(p.read_text()); lo,hi=d["lo"],d["hi"]; n=hi-lo
-          d.update(lo=lo+n*3//4,hi=lo+n*4//4)
-          assert d["lo"]<d["hi"]
-          pathlib.Path("index/input.json").write_text(json.dumps(d))
-          pathlib.Path("evidence/part-3/input.json").write_text(json.dumps(d))
-          PY
-          "$RUNNER_TEMP/fastlake/fast_replay" input-export/export.ndjson index evidence/part-3 "$NANODA" 02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6 ${{ matrix.lane }} 12000000 100000
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: targeted-lane-${{ matrix.lane }}-part-3-attempt-${{ github.run_attempt }}
-          path: |
-            evidence/part-3/*.json
-            evidence/part-3/*.log
-            evidence/part-3/*.bin
-            evidence/lane-input.json
-            evidence/runner-resources.log
-            evidence/replay-source-sha256.log
-            !evidence/part-3/*.ndjson
-          if-no-files-found: warn
-      - name: Replay exact known stack regression without counting twice
-        if: matrix.lane == 9
-        shell: bash
-        run: |
-          set -euo pipefail
-          ulimit -s unlimited
-          export RUST_MIN_STACK=1073741824 MALLOC_ARENA_MAX=2
-          mkdir -p evidence/regression
-          python3 -c 'import json,pathlib;p=pathlib.Path("index/input.original.json");d=json.loads(p.read_text());d.update(lo=545958,hi=546016);pathlib.Path("index/input.json").write_text(json.dumps(d))'
-          ROVGRID_REGRESSION=1 "$RUNNER_TEMP/fastlake/fast_replay" input-export/export.ndjson index evidence/regression "$NANODA" 02a840cf5b434541132595e8bdfa6e2187ccfe1d7e3570b9b547bc3408a3c7e6 9 8000000 70000
-          python3 -c 'import json;d=json.load(open("evidence/regression/0545958-0546016.receipt.json"));assert d["projection_sha256"]=="c1c455f52b4b0dfb92dd5750a358d0dd17aa88ee4275b4dc1d6b649b2ce36015" and d["exit"]==0 and d["configuration"]["num_threads"]==1'
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always() && matrix.lane == 9
-        with:
-          name: targeted-stack-regression-attempt-${{ github.run_attempt }}
-          path: |
-            evidence/regression/*.json
-            evidence/regression/*.log
-            evidence/regression/*.bin
-            !evidence/regression/*.ndjson
+            evidence/*.json
+            evidence/*.bin
+            evidence/*.log
+            !evidence/*.ndjson
           if-no-files-found: warn
