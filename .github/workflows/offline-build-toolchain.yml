@@ -1,0 +1,75 @@
+name: ROVGRID - recover offline build toolchain
+on:
+  push:
+    branches: [audit/offline-build-toolchain-20270102]
+    paths: ['.github/workflows/offline-build-toolchain.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Install pinned Lean and Lake
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --retry 4 --retry-all-errors -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.36.0
+          "$HOME/.elan/bin/elan" default leanprover/lean4:v4.36.0
+      - name: Recover exact public Mathlib dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --no-checkout https://github.com/leanprover-community/mathlib4.git "$RUNNER_TEMP/mathlib"
+          git -C "$RUNNER_TEMP/mathlib" checkout --detach fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          cd "$RUNNER_TEMP/mathlib"
+          test "$(git rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          cp lake-manifest.json "$RUNNER_TEMP/mathlib-lock.json"
+          lake exe cache get
+          cmp lake-manifest.json "$RUNNER_TEMP/mathlib-lock.json"
+          python3 - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          for p in json.load(open('lake-manifest.json'))['packages']:
+              rev=subprocess.check_output(['git','-C',str(Path('.lake/packages')/p['name']),'rev-parse','HEAD'],text=True).strip()
+              assert rev==p['rev'],(p['name'],rev,p['rev'])
+          PY
+      - name: Smoke test actual elaboration
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mathlib"
+          prefix="$(lean --print-prefix)"
+          test -s "$prefix/lib/lean/Init.olean"
+          test -s .lake/build/lib/lean/Mathlib.olean
+          mkdir -p "$RUNNER_TEMP/recovery"
+          printf 'import Mathlib\nexample (n : Nat) : n + 0 = n := by simp\n' > Smoke.lean
+          lake env lean Smoke.lean 2>&1 | tee "$RUNNER_TEMP/recovery/smoke.log"
+          lean --version | tee "$RUNNER_TEMP/recovery/lean-version.txt"
+          lake --version | tee "$RUNNER_TEMP/recovery/lake-version.txt"
+          git rev-parse HEAD > "$RUNNER_TEMP/recovery/mathlib-commit.txt"
+          cp lake-manifest.json "$RUNNER_TEMP/recovery/lake-manifest.json"
+          sha256sum "$prefix/lib/lean/Init.olean" .lake/build/lib/lean/Mathlib.olean > "$RUNNER_TEMP/recovery/smoke-inputs.sha256"
+          rm Smoke.lean
+      - name: Package portable public build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          prefix="$(lean --print-prefix)"
+          out="$RUNNER_TEMP/recovery"
+          tar -C "$prefix" -cf - . | zstd -T2 -3 | split -b 180M -d -a 3 - "$out/lean-toolchain.tar.zst.part-"
+          tar --exclude=.git --exclude='*/.git' -C "$RUNNER_TEMP/mathlib" -cf - . | zstd -T2 -3 | split -b 180M -d -a 3 - "$out/mathlib.tar.zst.part-"
+          cd "$out"
+          sha256sum *.part-* > SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: offline-build-toolchain-v4.36.0
+          path: ${{ runner.temp }}/recovery/
+          if-no-files-found: warn
+          compression-level: 0
+          retention-days: 7
